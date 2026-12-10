@@ -1,3 +1,129 @@
+.board-tabs {
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.board-tab-list {
+  align-self: flex-start;
+  margin: 0 26px 8px;
+}
+.board-list-page {
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 26px 24px;
+}
+.board-list-heading,
+.board-settings-row,
+.backlog-row,
+.column-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.board-list-heading {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.board-list-heading h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.board-list-heading .todo-count {
+  margin-left: 4px;
+}
+.board-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.board-settings-row,
+.backlog-row {
+  padding: 8px 12px;
+}
+.board-list li + li {
+  border-top: 1px solid var(--border);
+}
+.board-settings-row {
+  position: relative;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.sorting-columns .board-settings-row {
+  transition: transform 140ms ease;
+}
+.sorting-columns .sorting-row {
+  z-index: 1;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--foreground) 16%, transparent);
+  outline: 1px solid var(--ring);
+  border-radius: var(--radius);
+  cursor: grabbing;
+  transition: none;
+}
+.sorting-row .column-grip {
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sorting-columns .board-settings-row {
+    transition: none;
+  }
+}
+.column-name,
+.backlog-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.create-card-dialog {
+  max-height: calc(100dvh - 2rem);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.create-card-fields {
+  overflow-y: auto;
+  display: grid;
+  gap: 16px;
+  padding: 3px;
+}
+.create-card-fields form,
+.create-card-fields section,
+.create-card-properties label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.create-card-properties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.column-actions {
+  margin-left: auto;
+  gap: 2px;
+}
+.column-grip {
+  padding: 4px;
+  color: var(--muted-foreground);
+  cursor: grab;
+}
+.backlog-card {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 8px;
+  text-align: left;
+}
+.backlog-card .todo-badges {
+  grid-column: 2;
+  margin-top: 0;
+}
+.backlog-card:hover strong {
+  text-decoration: underline;
+}
+.backlog-row .task-select {
+  width: min(185px, 38%);
+  font-size: 13px;
+}
 .todo-board {
   display: flex;
   align-items: flex-start;

@@ -32,7 +32,12 @@ import {
   type Activity,
 } from './boardModel'
 
-const props = defineProps<{ model: BoardModel; card: Card; column: Column }>()
+const props = defineProps<{
+  model: BoardModel
+  card: Card
+  column: Column | null
+  backLabel: string
+}>()
 const emit = defineEmits<{ open: [number: number]; back: [] }>()
 const { t, locale } = useI18n()
 const markdown = ref<InstanceType<typeof MarkdownEditor>>()
@@ -161,10 +166,10 @@ function historyText(entry: Activity) {
   })
 }
 
-function changeColumn(id: string) {
-  const destination = props.model.board.columns.find((item) => item.id === id)
+function changeLocation(id: string) {
+  const destination = props.model.board.columns.find((item) => item.id === id) ?? null
 
-  if (destination && destination.id !== props.column.id) {
+  if (destination !== props.column) {
     props.model.move(props.card.number, destination)
   }
 }
@@ -177,7 +182,7 @@ function changeColumn(id: string) {
         <div class="task-nav">
           <Button size="sm" variant="ghost" @click="emit('back')">
             <ArrowLeft />
-            {{ t('todo.back') }}
+            {{ backLabel }}
           </Button>
           <span class="todo-number">#{{ card.number }}</span>
         </div>
@@ -233,13 +238,14 @@ function changeColumn(id: string) {
           </select>
         </label>
         <label>
-          {{ t('todo.column') }}
+          {{ t('todo.location') }}
           <select
             class="task-select"
-            :value="column.id"
-            :aria-label="t('todo.column')"
-            @change="changeColumn(($event.target as HTMLSelectElement).value)"
+            :value="column?.id ?? ''"
+            :aria-label="t('todo.location')"
+            @change="changeLocation(($event.target as HTMLSelectElement).value)"
           >
+            <option value="">{{ t('todo.backlog') }}</option>
             <option v-for="item in model.board.columns" :key="item.id" :value="item.id">
               {{ item.name }}
             </option>

@@ -123,7 +123,10 @@ router.beforeResolve(async (to, from) => {
 
   try {
     if (to.path === from.path && from.matched.length) {
-      if (to.name === 'document' && to.query.card !== from.query.card) {
+      if (
+        to.name === 'document' &&
+        (to.query.card !== from.query.card || to.query.view !== from.query.view)
+      ) {
         await activeDocument.flush()
       }
 

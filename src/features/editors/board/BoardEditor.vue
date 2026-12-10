@@ -4,12 +4,16 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Plus, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { user } from '@/features/profiles/session'
 import { documentRoute } from '@/navigation'
 import { ask } from '@/ui/pageActions'
-import { useBoard, type Column } from './boardModel'
+import { useBoard, type Column, type NewCard } from './boardModel'
+import CreateCardDialog from './CreateCardDialog.vue'
 import CardDetail from './CardDetail.vue'
 import CardBadge from './CardBadge.vue'
+import BoardSettings from './BoardSettings.vue'
+import BoardBacklog from './BoardBacklog.vue'
 import './board.css'
 
 const props = defineProps<{ initial: string }>()
@@ -19,17 +23,36 @@ const route = useRoute()
 const router = useRouter()
 const model = useBoard(props.initial, user.value!.login)
 const { board, byNumber } = model
+const creation = ref<{ column: Column | null } | null>(null)
+
+watch(
+  () => route.fullPath,
+  () => {
+    creation.value = null
+  },
+)
+const tab = computed(() => {
+  const view = route.query.view
+
+  return view === 'backlog' || view === 'settings' ? view : 'board'
+})
 const selected = computed(() => byNumber.value.get(Number(route.query.card)))
 const detail = ref<InstanceType<typeof CardDetail>>()
 const dragging = ref<number | null>(null)
 const dropAt = ref<{ column: string; before: number | null } | null>(null)
 
-const original = JSON.stringify(board)
+let original: string | null = JSON.stringify(board)
 
 function serialize() {
   const content = JSON.stringify(board)
 
-  return content === original ? props.initial : content
+  if (content === original) {
+    return props.initial
+  }
+
+  original = null
+
+  return content
 }
 
 watch(
@@ -49,31 +72,42 @@ function read() {
 
 defineExpose({ read })
 
-function open(number?: number) {
+function navigate(view: string, number?: number) {
   const target = documentRoute(String(route.params.folder), String(route.params.name))
 
-  return router.push({ ...target, query: number ? { card: String(number) } : {} })
+  return router.push({
+    ...target,
+    query: {
+      view: view === 'board' ? undefined : view,
+      card: number === undefined ? undefined : String(number),
+    },
+  })
 }
 
-function editName(column?: Column, createCard = false) {
-  const rename = column && !createCard
+function open(number?: number) {
+  return navigate(tab.value, number)
+}
 
+function editColumn(column?: Column) {
   ask({
-    title: t(
-      createCard ? 'todo.addCard' : rename ? 'todo.renameColumn' : 'todo.addColumn',
-    ),
-    text: rename ? column.name : '',
-    confirm: t(rename ? 'apply' : 'create'),
+    title: t(column ? 'todo.renameColumn' : 'todo.addColumn'),
+    text: column?.name ?? '',
+    confirm: t(column ? 'apply' : 'create'),
     async submit(name) {
-      if (column && createCard) {
-        model.addCard(column, name)
-      } else if (column) {
+      if (column) {
         column.name = name
       } else {
         model.addColumn(name)
       }
     },
   })
+}
+
+function createCard(fields: NewCard) {
+  if (creation.value) {
+    model.addCard(creation.value.column, fields)
+    creation.value = null
+  }
 }
 
 function dragStart(event: DragEvent, number: number) {
@@ -130,72 +164,100 @@ function drop(event: DragEvent, column: Column) {
     :model="model"
     :card="selected.card"
     :column="selected.column"
+    :back-label="
+      t(
+        tab === 'backlog'
+          ? 'todo.backToBacklog'
+          : tab === 'settings'
+            ? 'todo.boardSettings'
+            : 'todo.back',
+      )
+    "
     @open="open"
     @back="open()"
   />
-  <div v-else class="todo-board">
-    <section
-      v-for="column in board.columns"
-      :key="column.id"
-      class="todo-column"
-      @dragover="dragOver($event, column)"
-      @drop="drop($event, column)"
-    >
-      <header class="todo-column-heading">
-        <h2>{{ column.name }}</h2>
-        <span class="todo-count">{{ column.cards.length }}</span>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          :aria-label="t('todo.renameColumn')"
-          @click="editName(column)"
-        >
-          <Pencil />
-        </Button>
-      </header>
-      <div class="todo-stack">
-        <button
-          v-for="card in column.cards"
-          :key="card.number"
-          type="button"
-          class="todo-card"
-          :data-card="card.number"
-          draggable="true"
-          :class="{
-            dragging: dragging === card.number,
-            'drop-before': dropAt?.before === card.number,
-          }"
-          @dragstart="dragStart($event, card.number)"
-          @dragend="endDrag"
-          @click="open(card.number)"
-        >
-          <span class="todo-number">#{{ card.number }}</span>
-          <strong>{{ card.title }}</strong>
-          <span class="todo-badges">
-            <CardBadge :value="card.kind" />
-            <CardBadge :value="card.priority" />
-          </span>
-        </button>
-        <div
-          class="todo-end"
-          :class="{
-            'drop-before': dropAt?.column === column.id && dropAt.before === null,
-          }"
-        ></div>
-        <Button
-          variant="ghost"
-          size="sm"
-          class="todo-add-card"
-          @click="editName(column, true)"
-        >
-          <Plus />
-          {{ t('todo.addCard') }}
-        </Button>
-      </div>
-    </section>
-    <Button variant="outline" size="sm" class="todo-add-column" @click="editName()">
-      <Plus />
-      {{ t('todo.addColumn') }}
-    </Button>
-  </div>
+  <Tabs
+    v-else
+    class="board-tabs"
+    :model-value="tab"
+    @update:model-value="navigate(String($event))"
+  >
+    <TabsList class="board-tab-list" :aria-label="t('board')">
+      <TabsTrigger value="board">{{ t('board') }}</TabsTrigger>
+      <TabsTrigger value="backlog">{{ t('todo.backlog') }}</TabsTrigger>
+      <TabsTrigger value="settings">{{ t('todo.boardSettings') }}</TabsTrigger>
+    </TabsList>
+    <TabsContent value="board" class="todo-board">
+      <section
+        v-for="column in board.columns"
+        :key="column.id"
+        class="todo-column"
+        @dragover="dragOver($event, column)"
+        @drop="drop($event, column)"
+      >
+        <header class="todo-column-heading">
+          <h2>{{ column.name }}</h2>
+          <span class="todo-count">{{ column.cards.length }}</span>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            :aria-label="t('todo.renameColumn')"
+            @click="editColumn(column)"
+          >
+            <Pencil />
+          </Button>
+        </header>
+        <div class="todo-stack">
+          <button
+            v-for="card in column.cards"
+            :key="card.number"
+            type="button"
+            class="todo-card"
+            :data-card="card.number"
+            draggable="true"
+            :class="{
+              dragging: dragging === card.number,
+              'drop-before': dropAt?.before === card.number,
+            }"
+            @dragstart="dragStart($event, card.number)"
+            @dragend="endDrag"
+            @click="open(card.number)"
+          >
+            <span class="todo-number">#{{ card.number }}</span>
+            <strong>{{ card.title }}</strong>
+            <span class="todo-badges">
+              <CardBadge :value="card.kind" />
+              <CardBadge :value="card.priority" />
+            </span>
+          </button>
+          <div
+            class="todo-end"
+            :class="{
+              'drop-before': dropAt?.column === column.id && dropAt.before === null,
+            }"
+          ></div>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="todo-add-card"
+            @click="creation = { column }"
+          >
+            <Plus />
+            {{ t('todo.addCard') }}
+          </Button>
+        </div>
+      </section>
+      <Button variant="outline" size="sm" class="todo-add-column" @click="editColumn()">
+        <Plus />
+        {{ t('todo.addColumn') }}
+      </Button>
+    </TabsContent>
+    <TabsContent value="backlog" class="board-list-page">
+      <BoardBacklog :model="model" @create="creation = { column: null }" @open="open" />
+    </TabsContent>
+    <TabsContent value="settings" class="board-list-page">
+      <BoardSettings :model="model" @edit="editColumn" />
+    </TabsContent>
+    <CreateCardDialog v-if="creation" @create="createCard" @close="creation = null" />
+  </Tabs>
 </template>

@@ -167,7 +167,7 @@ fn example_board() -> Value {
             {"kind": "comment", "author": "One", "at": 2000, "value": "Fixed"}
         ]
     }]);
-    board["columns"][1]["cards"] = json!([{
+    board["backlog"] = json!([{
         "number": 1, "title": "First", "description": "", "kind": "feature", "priority": "normal", "activity": []
     }]);
     board["links"] = json!([{"source": 1, "target": 2, "kind": "blocks"}]);
@@ -185,6 +185,8 @@ fn board_file_lifecycle_and_profile_isolation() -> Result<()> {
     let board: Value = serde_json::from_str(fresh.as_str().unwrap())?;
     assert_eq!(board["columns"][0]["name"], "К выполнению");
     assert_eq!(board["columns"].as_array().unwrap().len(), 3);
+    assert_eq!(board["version"], 2);
+    assert_eq!(board["backlog"], json!([]));
 
     let data = example_board().to_string();
     let save = json!({"op":"save","folder":"Проект","name":"Tasks.todo.json","content":data});
@@ -227,7 +229,9 @@ fn board_file_lifecycle_and_profile_isolation() -> Result<()> {
 #[test]
 fn board_rejects_invalid_cards_and_links() {
     for (pointer, value) in [
-        ("/version", json!(2)),
+        ("/version", json!(3)),
+        ("/backlog", Value::Null),
+        ("/backlog/0/title", json!(" ")),
         ("/nextNumber", json!(2)),
         ("/columns/0/id", json!("doing")),
         ("/columns/0/cards/0/number", json!(1)),
@@ -249,6 +253,42 @@ fn board_rejects_invalid_cards_and_links() {
             "{pointer}"
         );
     }
+}
+
+#[test]
+fn legacy_board_opens_and_saves_with_only_backlog_cards() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let id = login(&mut store, "One");
+    populate(&mut store);
+    let path = store.directory.join(id).join("Проект/Tasks.todo.json");
+    let read = json!({"op":"read","folder":"Проект","name":"Tasks.todo.json"});
+    let mut board = example_board();
+    board["columns"][1]["cards"] = board.as_object_mut().unwrap().remove("backlog").unwrap();
+    board["version"] = json!(1);
+    fs::write(&path, board.to_string())?;
+    assert_eq!(call(&mut store, read.clone())?, board.to_string());
+
+    let cards: Vec<_> = board["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|column| column["cards"].as_array().unwrap().iter().cloned())
+        .collect();
+    board["columns"] = json!([]);
+    board["backlog"] = json!(cards);
+    board["version"] = json!(2);
+    board["backlog"][0]["activity"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"kind":"backlog","author":"One","at":3000,"value":"To do"}));
+
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Проект","name":"Tasks.todo.json","content":board.to_string()}),
+    )?;
+    assert_eq!(call(&mut store, read)?, board.to_string());
+    Ok(())
 }
 
 #[test]

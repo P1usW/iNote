@@ -12,6 +12,7 @@ export type EntryKind =
   | 'type'
   | 'priority'
   | 'column'
+  | 'backlog'
   | 'linked'
   | 'unlinked'
   | 'comment'
@@ -35,22 +36,32 @@ export interface Column {
   name: string
   cards: Card[]
 }
+export type NewCard = Pick<Card, 'title' | 'description' | 'kind' | 'priority'>
 export interface Link {
   kind: Relation
   source: number
   target: number
 }
 interface Board {
-  version: 1
+  version: 2
+  backlog: Card[]
   nextNumber: number
   columns: Column[]
   links: Link[]
 }
 
 export function useBoard(initial: string, author: string) {
-  const board = reactive<Board>(JSON.parse(initial))
+  const parsed: Board | (Omit<Board, 'version' | 'backlog'> & { version: 1 }) =
+    JSON.parse(initial)
+  const board = reactive<Board>(
+    parsed.version === 1 ? { ...parsed, version: 2, backlog: [] } : parsed,
+  )
   const byNumber = computed(() => {
-    const index = new Map<number, { card: Card; column: Column }>()
+    const index = new Map<number, { card: Card; column: Column | null }>()
+
+    for (const card of board.backlog) {
+      index.set(card.number, { card, column: null })
+    }
 
     for (const column of board.columns) {
       for (const card of column.cards) {
@@ -69,18 +80,42 @@ export function useBoard(initial: string, author: string) {
     board.columns.push({ id: crypto.randomUUID(), name, cards: [] })
   }
 
-  function addCard(column: Column, title: string) {
+  function reorderColumn(id: string, to: number) {
+    const from = board.columns.findIndex((column) => column.id === id)
+
+    if (from >= 0 && to >= 0 && to < board.columns.length && from !== to) {
+      const [column] = board.columns.splice(from, 1)
+
+      board.columns.splice(to, 0, column)
+    }
+  }
+
+  function removeColumn(column: Column) {
+    const index = board.columns.indexOf(column)
+
+    if (index < 0) {
+      return
+    }
+
+    for (const card of column.cards) {
+      record(card, 'backlog', column.name)
+      board.backlog.push(card)
+    }
+
+    board.columns.splice(index, 1)
+  }
+
+  function addCard(column: Column | null, fields: NewCard) {
     const card: Card = {
       number: board.nextNumber++,
-      title,
-      description: '',
-      kind: 'task',
-      priority: 'normal',
+      ...fields,
       activity: [],
     }
 
     record(card, 'created')
-    column.cards.push(card)
+    const cards = column?.cards ?? board.backlog
+
+    cards.push(card)
   }
 
   function setText(card: Card, field: TextField, value: string, continuing: boolean) {
@@ -113,7 +148,11 @@ export function useBoard(initial: string, author: string) {
     }
   }
 
-  function move(number: number, destination: Column, before: number | null = null) {
+  function move(
+    number: number,
+    destination: Column | null,
+    before: number | null = null,
+  ) {
     const current = byNumber.value.get(number)
 
     if (!current || number === before) {
@@ -122,13 +161,20 @@ export function useBoard(initial: string, author: string) {
 
     const { card, column } = current
 
-    column.cards.splice(column.cards.indexOf(card), 1)
-    const position = destination.cards.findIndex((item) => item.number === before)
+    const sourceCards = column?.cards ?? board.backlog
+    const destinationCards = destination?.cards ?? board.backlog
 
-    destination.cards.splice(position < 0 ? destination.cards.length : position, 0, card)
+    sourceCards.splice(sourceCards.indexOf(card), 1)
+    const position = destinationCards.findIndex((item) => item.number === before)
 
-    if (column.id !== destination.id) {
-      record(card, 'column', destination.name)
+    destinationCards.splice(position < 0 ? destinationCards.length : position, 0, card)
+
+    if (destination?.id !== column?.id) {
+      if (destination) {
+        record(card, 'column', destination.name)
+      } else if (column) {
+        record(card, 'backlog', column.name)
+      }
     }
   }
 
@@ -164,6 +210,8 @@ export function useBoard(initial: string, author: string) {
     byNumber,
     record,
     addColumn,
+    reorderColumn,
+    removeColumn,
     addCard,
     setText,
     setType,

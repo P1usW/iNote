@@ -14,7 +14,8 @@ pub fn initial(language: &str) -> String {
         .map(|(id, name)| json!({ "id": id, "name": name, "cards": [] }))
         .collect::<Vec<_>>();
 
-    json!({ "version": 1, "nextNumber": 1, "columns": columns, "links": [] }).to_string()
+    json!({ "version": 2, "nextNumber": 1, "columns": columns, "backlog": [], "links": [] })
+        .to_string()
 }
 
 #[derive(Deserialize)]
@@ -23,6 +24,7 @@ struct Board {
     version: u32,
     next_number: u64,
     columns: Vec<Column>,
+    backlog: Option<Vec<Card>>,
     links: Vec<Link>,
 }
 
@@ -76,7 +78,7 @@ impl Entry {
 
         match self.kind.as_str() {
             "created" | "description" => true,
-            "title" | "column" | "comment" => !self.value.trim().is_empty(),
+            "title" | "column" | "backlog" | "comment" => !self.value.trim().is_empty(),
             "type" => task_type(&self.value),
             "priority" => priority(&self.value),
             "linked" | "unlinked" => self.value.parse::<u64>().is_ok_and(|n| n > 0),
@@ -89,7 +91,8 @@ pub fn validate(content: &str) -> Result<()> {
     let board: Board =
         serde_json::from_str(content).map_err(|_| anyhow::anyhow!("invalidBoard"))?;
     ensure!(
-        board.version == 1 && (1..=9_007_199_254_740_991).contains(&board.next_number),
+        matches!((board.version, &board.backlog), (1, None) | (2, Some(_)))
+            && (1..=9_007_199_254_740_991).contains(&board.next_number),
         "invalidBoard"
     );
     let mut columns = HashSet::new();
@@ -102,18 +105,23 @@ pub fn validate(content: &str) -> Result<()> {
                 && !column.name.trim().is_empty(),
             "invalidBoard"
         );
+    }
 
-        for card in &column.cards {
-            ensure!(
-                (1..board.next_number).contains(&card.number)
-                    && numbers.insert(card.number)
-                    && !card.title.trim().is_empty()
-                    && task_type(&card.kind)
-                    && priority(&card.priority)
-                    && card.activity.iter().all(Entry::valid),
-                "invalidBoard"
-            );
-        }
+    for card in board
+        .columns
+        .iter()
+        .flat_map(|column| &column.cards)
+        .chain(board.backlog.iter().flatten())
+    {
+        ensure!(
+            (1..board.next_number).contains(&card.number)
+                && numbers.insert(card.number)
+                && !card.title.trim().is_empty()
+                && task_type(&card.kind)
+                && priority(&card.priority)
+                && card.activity.iter().all(Entry::valid),
+            "invalidBoard"
+        );
     }
 
     let mut pairs = HashSet::new();

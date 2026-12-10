@@ -6,6 +6,8 @@ iNote is a desktop app for Markdown notes, diagrams and task boards. Organize do
 
 Choose **New board** inside a folder to create a `.todo.json` file. Drag cards between columns or open a card to edit its Markdown description, link tasks and add comments. **Insert from note** copies text from a Markdown file in the board’s folder.
 
+Use the **Backlog** tab to create tasks and move them into columns. To return a task to the backlog, open its card and change **Location**. In **Board settings**, you can reorder or delete columns. Deleting a column moves its cards to the end of the backlog in their original order.
+
 ## Run the Windows app
 
 If you have the Windows installer (`iNote_0.1.0_x64-setup.exe`), run it and open iNote from the Start menu. The app uses Microsoft Edge WebView2 Runtime to display its interface. Node.js and Rust are only needed when working from source.
