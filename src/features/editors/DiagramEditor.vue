@@ -1,75 +1,113 @@
 <script setup lang="ts">
-import { shallowRef, ref, watch } from 'vue'
+import { computed, shallowRef, ref, watch } from 'vue'
 import {
   VueFlow,
   Background,
-  Handle,
-  Position,
-  MarkerType,
   setupVueFlow,
+  NodeChangeset,
   type Connection,
-  type Edge,
-  type Node,
-  type Viewport,
 } from '@xyflow/vue'
+import { useEventListener } from '@vueuse/core'
 import '@xyflow/vue/style.css'
-import { Server, Database, Layers, Maximize, Trash2 } from '@lucide/vue'
+import {
+  Group,
+  Ungroup,
+  Type,
+  Maximize,
+  Trash2,
+  Copy,
+  ClipboardPaste,
+  Undo2,
+  Redo2,
+} from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
-
-type Kind = 'service' | 'database' | 'queue'
-type Block = { id: string; kind: Kind; label: string; x: number; y: number }
-type Wire = { id: string; source: string; target: string }
-interface Diagram {
-  version: 1
-  nodes: Block[]
-  edges: Wire[]
-  viewport: Viewport
-}
-type FlowNode = Node<{ label: string; kind: Kind }, 'block'>
+import DiagramPalette from './DiagramPalette.vue'
+import DiagramBlock from './DiagramBlock.vue'
+import { copySelection, duplicateFragment, readSelection } from './diagramClipboard'
+import { useDiagramHistory } from './useDiagramHistory'
+import { useDiagramPan } from './useDiagramPan'
+import {
+  openDiagram,
+  serializeDiagram,
+  changeNodes,
+  fitGroups,
+  makeNode,
+  makeEdge,
+  type Kind,
+  type FlowNode,
+  type FlowEdge,
+  type WireStyle,
+} from './diagramModel'
 
 const props = defineProps<{ initial: string; theme: 'light' | 'dark' }>()
 const emit = defineEmits<{ change: [content: string] }>()
 const { t } = useI18n()
-const graph: Diagram = JSON.parse(props.initial)
-const icons = { service: Server, database: Database, queue: Layers }
-const kinds: Kind[] = ['service', 'database', 'queue']
-const nodes = shallowRef<FlowNode[]>(
-  graph.nodes.map((n) => ({
-    id: n.id,
-    type: 'block',
-    position: { x: n.x, y: n.y },
-    data: { kind: n.kind, label: n.label },
-  })),
-)
-const arrow = { type: MarkerType.ArrowClosed }
-const edges = shallowRef<Edge[]>(graph.edges.map((e) => ({ ...e, markerEnd: arrow })))
+const graph = openDiagram(props.initial)
+const nodes = shallowRef(graph.nodes)
+const edges = shallowRef(graph.edges)
 const viewport = shallowRef(graph.viewport)
 const canvas = ref<HTMLElement>()
-const flow = setupVueFlow<FlowNode>()
+const shell = ref<HTMLElement>()
+const flow = setupVueFlow<FlowNode, FlowEdge>()
+const history = useDiagramHistory(nodes, edges)
+
+useDiagramPan(canvas, flow.panBy)
+const editingText = ref<string>()
+const selectedNodes = computed(() => nodes.value.filter((n) => n.selected))
+const canGroup = computed(
+  () =>
+    selectedNodes.value.length >= 2 &&
+    selectedNodes.value.every((n) => n.data.kind !== 'group' && !n.data.groupId),
+)
+const selectedGroups = computed(() =>
+  selectedNodes.value.filter((n) => n.data.kind === 'group'),
+)
+const selectedEdge = computed(() => {
+  const selected = edges.value.filter((edge) => edge.selected)
+
+  return selected.length === 1 ? selected[0] : undefined
+})
+const hasSelection = computed(
+  () => !!selectedNodes.value.length || edges.value.some((e) => e.selected),
+)
+const toolbar = computed(() => [
+  {
+    label: 'copyObjects',
+    key: 'Ctrl+C',
+    icon: Copy,
+    disabled: !hasSelection.value,
+    run: copy,
+  },
+  {
+    label: 'pasteObjects',
+    key: 'Ctrl+V',
+    icon: ClipboardPaste,
+    disabled: false,
+    run: paste,
+  },
+  {
+    label: 'undo',
+    key: 'Ctrl+Z',
+    icon: Undo2,
+    disabled: !history.past.value.length,
+    run: history.undo,
+  },
+  {
+    label: 'redo',
+    key: 'Ctrl+Shift+Z',
+    icon: Redo2,
+    disabled: !history.future.value.length,
+    run: history.redo,
+  },
+])
 
 function read() {
-  const value: Diagram = {
-    version: 1,
-    nodes: nodes.value.map((n) => ({
-      id: n.id,
-      kind: n.data.kind,
-      label: n.data.label,
-      ...n.position,
-    })),
-    edges: edges.value.map(({ id, source, target }) => ({
-      id,
-      source,
-      target,
-    })),
-    viewport: viewport.value,
-  }
-
-  return JSON.stringify(value)
+  return serializeDiagram(nodes.value, edges.value, viewport.value)
 }
 
 defineExpose({ read })
-watch([nodes, edges, viewport], () => emit('change', read()), { flush: 'post' })
+watch(read, (content) => emit('change', content), { flush: 'post' })
 
 function add(kind: Kind) {
   const rect = canvas.value!.getBoundingClientRect()
@@ -84,8 +122,11 @@ function add(kind: Kind) {
   while (
     nodes.value.some(
       (n) =>
-        Math.abs(n.position.x - position.x) < 198 &&
-        Math.abs(n.position.y - position.y) < 84,
+        n.data.kind !== 'group' &&
+        position.x + 198 > n.position.x &&
+        position.x < n.position.x + (n.measured?.width ?? 178) + 12 &&
+        position.y + 84 > n.position.y &&
+        position.y < n.position.y + (n.measured?.height ?? 72) + 12,
     )
   ) {
     slot++
@@ -96,18 +137,24 @@ function add(kind: Kind) {
     }
   }
 
+  const node = makeNode({
+    id: crypto.randomUUID(),
+    kind,
+    ...position,
+    label: kind === 'text' ? '' : t(kind),
+  })
+
+  history.record()
   nodes.value = [
-    ...nodes.value,
-    {
-      id: crypto.randomUUID(),
-      type: 'block',
-      position,
-      data: { kind, label: t(kind) },
-    },
+    ...nodes.value.map((n) => (n.selected ? { ...n, selected: false } : n)),
+    { ...node, selected: true },
   ]
+  edges.value = edges.value.map((e) => (e.selected ? { ...e, selected: false } : e))
+  editingText.value = kind === 'text' ? node.id : undefined
 }
 
 function rename(id: string, label: string) {
+  history.record('label:' + id)
   nodes.value = nodes.value.map((n) =>
     n.id === id ? { ...n, data: { ...n.data, label } } : n,
   )
@@ -118,44 +165,229 @@ function connect(c: Connection) {
     return
   }
 
+  history.record()
   edges.value = [
     ...edges.value,
-    {
+    makeEdge({
       id: crypto.randomUUID(),
       source: c.source,
       target: c.target,
-      markerEnd: arrow,
-    },
+      label: '',
+      dashed: false,
+      bidirectional: false,
+    }),
   ]
 }
 
-function removeSelected() {
-  return flow.deleteElements({
-    nodes: nodes.value.filter((n) => n.selected),
-    edges: edges.value.filter((e) => e.selected),
-  })
+function updateEdge(patch: Partial<WireStyle & { label: string }>) {
+  history.record(patch.label === undefined ? undefined : 'edge:' + selectedEdge.value?.id)
+  edges.value = edges.value.map((e) =>
+    e.id === selectedEdge.value?.id
+      ? { ...e, ...makeEdge({ ...e, ...e.data, ...patch }) }
+      : e,
+  )
 }
+
+function groupSelection() {
+  if (!canGroup.value) {
+    return
+  }
+
+  const group = makeNode({
+    id: crypto.randomUUID(),
+    kind: 'group',
+    label: t('group'),
+    x: 0,
+    y: 0,
+  })
+  const members = nodes.value.map((n) =>
+    n.selected ? { ...n, selected: false, data: { ...n.data, groupId: group.id } } : n,
+  )
+
+  history.record()
+  nodes.value = fitGroups([...members, { ...group, selected: true }])
+}
+
+function ungroup() {
+  remove(selectedGroups.value, [])
+}
+
+function removeSelected() {
+  remove(
+    selectedNodes.value,
+    edges.value.filter((e) => e.selected),
+  )
+}
+
+function remove(blocks: FlowNode[], wires: FlowEdge[]) {
+  if (!blocks.length && !wires.length) {
+    return
+  }
+
+  history.record()
+  const ids = new Set(blocks.map((n) => n.id))
+  const edgeIds = new Set(wires.map((e) => e.id))
+  const changes = new NodeChangeset<FlowNode>()
+
+  changes.add(blocks.map((n) => ({ type: 'remove' as const, id: n.id })))
+  nodes.value = changeNodes(nodes.value, changes)
+  edges.value = edges.value.filter(
+    (e) => !edgeIds.has(e.id) && !ids.has(e.source) && !ids.has(e.target),
+  )
+}
+
+function onNodesChange(changes: NodeChangeset<FlowNode>) {
+  const positions = changes.getByType('position')
+
+  if (
+    positions.some(({ id, position }) => {
+      const before = nodes.value.find((n) => n.id === id)?.position
+
+      return position && before && (before.x !== position.x || before.y !== position.y)
+    })
+  ) {
+    history.record('drag')
+  }
+
+  nodes.value = changeNodes(nodes.value, changes)
+}
+
+function copy() {
+  return copySelection(nodes.value, edges.value)
+}
+
+let lastPaste = ''
+let pasteCount = 0
+
+async function paste() {
+  const fragment = await readSelection()
+  const rect = canvas.value?.getBoundingClientRect()
+
+  if (!fragment || !rect) {
+    return
+  }
+
+  const signature = JSON.stringify(fragment)
+
+  pasteCount = signature === lastPaste ? pasteCount + 1 : 1
+  lastPaste = signature
+  const left = fragment.nodes.reduce((min, n) => Math.min(min, n.x), Infinity)
+  const top = fragment.nodes.reduce((min, n) => Math.min(min, n.y), Infinity)
+  const origin = flow.screenToFlowPosition({ x: rect.left, y: rect.top })
+  const corner = flow.screenToFlowPosition({ x: rect.right, y: rect.bottom })
+  const offset = (24 * pasteCount) / viewport.value.zoom
+  const x = left < origin.x || left > corner.x ? origin.x : left
+  const y = top < origin.y || top > corner.y ? origin.y : top
+  const clones = duplicateFragment(fragment, x + offset - left, y + offset - top)
+
+  history.record()
+  nodes.value = [
+    ...nodes.value.map((n) => (n.selected ? { ...n, selected: false } : n)),
+    ...clones.nodes,
+  ]
+  edges.value = [
+    ...edges.value.map((e) => (e.selected ? { ...e, selected: false } : e)),
+    ...clones.edges,
+  ]
+}
+
+const arrows: Record<string, { x: number; y: number }> = {
+  ArrowUp: { x: 0, y: 32 },
+  ArrowDown: { x: 0, y: -32 },
+  ArrowLeft: { x: 32, y: 0 },
+  ArrowRight: { x: -32, y: 0 },
+}
+
+useEventListener(
+  window,
+  'keydown',
+  (event: KeyboardEvent) => {
+    const target = event.target
+
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      !(target instanceof Element) ||
+      (target !== document.body && !shell.value?.contains(target)) ||
+      target.closest(
+        'input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]',
+      )
+    ) {
+      return
+    }
+
+    const command = event.ctrlKey || event.metaKey
+    let action
+
+    if (command && !event.shiftKey && event.code === 'KeyC' && hasSelection.value) {
+      action = copy
+    } else if (command && !event.shiftKey && event.code === 'KeyV') {
+      action = paste
+    } else if (command && event.code === 'KeyZ') {
+      action = event.shiftKey ? history.redo : history.undo
+    } else if (
+      !command &&
+      !event.shiftKey &&
+      (event.key === 'Delete' || event.key === 'Backspace')
+    ) {
+      action = removeSelected
+    } else if (!command && !event.shiftKey && Object.hasOwn(arrows, event.key)) {
+      action = () => flow.panBy(arrows[event.key]!)
+    }
+
+    if (action) {
+      event.preventDefault()
+      event.stopPropagation()
+
+      return action()
+    }
+  },
+  { capture: true },
+)
 </script>
 
 <template>
-  <div class="graph-shell">
+  <div
+    ref="shell"
+    class="graph-shell"
+    @pointerdown.capture="history.endBatch"
+    @focusout="history.endBatch"
+  >
     <div class="editor-tools">
-      <Button
-        v-for="kind in kinds"
-        :key="kind"
-        size="sm"
-        variant="outline"
-        @click="add(kind)"
-      >
-        <component :is="icons[kind]" />
-        {{ t(kind) }}
+      <DiagramPalette @add="add" />
+      <Button size="sm" variant="outline" @click="add('text')">
+        <Type />
+        {{ t('text') }}
       </Button>
+      <Button v-if="selectedGroups.length" size="sm" variant="ghost" @click="ungroup">
+        <Ungroup />
+        {{ t('ungroup') }}
+      </Button>
+      <span v-else :title="t('groupHint')">
+        <Button size="sm" variant="ghost" :disabled="!canGroup" @click="groupSelection">
+          <Group />
+          {{ t('groupSelection') }}
+        </Button>
+      </span>
       <span class="spacer"></span>
+      <Button
+        v-for="action in toolbar"
+        :key="action.label"
+        size="icon-sm"
+        variant="ghost"
+        :aria-label="t(action.label)"
+        :title="t(action.label) + ' (' + action.key + ')'"
+        :disabled="action.disabled"
+        @click="action.run"
+      >
+        <component :is="action.icon" />
+      </Button>
       <Button
         size="icon-sm"
         variant="ghost"
         :aria-label="t('deleteBlock')"
-        :title="t('deleteBlock')"
+        :title="t('deleteBlock') + ' (Del)'"
         @click="removeSelected"
       >
         <Trash2 />
@@ -170,32 +402,74 @@ function removeSelected() {
         <Maximize />
       </Button>
     </div>
+    <div v-if="selectedEdge" class="diagram-edge-tools">
+      <label>
+        {{ t('edgeLabel') }}
+        <input
+          :value="selectedEdge.label"
+          @input="updateEdge({ label: ($event.target as HTMLInputElement).value })"
+        />
+      </label>
+      <label>
+        {{ t('lineStyle') }}
+        <select
+          :aria-label="t('lineStyle')"
+          :value="selectedEdge.data.dashed ? 'dashed' : 'solid'"
+          @change="
+            updateEdge({
+              dashed: ($event.target as HTMLSelectElement).value === 'dashed',
+            })
+          "
+        >
+          <option value="solid">{{ t('solid') }}</option>
+          <option value="dashed">{{ t('dashed') }}</option>
+        </select>
+      </label>
+      <label>
+        {{ t('direction') }}
+        <select
+          :aria-label="t('direction')"
+          :value="selectedEdge.data.bidirectional ? 'both' : 'one'"
+          @change="
+            updateEdge({
+              bidirectional: ($event.target as HTMLSelectElement).value === 'both',
+            })
+          "
+        >
+          <option value="one">{{ t('oneWay') }}</option>
+          <option value="both">{{ t('twoWay') }}</option>
+        </select>
+      </label>
+    </div>
     <div ref="canvas" class="canvas">
       <VueFlow
-        v-model:nodes="nodes"
+        :nodes="nodes"
+        @nodes-change="onNodesChange"
         v-model:edges="edges"
         :default-viewport="graph.viewport"
-        :color-mode="theme"
+        :force-color-mode="theme"
+        :elevate-nodes-on-select="false"
+        :delete-key-code="null"
+        :pan-on-drag="[1]"
+        :selection-on-drag="true"
+        :pane-drag-threshold="4"
+        :pan-on-scroll="true"
+        :zoom-on-scroll="false"
+        :zoom-activation-key-code="null"
         @connect="connect"
         @viewport-change="viewport = $event"
       >
         <Background />
-        <template #node-block="{ id, data, selected }">
-          <div class="block" :class="{ selected }">
-            <Handle type="target" :position="Position.Left" />
-            <span class="block-kind">
-              <component :is="icons[data.kind]" />
-              {{ t(data.kind) }}
-            </span>
-            <input
-              :value="data.label"
-              class="nodrag nowheel"
-              :aria-label="t('blockName')"
-              @input="rename(id, ($event.target as HTMLInputElement).value)"
-              @keydown.stop
-            />
-            <Handle type="source" :position="Position.Right" />
-          </div>
+        <template #node-block="{ id, data, selected, width }">
+          <DiagramBlock
+            :kind="data.kind"
+            :label="data.label"
+            :selected="selected"
+            :editing="editingText === id && !!width"
+            @rename="rename(id, $event)"
+            @edit="editingText = id"
+            @finish="editingText = undefined"
+          />
         </template>
       </VueFlow>
       <p v-if="!nodes.length" class="canvas-hint">{{ t('canvasHint') }}</p>

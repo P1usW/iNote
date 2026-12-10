@@ -12,7 +12,7 @@ use tempfile::{NamedTempFile, TempDir};
 pub const MARKDOWN: &str = ".md";
 pub const DIAGRAM: &str = ".inote.json";
 pub const EMPTY_GRAPH: &str =
-    r#"{"version":1,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
+    r#"{"version":2,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
 
 #[derive(Serialize)]
 pub struct Folder {
@@ -121,31 +121,70 @@ pub fn validate_content(name: &str, content: &str) -> Result<()> {
 
     let valid = || -> Option<()> {
         let graph: Value = serde_json::from_str(content).ok()?;
-        if graph["version"].as_u64()? != 1 {
+        let version = graph["version"].as_u64()?;
+        if !matches!(version, 1 | 2) {
             return None;
         }
 
         let mut ids = HashSet::new();
+        let mut endpoints = HashSet::new();
+        let mut groups = HashSet::new();
+        let mut referenced_groups = HashSet::new();
+
         for n in graph["nodes"].as_array()? {
             let id = n["id"].as_str()?;
-            if id.is_empty()
-                || !ids.insert(id)
-                || !matches!(n["kind"].as_str()?, "service" | "database" | "queue")
-            {
+            let kind = n["kind"].as_str()?;
+
+            if id.is_empty() || !ids.insert(id) {
                 return None;
             }
+
+            match kind {
+                "service" | "database" | "queue" => {
+                    endpoints.insert(id);
+                }
+                "actor" | "client" | "externalService" | "worker" | "scheduler" | "apiGateway"
+                | "loadBalancer" | "cdn" | "dns" | "firewall" | "cache" | "objectStorage"
+                | "condition"
+                    if version == 2 =>
+                {
+                    endpoints.insert(id);
+                }
+                "group" if version == 2 && n.get("groupId").is_none() => {
+                    groups.insert(id);
+                }
+                "text" if version == 2 => {}
+                _ => return None,
+            }
+
+            if version == 2 {
+                if let Some(group) = n.get("groupId") {
+                    referenced_groups.insert(group.as_str()?);
+                }
+            }
+
             n["label"].as_str()?;
             n["x"].as_f64()?;
             n["y"].as_f64()?;
         }
 
+        if referenced_groups != groups {
+            return None;
+        }
+
         let mut edges = HashSet::new();
         for e in graph["edges"].as_array()? {
             if !edges.insert(e["id"].as_str()?)
-                || !ids.contains(e["source"].as_str()?)
-                || !ids.contains(e["target"].as_str()?)
+                || !endpoints.contains(e["source"].as_str()?)
+                || !endpoints.contains(e["target"].as_str()?)
             {
                 return None;
+            }
+
+            if version == 2 {
+                e["label"].as_str()?;
+                e["dashed"].as_bool()?;
+                e["bidirectional"].as_bool()?;
             }
         }
 

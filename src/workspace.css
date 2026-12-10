@@ -563,7 +563,7 @@ h2 {
   color: var(--muted-foreground);
   pointer-events: none;
 }
-.block {
+.diagram-block {
   width: 178px;
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -572,7 +572,7 @@ h2 {
   box-shadow: 0 2px 8px #0001;
   color: var(--foreground);
 }
-.block.selected {
+.diagram-block.selected {
   outline: 2px solid var(--ring);
 }
 .block-kind {
@@ -587,12 +587,194 @@ h2 {
   width: 13px;
   height: 13px;
 }
-.block input {
+.diagram-block input {
   width: 100%;
   margin-top: 7px;
   font-size: 14px;
   font-weight: 550;
   outline-offset: 2px;
+}
+.graph-shell .editor-tools,
+.diagram-edge-tools {
+  flex-wrap: wrap;
+}
+.diagram-palette {
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  max-width: calc(100vw - 20px);
+  max-height: var(--reka-dropdown-menu-content-available-height);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px #0002;
+}
+.diagram-palette-label {
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.diagram-palette-item,
+.diagram-frame-title,
+.diagram-edge-tools,
+.diagram-edge-tools label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.diagram-palette-item {
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.diagram-palette-item[data-highlighted] {
+  outline: none;
+  background: var(--accent);
+}
+.diagram-palette-item svg,
+.diagram-frame-title svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.diagram-block {
+  position: relative;
+}
+.diagram-database {
+  border-radius: 50% / 12px;
+  padding-top: 21px;
+}
+.diagram-database::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.diagram-queue {
+  padding-bottom: 20px;
+}
+.diagram-queue::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 10px 10px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 17px,
+    var(--border) 17px 18px
+  );
+}
+.diagram-condition,
+.diagram-condition.selected {
+  width: 196px;
+  height: 102px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  isolation: isolate;
+  padding: 0 42px;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  outline: none;
+}
+.diagram-condition::before,
+.diagram-condition::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--muted-foreground);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.diagram-condition.selected::before {
+  background: var(--ring);
+}
+.diagram-condition::after {
+  inset: 2px 3px;
+  background: var(--card);
+}
+.diagram-condition input {
+  margin: 0;
+  text-align: center;
+}
+.diagram-text {
+  width: 190px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.diagram-text.selected,
+.diagram-frame.selected {
+  outline: 2px solid var(--ring);
+}
+.diagram-text textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  resize: none;
+  outline: none;
+  font: inherit;
+}
+.diagram-text .text-placeholder {
+  color: var(--muted-foreground);
+}
+.diagram-frame {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--muted-foreground);
+  border-radius: 10px;
+}
+.diagram-frame-title {
+  pointer-events: auto;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px 10px 0 0;
+  background: var(--muted);
+  color: var(--foreground);
+  cursor: grab;
+}
+.diagram-frame-title input {
+  min-width: 0;
+  width: 65%;
+  font-size: 12px;
+  font-weight: 550;
+}
+.diagram-edge-tools {
+  gap: 8px 16px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.diagram-edge-tools input,
+.diagram-edge-tools select {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.diagram-edge-dashed .vue-flow__edge-path {
+  stroke-dasharray: 6 4;
+}
+.canvas .vue-flow {
+  --xy-edge-stroke: var(--muted-foreground);
+  --xy-edge-stroke-selected: var(--foreground);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-label-color: var(--foreground);
+  --xy-edge-label-background-color: var(--background);
 }
 .prompt-form {
   display: grid;

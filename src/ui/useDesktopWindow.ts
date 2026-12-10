@@ -7,7 +7,10 @@ export function useDesktopWindow() {
   let unlisten: (() => void) | undefined
 
   function saveShortcut(event: KeyboardEvent) {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      (event.code === 'KeyS' || event.key.toLowerCase() === 's')
+    ) {
       event.preventDefault()
 
       return activeDocument.flush().catch(report)
@@ -15,7 +18,7 @@ export function useDesktopWindow() {
   }
 
   onMounted(async () => {
-    window.addEventListener('keydown', saveShortcut)
+    window.addEventListener('keydown', saveShortcut, true)
 
     try {
       unlisten = await getCurrentWindow().onCloseRequested(async (event) => {
@@ -39,7 +42,7 @@ export function useDesktopWindow() {
   })
 
   onBeforeUnmount(() => {
-    window.removeEventListener('keydown', saveShortcut)
+    window.removeEventListener('keydown', saveShortcut, true)
     unlisten?.()
   })
 }

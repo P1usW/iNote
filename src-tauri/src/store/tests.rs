@@ -89,6 +89,12 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
     let root = store.directory.join(id);
     populate(&mut store);
 
+    let diagram = example_diagram();
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Проект","name":"Map.inote.json","content":diagram.to_string()}),
+    )?;
+
     let archive_path = temp.path().join("export.zip");
     let active = store.active.clone();
     store.run(active.as_deref(), Request::ExportZip, Some(&archive_path))?;
@@ -105,7 +111,11 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
         fs::read(other.join("Проект/A (3).md"))?,
         fs::read(root.join("Проект/A.md"))?
     );
-    assert!(other.join("Проект/Map (2).inote.json").exists());
+    let imported = call(
+        &mut store,
+        json!({"op":"read","folder":"Проект","name":"Map (2).inote.json"}),
+    )?;
+    assert_eq!(imported, diagram.to_string());
 
     let mut zip = ZipWriter::new(fs::File::create(&archive_path)?);
     for (name, data) in [("New/first.md", "ok"), ("New/map.inote.json", "{}")] {
@@ -119,6 +129,78 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
         .is_err());
     assert!(!other.join("New").exists());
     Ok(())
+}
+
+fn example_diagram() -> Value {
+    json!({
+        "version": 2,
+        "nodes": [
+            {"id":"a","kind":"apiGateway","label":"API","x":10,"y":0,"groupId":"g"},
+            {"id":"b","kind":"worker","label":"Воркер","x":230,"y":0},
+            {"id":"t","kind":"text","label":"HTTP\nзаказ создан","x":10,"y":100,"groupId":"g"},
+            {"id":"g","kind":"group","label":"Вход","x":-8,"y":-44}
+        ],
+        "edges":[{"id":"e","source":"a","target":"b","label":"HTTPS","dashed":true,"bidirectional":true}],
+        "viewport":{"x":-20,"y":80,"zoom":1.5}
+    })
+}
+
+#[test]
+fn legacy_diagram_can_be_opened_and_saved_as_v2() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let id = login(&mut store, "One");
+    populate(&mut store);
+    let path = store.directory.join(id).join("Проект/Map.inote.json");
+    let read = json!({"op":"read","folder":"Проект","name":"Map.inote.json"});
+    let empty: Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
+    assert_eq!(empty["version"], 2);
+
+    let mut graph = json!({
+        "version":1,
+        "nodes":[{"id":"a","kind":"service","label":"API","x":4,"y":6},{"id":"b","kind":"database","label":"DB","x":90,"y":64}],
+        "edges":[{"id":"e","source":"a","target":"b"}],
+        "viewport":{"x":7,"y":-10,"zoom":0.8}
+    });
+    fs::write(&path, graph.to_string())?;
+    assert_eq!(call(&mut store, read.clone())?, graph.to_string());
+
+    graph["version"] = json!(2);
+    graph["edges"][0]["label"] = json!("SQL");
+    graph["edges"][0]["dashed"] = json!(false);
+    graph["edges"][0]["bidirectional"] = json!(false);
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Проект","name":"Map.inote.json","content":graph.to_string()}),
+    )?;
+    assert_eq!(call(&mut store, read)?, graph.to_string());
+    Ok(())
+}
+
+#[test]
+fn diagram_rejects_invalid_membership_and_edges() {
+    for (pointer, value) in [
+        ("/nodes/0/groupId", json!("missing")),
+        ("/nodes/0/groupId", json!("b")),
+        ("/nodes/1/id", json!("a")),
+        ("/edges/0/target", json!("missing")),
+        ("/edges/0/target", json!("t")),
+        ("/edges/0/source", json!("g")),
+        ("/edges/0/dashed", json!("true")),
+        ("/edges/0/bidirectional", Value::Null),
+        ("/version", json!(3)),
+    ] {
+        let mut graph = example_diagram();
+        *graph.pointer_mut(pointer).unwrap() = value;
+        assert!(
+            files::validate_content("Map.inote.json", &graph.to_string()).is_err(),
+            "{pointer}"
+        );
+    }
+
+    let mut nested = example_diagram();
+    nested["nodes"][3]["groupId"] = json!("g");
+    assert!(files::validate_content("Map.inote.json", &nested.to_string()).is_err());
 }
 
 #[test]
