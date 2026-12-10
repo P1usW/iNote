@@ -11,6 +11,7 @@ use tempfile::{NamedTempFile, TempDir};
 
 pub const MARKDOWN: &str = ".md";
 pub const DIAGRAM: &str = ".inote.json";
+pub const BOARD: &str = ".todo.json";
 pub const EMPTY_GRAPH: &str =
     r#"{"version":2,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
 
@@ -52,7 +53,7 @@ pub fn valid_name(name: &str) -> Result<()> {
 
 pub fn suffix(name: &str) -> Result<&'static str> {
     valid_name(name)?;
-    [DIAGRAM, MARKDOWN]
+    [DIAGRAM, BOARD, MARKDOWN]
         .into_iter()
         .find(|s| name.ends_with(s) && name.len() > s.len())
         .ok_or_else(|| anyhow::anyhow!("unknownFormat"))
@@ -115,8 +116,10 @@ pub fn tree(root: &Path) -> Result<Vec<Folder>> {
 }
 
 pub fn validate_content(name: &str, content: &str) -> Result<()> {
-    if suffix(name)? == MARKDOWN {
-        return Ok(());
+    match suffix(name)? {
+        MARKDOWN => return Ok(()),
+        BOARD => return crate::board::validate(content),
+        _ => {}
     }
 
     let valid = || -> Option<()> {

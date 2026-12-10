@@ -2,7 +2,9 @@
 
 English · [Русский](README.ru.md)
 
-iNote is a desktop app for Markdown notes and diagrams. Organize documents into folders, keep them in local profiles, and use ZIP archives to import or export your work.
+iNote is a desktop app for Markdown notes, diagrams and task boards. Organize documents into folders, keep them in local profiles, and use ZIP archives to import or export your work.
+
+Choose **New board** inside a folder to create a `.todo.json` file. Drag cards between columns or open a card to edit its Markdown description, link tasks and add comments. **Insert from note** copies text from a Markdown file in the board’s folder.
 
 ## Run the Windows app
 

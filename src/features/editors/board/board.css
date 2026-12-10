@@ -1,0 +1,300 @@
+.todo-board {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
+  overflow: auto;
+  padding: 6px 26px 24px;
+}
+.todo-column {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 clamp(235px, 23vw, 320px);
+  max-height: 100%;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.todo-column-heading,
+.task-section-heading,
+.task-nav,
+.todo-badges,
+.task-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.todo-column-heading {
+  padding: 12px 12px 6px;
+}
+.todo-column-heading h2,
+.todo-card strong,
+.task-link-title {
+  overflow-wrap: anywhere;
+}
+.todo-column-heading h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.todo-column-heading button,
+.task-section-heading > button,
+.task-link > button:last-child {
+  margin-left: auto;
+}
+.todo-count,
+.todo-number,
+.task-empty,
+.task-link small,
+.task-timeline time {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.todo-count {
+  font-variant-numeric: tabular-nums;
+}
+.todo-stack {
+  padding: 4px 9px 9px;
+  overflow-y: auto;
+}
+.todo-card {
+  display: grid;
+  text-align: left;
+  gap: 5px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 12px;
+  color: var(--card-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  cursor: grab;
+}
+.todo-card:hover {
+  border-color: var(--muted-foreground);
+}
+.todo-card.dragging {
+  opacity: 0.5;
+}
+.todo-card strong {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.todo-card.drop-before,
+.todo-end.drop-before {
+  box-shadow: 0 -3px var(--primary);
+}
+.todo-end {
+  height: 2px;
+}
+.todo-badges {
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.todo-badge {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.todo-badge svg,
+.task-timeline > li > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.todo-badge[data-value='bug'] svg,
+.todo-badge[data-value='critical'] svg {
+  color: var(--destructive);
+}
+.todo-add-card {
+  width: 100%;
+  justify-content: flex-start;
+}
+.todo-add-column {
+  flex: none;
+}
+
+.shell:has(.task-detail) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell:has(.task-detail) > .sidebar,
+.work:has(.task-detail) > .breadcrumbs {
+  display: none;
+}
+.task-detail {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+.task-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(205px, 245px);
+  align-items: start;
+  column-gap: clamp(24px, 4vw, 56px);
+  max-width: 1370px;
+  margin: 0 auto;
+  padding: 20px clamp(20px, 4vw, 58px) 40px;
+}
+.task-nav {
+  gap: 14px;
+}
+.task-title input {
+  width: 100%;
+  margin: 12px 0 6px;
+  font-size: clamp(23px, 3vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.task-properties {
+  grid-area: 1 / 2 / span 2;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  background: var(--muted);
+}
+.task-properties h2,
+.task-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.task-properties h2 svg,
+.task-section h2 svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
+.task-properties label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  margin-top: 14px;
+  color: var(--muted-foreground);
+}
+.task-select,
+.task-comment textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.task-body {
+  min-width: 0;
+}
+.task-section {
+  margin-top: 22px;
+}
+.task-section-heading {
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.task-markdown {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.task-markdown .editor-tools {
+  padding: 4px 8px;
+}
+.task-markdown .prose-host .milkdown .ProseMirror,
+.task-markdown .markdown-source {
+  min-height: 105px;
+  padding: 12px 16px;
+}
+.task-markdown .markdown-source {
+  flex: auto;
+  resize: vertical;
+}
+.task-link {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+.task-link-title {
+  text-align: left;
+  font-size: 14px;
+}
+.task-link-title:hover {
+  text-decoration: underline;
+}
+.task-link-title span {
+  color: var(--muted-foreground);
+}
+.task-empty {
+  margin: 6px 0;
+}
+.task-choices {
+  max-height: 45vh;
+  overflow-y: auto;
+  display: grid;
+}
+.task-choices button {
+  justify-content: flex-start;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.task-comment {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.task-comment textarea {
+  resize: vertical;
+}
+.task-timeline {
+  margin-top: 12px;
+}
+.task-timeline li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.task-timeline > li > svg {
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+}
+.task-timeline header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+}
+.task-timeline p {
+  margin-top: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .task-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .task-properties {
+    grid-area: auto;
+    margin: 8px 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .task-properties h2 {
+    grid-column: 1 / -1;
+  }
+  .task-properties label {
+    margin: 0;
+  }
+}

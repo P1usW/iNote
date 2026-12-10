@@ -1,6 +1,6 @@
 # iNote
 
-iNote хранит локальные Markdown-заметки и схемы. Приложение запускается через Tauri. Для разработки нужны Node.js 24 LTS с npm, Rust stable и системные зависимости [Tauri](https://v2.tauri.app/start/prerequisites/). На Windows используются MSVC, Windows SDK и WebView2.
+iNote хранит локальные Markdown-заметки, схемы и доски задач. Приложение запускается через Tauri. Для разработки нужны Node.js 24 LTS с npm, Rust stable и системные зависимости [Tauri](https://v2.tauri.app/start/prerequisites/). На Windows используются MSVC, Windows SDK и WebView2.
 
 ## Команды
 
@@ -22,7 +22,7 @@ iNote хранит локальные Markdown-заметки и схемы. П�
 - `src/App.vue` выводит текущий экран и общие диалоги. Экраны входа, настроек, папок и документов находятся в `src/features/`. `WorkspaceLayout.vue` содержит общую боковую панель и хлебные крошки. Строки обеих локалей находятся в `src/i18n.ts`.
 - UI использует компоненты shadcn-vue и пресет `a326wSQq`. Его конфигурация находится в `components.json`, токены в `src/style.css`. Дополняйте набор через `npx shadcn-vue@latest add <component>`. Шрифт Inter поставляется локально.
 - Контракт команд соединяет `src/api.ts` и `src-tauri/src/store.rs`. При изменениях хранения, авторизации или ZIP прочитайте [навык хранилища](.agents/skills/inote-storage/SKILL.md).
-- При работе над Markdown, схемами или сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
+- При работе над Markdown, схемами, досками задач или сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
 - [Промт для крупной функции](.agents/prompts/feature.md) и [промт проверки перед завершением](.agents/prompts/review.md) можно использовать как заготовки задачи.
 
 ## После работы

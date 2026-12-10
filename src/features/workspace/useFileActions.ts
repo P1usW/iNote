@@ -1,6 +1,6 @@
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { api, extension, titleOf } from '@/api'
+import { api, documentKinds, extension, titleOf, type DocumentExtension } from '@/api'
 import { active } from '@/features/profiles/session'
 import { documentRoute, folderRoute, homeRoute } from '@/navigation'
 import { ask } from '@/ui/pageActions'
@@ -46,9 +46,9 @@ export function useFileActions() {
     })
   }
 
-  function createDocument(folder: string, ext: '.md' | '.inote.json') {
+  function createDocument(folder: string, ext: DocumentExtension) {
     ask({
-      title: t(ext === '.md' ? 'newNote' : 'newDiagram'),
+      title: t(documentKinds[ext].create),
       text: '',
       confirm: t('create'),
       async submit(base) {

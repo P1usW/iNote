@@ -304,15 +304,13 @@ impl Store {
                     Request::CreateDocument { folder, name } => {
                         let ext = files::suffix(&name)?;
                         let path = files::child(&files::child(&root, &folder)?, &name)?;
-                        files::write(
-                            &path,
-                            if ext == files::MARKDOWN {
-                                ""
-                            } else {
-                                files::EMPTY_GRAPH
-                            },
-                            true,
-                        )?;
+                        let initial = match ext {
+                            files::BOARD => crate::board::initial(&self.settings()?.language),
+                            files::DIAGRAM => files::EMPTY_GRAPH.to_owned(),
+                            _ => String::new(),
+                        };
+
+                        files::write(&path, &initial, true)?;
                     }
                     Request::Read { folder, name } => {
                         let content = fs::read_to_string(files::child(

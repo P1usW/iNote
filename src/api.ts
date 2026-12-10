@@ -54,6 +54,18 @@ export function api(profile: string | null, request: { op: string }): Promise<un
   return invoke('workspace', { profile, request })
 }
 
-export const extension = (name: string) =>
-  name.endsWith('.inote.json') ? '.inote.json' : '.md'
+export const documentKinds = {
+  '.md': { label: 'note', create: 'newNote' },
+  '.inote.json': { label: 'diagram', create: 'newDiagram' },
+  '.todo.json': { label: 'board', create: 'newBoard' },
+} as const
+export type DocumentExtension = keyof typeof documentKinds
+export function extension(name: string): DocumentExtension {
+  if (name.endsWith('.todo.json')) {
+    return '.todo.json'
+  }
+
+  return name.endsWith('.inote.json') ? '.inote.json' : '.md'
+}
+
 export const titleOf = (name: string) => name.slice(0, -extension(name).length)

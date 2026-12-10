@@ -121,11 +121,15 @@ router.beforeResolve(async (to, from) => {
 
   pendingRoute.value = to
 
-  if (to.path === from.path && from.matched.length) {
-    return
-  }
-
   try {
+    if (to.path === from.path && from.matched.length) {
+      if (to.name === 'document' && to.query.card !== from.query.card) {
+        await activeDocument.flush()
+      }
+
+      return
+    }
+
     await activeDocument.flush()
 
     if (to.name === 'document') {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { FileText, Network, Pencil } from '@lucide/vue'
+import { Columns3, FileText, Network, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { extension, titleOf } from '@/api'
 import { session } from '@/features/profiles/session'
@@ -11,6 +11,13 @@ import { activeDocument } from './useDocument'
 
 const MarkdownEditor = defineAsyncComponent(() => import('./MarkdownEditor.vue'))
 const DiagramEditor = defineAsyncComponent(() => import('./DiagramEditor.vue'))
+const BoardEditor = defineAsyncComponent(() => import('./board/BoardEditor.vue'))
+const editors = {
+  '.md': MarkdownEditor,
+  '.inote.json': DiagramEditor,
+  '.todo.json': BoardEditor,
+}
+const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 }
 const { t } = useI18n()
 const { changeDocument } = useFileActions()
 const { location: doc, initial, editor, status, change } = activeDocument
@@ -19,7 +26,7 @@ const { location: doc, initial, editor, status, change } = activeDocument
 <template>
   <section v-if="doc" class="document-page">
     <div class="doc-heading">
-      <component :is="extension(doc.name) === '.md' ? FileText : Network" />
+      <component :is="icons[extension(doc.name)]" />
       <h1>{{ titleOf(doc.name) }}</h1>
       <span class="save-state">{{ t(status) }}</span>
       <Button
@@ -32,7 +39,7 @@ const { location: doc, initial, editor, status, change } = activeDocument
       </Button>
     </div>
     <component
-      :is="extension(doc.name) === '.md' ? MarkdownEditor : DiagramEditor"
+      :is="editors[extension(doc.name)]"
       :key="$route.path"
       ref="editor"
       :initial="initial"

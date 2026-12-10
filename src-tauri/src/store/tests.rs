@@ -20,7 +20,7 @@ fn populate(store: &mut Store) {
         call(store, json!({"op":"createFolder","name":name})).unwrap();
     }
 
-    for name in ["A.md", "Map.inote.json"] {
+    for name in ["A.md", "Map.inote.json", "Tasks.todo.json"] {
         call(
             store,
             json!({"op":"createDocument","folder":"Проект","name":name}),
@@ -90,6 +90,11 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
     populate(&mut store);
 
     let diagram = example_diagram();
+    let board = example_board();
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Проект","name":"Tasks.todo.json","content":board.to_string()}),
+    )?;
     call(
         &mut store,
         json!({"op":"save","folder":"Проект","name":"Map.inote.json","content":diagram.to_string()}),
@@ -116,6 +121,13 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
         json!({"op":"read","folder":"Проект","name":"Map (2).inote.json"}),
     )?;
     assert_eq!(imported, diagram.to_string());
+    assert_eq!(
+        call(
+            &mut store,
+            json!({"op":"read","folder":"Проект","name":"Tasks (3).todo.json"})
+        )?,
+        board.to_string()
+    );
 
     let mut zip = ZipWriter::new(fs::File::create(&archive_path)?);
     for (name, data) in [("New/first.md", "ok"), ("New/map.inote.json", "{}")] {
@@ -143,6 +155,100 @@ fn example_diagram() -> Value {
         "edges":[{"id":"e","source":"a","target":"b","label":"HTTPS","dashed":true,"bidirectional":true}],
         "viewport":{"x":-20,"y":80,"zoom":1.5}
     })
+}
+
+fn example_board() -> Value {
+    let mut board: Value = serde_json::from_str(&crate::board::initial("en")).unwrap();
+    board["nextNumber"] = json!(3);
+    board["columns"][0]["cards"] = json!([{
+        "number": 2, "title": "Second", "description": "# From note\n\nDetails", "kind": "bug",
+        "priority": "high", "activity": [
+            {"kind": "created", "author": "One", "at": 1000, "value": ""},
+            {"kind": "comment", "author": "One", "at": 2000, "value": "Fixed"}
+        ]
+    }]);
+    board["columns"][1]["cards"] = json!([{
+        "number": 1, "title": "First", "description": "", "kind": "feature", "priority": "normal", "activity": []
+    }]);
+    board["links"] = json!([{"source": 1, "target": 2, "kind": "blocks"}]);
+    board
+}
+
+#[test]
+fn board_file_lifecycle_and_profile_isolation() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let alice = login(&mut store, "Alice");
+    populate(&mut store);
+    let read = json!({"op":"read","folder":"Проект","name":"Tasks.todo.json"});
+    let fresh = call(&mut store, read.clone())?;
+    let board: Value = serde_json::from_str(fresh.as_str().unwrap())?;
+    assert_eq!(board["columns"][0]["name"], "К выполнению");
+    assert_eq!(board["columns"].as_array().unwrap().len(), 3);
+
+    let data = example_board().to_string();
+    let save = json!({"op":"save","folder":"Проект","name":"Tasks.todo.json","content":data});
+    call(&mut store, save.clone())?;
+    assert_eq!(call(&mut store, read.clone())?, data);
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "Bob");
+    populate(&mut store);
+    assert!(store
+        .run(Some(&alice), serde_json::from_value(save)?, None)
+        .is_err());
+    assert_eq!(call(&mut store, read)?, fresh);
+
+    call(
+        &mut store,
+        json!({"op":"renameDocument","folder":"Проект","name":"Tasks.todo.json","to":"Sprint.todo.json"}),
+    )?;
+    let list = call(&mut store, json!({"op":"list"}))?;
+    assert!(list
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|folder| folder["name"] == "Проект"
+            && folder["documents"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("Sprint.todo.json"))));
+    call(
+        &mut store,
+        json!({"op":"deleteDocument","folder":"Проект","name":"Sprint.todo.json"}),
+    )?;
+    assert!(call(
+        &mut store,
+        json!({"op":"read","folder":"Проект","name":"Sprint.todo.json"})
+    )
+    .is_err());
+    Ok(())
+}
+
+#[test]
+fn board_rejects_invalid_cards_and_links() {
+    for (pointer, value) in [
+        ("/version", json!(2)),
+        ("/nextNumber", json!(2)),
+        ("/columns/0/id", json!("doing")),
+        ("/columns/0/cards/0/number", json!(1)),
+        ("/columns/0/cards/0/kind", json!("other")),
+        ("/columns/0/cards/0/priority", json!("other")),
+        ("/columns/0/cards/0/title", json!(" ")),
+        ("/columns/0/cards/0/activity/1/kind", json!("other")),
+        ("/links/0/source", json!(2)),
+        ("/links/0/target", json!(3)),
+        (
+            "/links",
+            json!([{"source":1,"target":2,"kind":"related"},{"source":2,"target":1,"kind":"related"}]),
+        ),
+    ] {
+        let mut board = example_board();
+        *board.pointer_mut(pointer).unwrap() = value;
+        assert!(
+            files::validate_content("Tasks.todo.json", &board.to_string()).is_err(),
+            "{pointer}"
+        );
+    }
 }
 
 #[test]

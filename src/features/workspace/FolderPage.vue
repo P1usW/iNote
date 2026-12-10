@@ -2,9 +2,17 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { FileText, FolderOpen, Network, Pencil, Plus, Trash2 } from '@lucide/vue'
+import {
+  Columns3,
+  FileText,
+  FolderOpen,
+  Network,
+  Pencil,
+  Plus,
+  Trash2,
+} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { extension, titleOf } from '@/api'
+import { documentKinds, extension, titleOf } from '@/api'
 import { documentRoute } from '@/navigation'
 import { folders } from './folders'
 import { useFileActions } from './useFileActions'
@@ -14,6 +22,7 @@ const folder = computed(() => folders.value.find((f) => f.name === props.folderN
 const router = useRouter()
 const { t } = useI18n()
 const { changeFolder, createDocument, changeDocument } = useFileActions()
+const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 }
 </script>
 
 <template>
@@ -47,6 +56,10 @@ const { changeFolder, createDocument, changeDocument } = useFileActions()
         <Network />
         {{ t('newDiagram') }}
       </Button>
+      <Button variant="outline" @click="createDocument(folder.name, '.todo.json')">
+        <Columns3 />
+        {{ t('newBoard') }}
+      </Button>
     </div>
     <div class="list-caption">
       {{ t('docs') }}
@@ -59,9 +72,9 @@ const { changeFolder, createDocument, changeDocument } = useFileActions()
     </div>
     <div v-for="name in folder.documents" :key="name" class="doc-row">
       <button @click="router.push(documentRoute(folder.name, name))">
-        <component :is="extension(name) === '.md' ? FileText : Network" />
+        <component :is="icons[extension(name)]" />
         <span>{{ titleOf(name) }}</span>
-        <small>{{ t(extension(name) === '.md' ? 'note' : 'diagram') }}</small>
+        <small>{{ t(documentKinds[extension(name)].label) }}</small>
       </button>
       <Button
         variant="ghost"
