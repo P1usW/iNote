@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ArrowRight, Trash2, HardDrive, Settings2 } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import type { Profile } from '@/api'
+import mark from '@/assets/mark.svg'
+
+defineProps<{ profiles: Profile[] }>()
+const emit = defineEmits<{
+  login: [login: string]
+  remove: [profile: Profile]
+  settings: []
+}>()
+const name = ref('')
+const { t } = useI18n()
+</script>
+
+<template>
+  <main class="login-layout">
+    <aside class="login-cover">
+      <div class="brand">
+        <img :src="mark" alt="" />
+        iNote
+      </div>
+      <div class="notebook-art" aria-hidden="true">
+        <div class="back-book"></div>
+        <div class="front-book">
+          <span class="book-binding"></span>
+          <span class="book-label">
+            <i></i>
+            <i></i>
+            <i></i>
+          </span>
+          <span class="book-band"></span>
+        </div>
+      </div>
+      <div class="cover-foot">
+        <HardDrive :size="16" />
+        {{ t('local') }}
+      </div>
+    </aside>
+    <section class="login-main">
+      <Button
+        variant="ghost"
+        size="icon"
+        class="login-settings"
+        :aria-label="t('settings')"
+        :title="t('settings')"
+        @click="emit('settings')"
+      >
+        <Settings2 />
+      </Button>
+      <div class="login-inner">
+        <h1>{{ t('loginTitle') }}</h1>
+        <p class="muted">{{ t('loginHint') }}</p>
+        <form @submit.prevent="emit('login', name)">
+          <label for="login">{{ t('login') }}</label>
+          <Input
+            id="login"
+            v-model="name"
+            autofocus
+            autocomplete="username"
+            maxlength="80"
+            :placeholder="t('username')"
+          />
+          <Button class="login-submit" :disabled="!name.trim()">
+            {{ t('enter') }}
+            <ArrowRight />
+          </Button>
+        </form>
+        <section v-if="profiles.length" class="recent">
+          <h2>{{ t('savedProfiles') }}</h2>
+          <div v-for="p in profiles" :key="p.id" class="recent-row">
+            <button class="user-link" @click="emit('login', p.login)">
+              <span class="avatar">{{ p.login.slice(0, 1).toUpperCase() }}</span>
+              {{ p.login }}
+            </button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              :title="t('deleteProfile')"
+              :aria-label="t('deleteProfile') + ' ' + p.login"
+              @click="emit('remove', p)"
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+</template>

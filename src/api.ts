@@ -1,0 +1,59 @@
+import { invoke } from '@tauri-apps/api/core'
+
+export interface Profile {
+  id: string
+  login: string
+}
+export interface Settings {
+  theme: 'light' | 'dark'
+  language: 'ru' | 'en'
+  fullscreen: boolean
+  remember: boolean
+}
+export interface Snapshot {
+  profiles: Profile[]
+  active: string | null
+  settings: Settings
+}
+export interface Folder {
+  name: string
+  documents: string[]
+}
+export const defaults: Settings = {
+  theme: 'light',
+  language: 'ru',
+  fullscreen: false,
+  remember: false,
+}
+
+type SessionAction =
+  | { op: 'bootstrap' | 'logout' }
+  | { op: 'login'; login: string }
+  | { op: 'settings'; settings: Settings }
+  | { op: 'deleteProfile'; id: string }
+type FileAction =
+  | { op: 'clear' }
+  | { op: 'createFolder' | 'deleteFolder'; name: string }
+  | { op: 'renameFolder'; name: string; to: string }
+  | { op: 'createDocument' | 'deleteDocument'; folder: string; name: string }
+  | { op: 'renameDocument'; folder: string; name: string; to: string }
+  | { op: 'save'; folder: string; name: string; content: string }
+
+export function api(profile: string | null, request: SessionAction): Promise<Snapshot>
+export function api(profile: string | null, request: { op: 'list' }): Promise<Folder[]>
+export function api(
+  profile: string | null,
+  request: { op: 'read'; folder: string; name: string },
+): Promise<string>
+export function api(
+  profile: string | null,
+  request: { op: 'importZip' | 'exportZip' },
+): Promise<true | null>
+export function api(profile: string | null, request: FileAction): Promise<void>
+export function api(profile: string | null, request: { op: string }): Promise<unknown> {
+  return invoke('workspace', { profile, request })
+}
+
+export const extension = (name: string) =>
+  name.endsWith('.inote.json') ? '.inote.json' : '.md'
+export const titleOf = (name: string) => name.slice(0, -extension(name).length)

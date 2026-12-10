@@ -1,0 +1,112 @@
+use crate::files;
+use anyhow::{ensure, Result};
+use std::{
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
+use tempfile::NamedTempFile;
+use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+
+pub fn export(root: &Path, path: &Path) -> Result<()> {
+    let mut temp = NamedTempFile::new_in(path.parent().unwrap())?;
+
+    {
+        let mut zip = ZipWriter::new(temp.as_file_mut());
+        let opts = SimpleFileOptions::default();
+
+        for folder in files::tree(root)? {
+            zip.add_directory(format!("{}/", folder.name), opts)?;
+            for name in folder.documents {
+                zip.start_file(format!("{}/{}", folder.name, name), opts)?;
+                std::io::copy(
+                    &mut fs::File::open(root.join(&folder.name).join(name))?,
+                    &mut zip,
+                )?;
+            }
+        }
+
+        zip.finish()?;
+    }
+
+    temp.as_file().sync_all()?;
+    temp.persist(path)?;
+    Ok(())
+}
+
+pub fn import(root: &Path, path: &Path) -> Result<()> {
+    let mut zip = ZipArchive::new(fs::File::open(path)?)?;
+    ensure!(zip.len() <= 20000, "archiveSize");
+
+    let staged = files::stage(root)?;
+    // Preserve everything already present, including files created outside the app.
+    copy_tree(root, staged.path())?;
+
+    let mut remaining = 512 * 1024 * 1024u64;
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i)?;
+        ensure!(
+            !entry.is_symlink() && entry.enclosed_name().is_some(),
+            "invalidArchive"
+        );
+
+        let raw = entry.name();
+        let parts: Vec<_> = raw.trim_end_matches('/').split('/').collect();
+        ensure!(
+            !raw.contains("//")
+                && ((entry.is_dir() && parts.len() == 1) || (!entry.is_dir() && parts.len() == 2)),
+            "invalidArchive"
+        );
+
+        let dir = files::child(staged.path(), parts[0])?;
+        fs::create_dir_all(&dir)?;
+        if entry.is_dir() {
+            continue;
+        }
+
+        let name = parts[1].to_owned();
+        let ext = files::suffix(&name)?;
+        ensure!(entry.size() <= remaining, "archiveSize");
+
+        let mut content = String::new();
+        entry.take(remaining + 1).read_to_string(&mut content)?;
+        remaining = remaining
+            .checked_sub(content.len() as u64)
+            .ok_or_else(|| anyhow::anyhow!("archiveSize"))?;
+        files::validate_content(&name, &content)?;
+
+        let base = name.strip_suffix(ext).unwrap();
+        let mut output = files::child(&dir, &name)?;
+        let mut index = 2;
+        while output.try_exists()? {
+            output = files::child(&dir, &format!("{base} ({index}){ext}"))?;
+            index += 1;
+        }
+
+        let mut out = fs::File::create_new(output)?;
+        out.write_all(content.as_bytes())?;
+        out.sync_all()?;
+    }
+
+    files::replace(root, staged)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        files::checked(&entry.path())?;
+        let dest = to.join(entry.file_name());
+
+        if entry.file_type()?.is_dir() {
+            fs::create_dir(&dest)?;
+            copy_tree(&entry.path(), &dest)?;
+        } else {
+            ensure!(entry.file_type()?.is_file(), "invalidPath");
+            // Files in staging are only ever created, never overwritten.
+            if fs::hard_link(entry.path(), &dest).is_err() {
+                fs::copy(entry.path(), dest)?;
+            }
+        }
+    }
+    Ok(())
+}

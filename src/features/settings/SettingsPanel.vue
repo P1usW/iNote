@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Sun, Moon, Download, Upload, Trash2, LogOut } from '@lucide/vue'
+import type { Settings } from '@/api'
+
+const props = defineProps<{ settings: Settings; login?: string }>()
+const emit = defineEmits<{
+  update: [settings: Settings]
+  logout: []
+  clear: []
+  archive: [op: 'importZip' | 'exportZip']
+}>()
+const { t } = useI18n()
+
+function set<K extends keyof Settings>(key: K, value: Settings[K]) {
+  emit('update', { ...props.settings, [key]: value })
+}
+</script>
+
+<template>
+  <section class="page settings-page">
+    <h1>{{ t('settings') }}</h1>
+    <Tabs default-value="general">
+      <TabsList>
+        <TabsTrigger value="general">{{ t('general') }}</TabsTrigger>
+        <template v-if="login">
+          <TabsTrigger value="account">{{ t('account') }}</TabsTrigger>
+          <TabsTrigger value="data">{{ t('data') }}</TabsTrigger>
+        </template>
+      </TabsList>
+      <TabsContent value="general">
+        <div class="setting-row">
+          <span>{{ t('theme') }}</span>
+          <div class="segments">
+            <Button
+              v-for="value in ['light', 'dark'] as const"
+              :key="value"
+              size="sm"
+              :variant="settings.theme === value ? 'secondary' : 'ghost'"
+              @click="set('theme', value)"
+            >
+              <component :is="value === 'light' ? Sun : Moon" />
+              {{ t(value) }}
+            </Button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="lang">{{ t('language') }}</label>
+          <select
+            id="lang"
+            :value="settings.language"
+            @change="
+              set(
+                'language',
+                ($event.target as HTMLSelectElement).value as Settings['language'],
+              )
+            "
+          >
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="full">{{ t('fullscreen') }}</label>
+          <Switch
+            id="full"
+            :model-value="settings.fullscreen"
+            @update:model-value="set('fullscreen', $event)"
+          />
+        </div>
+      </TabsContent>
+      <TabsContent value="account">
+        <div class="setting-row">
+          <span>{{ t('login') }}</span>
+          <strong>{{ login }}</strong>
+        </div>
+        <div class="setting-row">
+          <div>
+            <label for="remember">{{ t('remember') }}</label>
+            <p>{{ t('rememberHint') }}</p>
+          </div>
+          <Switch
+            id="remember"
+            :model-value="settings.remember"
+            @update:model-value="set('remember', $event)"
+          />
+        </div>
+        <Button class="mt-5" variant="outline" @click="emit('logout')">
+          <LogOut />
+          {{ t('logout') }}
+        </Button>
+      </TabsContent>
+      <TabsContent value="data">
+        <div class="setting-section">
+          <h2>{{ t('archive') }}</h2>
+          <p>{{ t('archiveHint') }}</p>
+          <div class="actions">
+            <Button variant="outline" @click="emit('archive', 'importZip')">
+              <Upload />
+              {{ t('importZip') }}
+            </Button>
+            <Button variant="outline" @click="emit('archive', 'exportZip')">
+              <Download />
+              {{ t('exportZip') }}
+            </Button>
+          </div>
+        </div>
+        <Button class="mt-5" variant="destructive" @click="emit('clear')">
+          <Trash2 />
+          {{ t('clear') }}
+        </Button>
+      </TabsContent>
+    </Tabs>
+  </section>
+</template>

@@ -1,0 +1,175 @@
+import { shallowRef } from 'vue'
+import {
+  createRouter,
+  createWebHashHistory,
+  type RouteLocationNormalized,
+} from 'vue-router'
+import { api } from '@/api'
+import { active, restoreSession } from '@/features/profiles/session'
+import { folders, loadFolders } from '@/features/workspace/folders'
+import { activeDocument } from '@/features/editors/useDocument'
+import { busy, dismissFeedback, error, report } from '@/ui/feedback'
+import { prompt } from '@/ui/pageActions'
+import { homeRoute } from './navigation'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    initialContent?: string
+  }
+}
+
+export const router = createRouter({
+  history: createWebHashHistory(),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/features/profiles/LoginPage.vue'),
+    },
+    {
+      path: '/startup',
+      name: 'startup',
+      component: () => import('@/ui/StartupPage.vue'),
+    },
+    {
+      path: '/',
+      component: () => import('@/features/workspace/WorkspaceLayout.vue'),
+      children: [
+        {
+          path: '',
+          name: 'home',
+          component: () => import('@/features/workspace/EmptyWorkspace.vue'),
+        },
+        {
+          path: 'settings',
+          name: 'settings',
+          component: () => import('@/features/settings/SettingsPage.vue'),
+        },
+        {
+          path: 'profiles/:profile/folders/:folder',
+          name: 'folder',
+          component: () => import('@/features/workspace/FolderPage.vue'),
+          props: (route) => ({ folderName: route.params.folder }),
+        },
+        {
+          path: 'profiles/:profile/folders/:folder/documents/:name',
+          name: 'document',
+          component: () => import('@/features/editors/DocumentPage.vue'),
+        },
+      ],
+    },
+    { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
+  ],
+})
+
+let startup: Promise<void> | undefined
+
+export const pendingRoute = shallowRef<RouteLocationNormalized | null>(null)
+
+router.beforeEach(async (to) => {
+  if (busy.value) {
+    return false
+  }
+
+  if (to.name === 'startup') {
+    return (!startup && !!error.value) || { name: 'home' }
+  }
+
+  if (!to.redirectedFrom) {
+    dismissFeedback()
+  }
+
+  try {
+    startup ??= restoreSession().then(loadFolders)
+    await startup
+  } catch (cause) {
+    startup = undefined
+    report(cause)
+
+    return { name: 'startup' }
+  }
+
+  if (to.name === 'settings') {
+    return true
+  }
+
+  if (!active.value) {
+    return to.name === 'login' || { name: 'login' }
+  }
+
+  if (to.name === 'login' || to.name === 'home') {
+    const home = homeRoute()
+
+    return home.name === to.name || home
+  }
+
+  const folder = folders.value.find((f) => f.name === to.params.folder)
+
+  if (to.params.profile !== active.value || !folder) {
+    return homeRoute()
+  }
+
+  if (to.name === 'document' && !folder.documents.includes(String(to.params.name))) {
+    return homeRoute(folder.name)
+  }
+})
+
+router.beforeResolve(async (to, from) => {
+  if (busy.value) {
+    return false
+  }
+
+  pendingRoute.value = to
+
+  if (to.path === from.path && from.matched.length) {
+    return
+  }
+
+  try {
+    await activeDocument.flush()
+
+    if (to.name === 'document') {
+      to.meta.initialContent = await api(active.value, {
+        op: 'read',
+        folder: String(to.params.folder),
+        name: String(to.params.name),
+      })
+    }
+  } catch (cause) {
+    report(cause)
+
+    return from.matched.length ? false : homeRoute(String(to.params.folder))
+  }
+})
+
+router.afterEach((to, from, failure) => {
+  if (pendingRoute.value === to) {
+    pendingRoute.value = null
+  }
+
+  if (failure || (from.matched.length && to.path === from.path)) {
+    return
+  }
+
+  prompt.value = null
+  activeDocument.close()
+
+  if (to.name === 'document') {
+    activeDocument.activate(
+      {
+        profile: String(to.params.profile),
+        folder: String(to.params.folder),
+        name: String(to.params.name),
+      },
+      to.meta.initialContent!,
+    )
+  }
+})
+
+router.onError((cause, to) => {
+  if (pendingRoute.value === to) {
+    pendingRoute.value = null
+  }
+
+  report(cause)
+})

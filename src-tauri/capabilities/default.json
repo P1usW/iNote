@@ -1,0 +1,10 @@
+{
+  "identifier": "workspace",
+  "description": "iNote main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-destroy"
+  ]
+}
