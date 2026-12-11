@@ -14,7 +14,7 @@ Download the Windows x64 installer from the [iNote releases page](https://p1usw.
 
 ## Run on Linux
 
-Download a Linux x86-64 package from the [release page](https://p1usw.github.io/iNote/). On Debian or Ubuntu, open a terminal in your downloads folder and run `sudo apt install ./filename.deb` with the downloaded filename. For the AppImage, run `chmod +x filename.AppImage` and launch the file. Starting with 0.2.1, both packages support **Settings → General → Check for updates**.
+Download a Linux x86-64 package from the [release page](https://p1usw.github.io/iNote/). On Debian or Ubuntu, open a terminal in your downloads folder and run `sudo apt install ./filename.deb` with the downloaded filename. For the AppImage, run `chmod +x filename.AppImage` and launch the file. Starting with 0.2.2, both packages support **Settings → General → Check for updates**.
 
 ## Build prerequisites
 
@@ -55,17 +55,17 @@ npm run tauri build
 Tauri type-checks and builds the frontend, compiles the Rust executable, and packages the installer. The default Windows x64 build produces:
 
 - Application executable at `src-tauri/target/release/inote.exe`
-- NSIS installer at `src-tauri/target/release/bundle/nsis/iNote_0.2.1_x64-setup.exe`
+- NSIS installer at `src-tauri/target/release/bundle/nsis/iNote_0.2.2_x64-setup.exe`
 
 ## Publish a signed release
 
 1. In the repository settings, open **Pages → Build and deployment → Source** and select **GitHub Actions**. If the `github-pages` environment restricts deployment branches and tags, allow `v*` tags. Users must be able to access the site and installer without signing in.
 2. Under **Secrets and variables → Actions**, set the repository secret `TAURI_SIGNING_PRIVATE_KEY` to the contents of `myapp.key`. For a password-protected key, also set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public key is embedded in `src-tauri/tauri.conf.json`.
-3. For each new release, update the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and refresh the npm and Cargo lockfiles. Push the commit containing these changes and the workflow. For example, tag and push version 0.2.1 with the following commands:
+3. For each new release, update the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and refresh the npm and Cargo lockfiles. Push the commit containing these changes and the workflow. For example, tag and push version 0.2.2 with the following commands:
 
    ```sh
-   git tag v0.2.1
-   git push origin v0.2.1
+   git tag v0.2.2
+   git push origin v0.2.2
    ```
 
 GitHub Actions builds Windows and Linux packages, verifies every signature and archives the packages in GitHub Releases. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The app downloads the update matching its installed package format.

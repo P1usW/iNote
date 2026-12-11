@@ -14,7 +14,7 @@ iNote — настольное приложение для Markdown-замето
 
 ## Запуск в Linux
 
-Со [страницы релизов](https://p1usw.github.io/iNote/) скачайте пакет для Linux x86-64. Чтобы установить пакет Debian/Ubuntu, откройте терминал в папке загрузки и выполните `sudo apt install ./имя-файла.deb`, подставив имя скачанного файла. Для AppImage разрешите запуск командой `chmod +x имя-файла.AppImage`, затем запустите файл. Начиная с 0.2.1 оба формата поддерживают **Настройки → Общие → Проверить обновления**.
+Со [страницы релизов](https://p1usw.github.io/iNote/) скачайте пакет для Linux x86-64. Чтобы установить пакет Debian/Ubuntu, откройте терминал в папке загрузки и выполните `sudo apt install ./имя-файла.deb`, подставив имя скачанного файла. Для AppImage разрешите запуск командой `chmod +x имя-файла.AppImage`, затем запустите файл. Начиная с 0.2.2 оба формата поддерживают **Настройки → Общие → Проверить обновления**.
 
 ## Что нужно для сборки
 
@@ -55,17 +55,17 @@ npm run tauri build
 Tauri проверит типы и соберёт фронтенд, скомпилирует исполняемый файл на Rust и упакует приложение. При стандартной сборке для Windows x64 появятся два файла:
 
 - Приложение — `src-tauri/target/release/inote.exe`
-- Установщик NSIS — `src-tauri/target/release/bundle/nsis/iNote_0.2.1_x64-setup.exe`
+- Установщик NSIS — `src-tauri/target/release/bundle/nsis/iNote_0.2.2_x64-setup.exe`
 
 ## Публикация подписанного релиза
 
 1. В настройках репозитория откройте **Pages → Build and deployment → Source** и выберите **GitHub Actions**. Если для окружения `github-pages` ограничены ветки и теги, разрешите теги `v*`. Страница и установщик должны быть доступны пользователям без авторизации.
 2. В **Secrets and variables → Actions** задайте секрет репозитория `TAURI_SIGNING_PRIVATE_KEY` с содержимым файла `myapp.key`. Для ключа с паролем добавьте `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Соответствующий публичный ключ встроен в `src-tauri/tauri.conf.json`.
-3. Для следующего релиза обновите версию в `package.json`, `src-tauri/Cargo.toml` и `src-tauri/tauri.conf.json`, обновите lock-файлы npm и Cargo. Отправьте коммит с этими изменениями и workflow в GitHub. Для версии 0.2.1 команды выглядят так:
+3. Для следующего релиза обновите версию в `package.json`, `src-tauri/Cargo.toml` и `src-tauri/tauri.conf.json`, обновите lock-файлы npm и Cargo. Отправьте коммит с этими изменениями и workflow в GitHub. Для версии 0.2.2 команды выглядят так:
 
    ```sh
-   git tag v0.2.1
-   git push origin v0.2.1
+   git tag v0.2.2
+   git push origin v0.2.2
    ```
 
 GitHub Actions собирает пакеты Windows и Linux, проверяет подпись каждого пакета и добавляет файлы в GitHub Releases. GitHub Pages публикует пакеты последней стабильной версии и [latest.json](https://p1usw.github.io/iNote/latest.json), по которому приложение выбирает обновление для своего формата установки.

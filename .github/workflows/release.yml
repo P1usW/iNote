@@ -1,11 +1,20 @@
 name: Publish desktop release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (e.g. v0.2.2)
+        required: true
+        type: string
   push:
     tags: ['v*.*.*']
 
 permissions:
   contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
@@ -16,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -26,7 +37,7 @@ jobs:
           $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
           $npmVersion = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $crate = cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml | ConvertFrom-Json
-          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version" -or $npmVersion -ne $version -or $crate.packages[0].version -ne $version) {
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:RELEASE_TAG -cne "v$version" -or $npmVersion -ne $version -or $crate.packages[0].version -ne $version) {
             throw 'The tag and app, npm and Cargo versions must match a stable release.'
           }
       - name: Install Linux build dependencies
@@ -73,6 +84,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@v4
         with:
           pattern: packages-*-x64
@@ -83,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           shopt -s failglob
           packages=(bundle/*-setup.exe bundle/*.deb bundle/*.AppImage)
           sudo apt-get update -qq
@@ -96,13 +109,13 @@ jobs:
             assets+=("$package" "$package.sig")
           done
 
-          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' 2>/dev/null); then
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
             if [[ "$draft" == true ]]; then
-              gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
-              gh release edit "$GITHUB_REF_NAME" --draft=false
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+              gh release edit "$RELEASE_TAG" --draft=false
             fi
           else
-            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --verify-tag --title "iNote $version" --generate-notes
+            gh release create "$RELEASE_TAG" "${assets[@]}" --verify-tag --title "iNote $version" --generate-notes
           fi
 
   pages:
