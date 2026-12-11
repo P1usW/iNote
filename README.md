@@ -10,7 +10,11 @@ Use the **Backlog** tab to create tasks and move them into columns. To return a 
 
 ## Run the Windows app
 
-If you have the Windows installer (`iNote_0.1.0_x64-setup.exe`), run it and open iNote from the Start menu. The app uses Microsoft Edge WebView2 Runtime to display its interface. Node.js and Rust are only needed when working from source.
+Download the Windows x64 installer from the [iNote releases page](https://p1usw.github.io/iNote/), run it and open iNote from the Start menu. To upgrade from 0.1.0, close iNote and run the new installer over the existing installation. From 0.2.0 onward, choose **Settings → General → Check for updates**, then confirm the available version to install it. The app uses Microsoft Edge WebView2 Runtime to display its interface. Node.js and Rust are only needed when working from source.
+
+## Run on Linux
+
+Download a Linux x86-64 package from the [release page](https://p1usw.github.io/iNote/). On Debian or Ubuntu, open a terminal in your downloads folder and run `sudo apt install ./filename.deb` with the downloaded filename. For the AppImage, run `chmod +x filename.AppImage` and launch the file. Starting with 0.2.1, both packages support **Settings → General → Check for updates**.
 
 ## Build prerequisites
 
@@ -27,7 +31,7 @@ The Windows x64 installer was built with the following toolchain. The versions i
 
 `npm ci` installs the project-local Tauri CLI 2.13.0, Vue 3.5.47, Vite 7.3.8, and TypeScript 5.9.3 from [package-lock.json](package-lock.json). Cargo uses [Cargo.lock](src-tauri/Cargo.lock) for the Rust dependencies, including Tauri 2.13.0. SQLite is bundled.
 
-For development on macOS or Linux, install the native dependencies for your platform. The repository's installer target is Windows NSIS. [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/)
+For development on macOS or Linux, install the native dependencies for your platform. On Linux, `npm run tauri build` produces an AppImage and a Debian package under `src-tauri/target/release/bundle/`. Linux x86-64 release builds run on Ubuntu 22.04. [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ## Run from source
 
@@ -51,7 +55,20 @@ npm run tauri build
 Tauri type-checks and builds the frontend, compiles the Rust executable, and packages the installer. The default Windows x64 build produces:
 
 - Application executable at `src-tauri/target/release/inote.exe`
-- NSIS installer at `src-tauri/target/release/bundle/nsis/iNote_0.1.0_x64-setup.exe`
+- NSIS installer at `src-tauri/target/release/bundle/nsis/iNote_0.2.1_x64-setup.exe`
+
+## Publish a signed release
+
+1. In the repository settings, open **Pages → Build and deployment → Source** and select **GitHub Actions**. If the `github-pages` environment restricts deployment branches and tags, allow `v*` tags. Users must be able to access the site and installer without signing in.
+2. Under **Secrets and variables → Actions**, set the repository secret `TAURI_SIGNING_PRIVATE_KEY` to the contents of `myapp.key`. For a password-protected key, also set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public key is embedded in `src-tauri/tauri.conf.json`.
+3. For each new release, update the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and refresh the npm and Cargo lockfiles. Push the commit containing these changes and the workflow. For example, tag and push version 0.2.1 with the following commands:
+
+   ```sh
+   git tag v0.2.1
+   git push origin v0.2.1
+   ```
+
+GitHub Actions builds Windows and Linux packages, verifies every signature and archives the packages in GitHub Releases. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The app downloads the update matching its installed package format.
 
 ## Development commands
 

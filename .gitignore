@@ -5,3 +5,5 @@ src-tauri/gen/
 .local-tools/
 *.log
 
+~/
+*.key

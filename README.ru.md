@@ -10,7 +10,11 @@ iNote — настольное приложение для Markdown-замето
 
 ## Запуск в Windows
 
-Если у вас есть установщик для Windows (`iNote_0.1.0_x64-setup.exe`), запустите его, а затем откройте iNote из меню «Пуск». Для отображения интерфейса приложение использует Microsoft Edge WebView2 Runtime. Node.js и Rust нужны только для работы с исходным кодом.
+Скачайте установщик для Windows x64 со [страницы релизов iNote](https://p1usw.github.io/iNote/), запустите его и откройте iNote из меню «Пуск». Если уже установлена версия 0.1.0, закройте её и запустите новый установщик поверх неё. Начиная с 0.2.0 выберите **Настройки → Общие → Проверить обновления**, затем подтвердите установку предложенной версии. Для отображения интерфейса приложение использует Microsoft Edge WebView2 Runtime. Node.js и Rust нужны только для работы с исходным кодом.
+
+## Запуск в Linux
+
+Со [страницы релизов](https://p1usw.github.io/iNote/) скачайте пакет для Linux x86-64. Чтобы установить пакет Debian/Ubuntu, откройте терминал в папке загрузки и выполните `sudo apt install ./имя-файла.deb`, подставив имя скачанного файла. Для AppImage разрешите запуск командой `chmod +x имя-файла.AppImage`, затем запустите файл. Начиная с 0.2.1 оба формата поддерживают **Настройки → Общие → Проверить обновления**.
 
 ## Что нужно для сборки
 
@@ -27,7 +31,7 @@ iNote — настольное приложение для Markdown-замето
 
 Команда `npm ci` устанавливает в проект Tauri CLI 2.13.0, Vue 3.5.47, Vite 7.3.8 и TypeScript 5.9.3 по [package-lock.json](package-lock.json). Cargo берёт версии Rust-зависимостей из [Cargo.lock](src-tauri/Cargo.lock), в том числе Tauri 2.13.0. SQLite входит в сборку.
 
-Для разработки в macOS или Linux установите системные зависимости своей платформы. В репозитории настроена сборка установщика NSIS для Windows. [Системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/)
+Для разработки в macOS или Linux установите системные зависимости своей платформы. В Linux команда `npm run tauri build` создаёт AppImage и пакет Debian в `src-tauri/target/release/bundle/`. Релизные пакеты Linux x86-64 собираются на Ubuntu 22.04. [Системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/)
 
 ## Запуск из исходного кода
 
@@ -51,7 +55,20 @@ npm run tauri build
 Tauri проверит типы и соберёт фронтенд, скомпилирует исполняемый файл на Rust и упакует приложение. При стандартной сборке для Windows x64 появятся два файла:
 
 - Приложение — `src-tauri/target/release/inote.exe`
-- Установщик NSIS — `src-tauri/target/release/bundle/nsis/iNote_0.1.0_x64-setup.exe`
+- Установщик NSIS — `src-tauri/target/release/bundle/nsis/iNote_0.2.1_x64-setup.exe`
+
+## Публикация подписанного релиза
+
+1. В настройках репозитория откройте **Pages → Build and deployment → Source** и выберите **GitHub Actions**. Если для окружения `github-pages` ограничены ветки и теги, разрешите теги `v*`. Страница и установщик должны быть доступны пользователям без авторизации.
+2. В **Secrets and variables → Actions** задайте секрет репозитория `TAURI_SIGNING_PRIVATE_KEY` с содержимым файла `myapp.key`. Для ключа с паролем добавьте `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Соответствующий публичный ключ встроен в `src-tauri/tauri.conf.json`.
+3. Для следующего релиза обновите версию в `package.json`, `src-tauri/Cargo.toml` и `src-tauri/tauri.conf.json`, обновите lock-файлы npm и Cargo. Отправьте коммит с этими изменениями и workflow в GitHub. Для версии 0.2.1 команды выглядят так:
+
+   ```sh
+   git tag v0.2.1
+   git push origin v0.2.1
+   ```
+
+GitHub Actions собирает пакеты Windows и Linux, проверяет подпись каждого пакета и добавляет файлы в GitHub Releases. GitHub Pages публикует пакеты последней стабильной версии и [latest.json](https://p1usw.github.io/iNote/latest.json), по которому приложение выбирает обновление для своего формата установки.
 
 ## Команды для разработки
 

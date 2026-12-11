@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Sun, Moon, Download, Upload, Trash2, LogOut } from '@lucide/vue'
 import type { Settings } from '@/api'
+import UpdateSetting from './UpdateSetting.vue'
 
 const props = defineProps<{ settings: Settings; login?: string }>()
 const emit = defineEmits<{
@@ -71,6 +72,7 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
             @update:model-value="set('fullscreen', $event)"
           />
         </div>
+        <UpdateSetting />
       </TabsContent>
       <TabsContent value="account">
         <div class="setting-row">

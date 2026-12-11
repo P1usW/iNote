@@ -1,0 +1,165 @@
+name: Publish desktop release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check release version
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $npmVersion = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $crate = cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml | ConvertFrom-Json
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version" -or $npmVersion -ne $version -or $crate.packages[0].version -ne $version) {
+            throw 'The tag and app, npm and Cargo versions must match a stable release.'
+          }
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            libxdo-dev libssl-dev librsvg2-dev patchelf libfuse2
+      - run: npm ci
+      - name: Build signed desktop packages
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Set the TAURI_SIGNING_PRIVATE_KEY repository secret}"
+          npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json -- --locked
+      - name: Collect packages and signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          out=src-tauri/target/release/bundle
+          mkdir artifacts
+          if [[ "$RUNNER_OS" == 'Linux' ]]; then
+            packages=("$out"/appimage/*.AppImage "$out"/deb/*.deb)
+            dpkg-deb --info "${packages[1]}"
+          else
+            packages=("$out"/nsis/*-setup.exe)
+          fi
+          for package in "${packages[@]}"; do
+            cp "$package" "$package.sig" artifacts/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ runner.os }}-x64
+          path: artifacts/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*-x64
+          merge-multiple: true
+          path: bundle
+      - name: Verify signatures and publish the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          shopt -s failglob
+          packages=(bundle/*-setup.exe bundle/*.deb bundle/*.AppImage)
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+          jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json | base64 -d > "$RUNNER_TEMP/updater.pub"
+          assets=()
+          for package in "${packages[@]}"; do
+            base64 -d "$package.sig" > "$RUNNER_TEMP/package.minisig"
+            minisign -Vm "$package" -p "$RUNNER_TEMP/updater.pub" -x "$RUNNER_TEMP/package.minisig"
+            assets+=("$package" "$package.sig")
+          done
+
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' 2>/dev/null); then
+            if [[ "$draft" == true ]]; then
+              gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+              gh release edit "$GITHUB_REF_NAME" --draft=false
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --verify-tag --title "iNote $version" --generate-notes
+          fi
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    concurrency: inote-release-pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Prepare download page and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          version="${tag#v}"
+          gh release download "$tag" --pattern '*-setup.exe*' --pattern '*.AppImage*' --pattern '*.deb*' --dir site
+          cd site
+          shopt -s failglob
+          single_asset() {
+            [[ $# -eq 1 ]] || return 1
+            printf '%s' "$1"
+          }
+          windows=$(single_asset *-setup.exe)
+          appimage=$(single_asset *.AppImage)
+          deb=$(single_asset *.deb)
+          jq -n --arg version "$version" --arg base "${PAGES_URL%/}" \
+            --arg windows "$windows" --rawfile windowsSig "$windows.sig" \
+            --arg appimage "$appimage" --rawfile appimageSig "$appimage.sig" \
+            --arg deb "$deb" --rawfile debSig "$deb.sig" \
+            'def package($name; $sig): {url: ($base + "/" + ($name | @uri)), signature: $sig};
+             {version: $version, platforms: {
+               "windows-x86_64": package($windows; $windowsSig),
+               "linux-x86_64-appimage": package($appimage; $appimageSig),
+               "linux-x86_64-deb": package($deb; $debSig)
+             }}' > latest.json
+          cat > index.html <<HTML
+          <!doctype html>
+          <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Скачать iNote</title>
+          <main><h1>iNote $version</h1>
+          <p><a href="./$windows">Скачать iNote для Windows x64</a></p>
+          <p>Linux x86-64: <a href="./$appimage">AppImage</a> · <a href="./$deb">Пакет Debian/Ubuntu (.deb)</a></p>
+          <p><a href="$GITHUB_SERVER_URL/$GH_REPO/releases">Все версии</a></p></main></html>
+          HTML
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

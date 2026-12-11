@@ -10,7 +10,8 @@ iNote хранит локальные Markdown-заметки, схемы и д�
 - `npm run format` применяет автоисправления ESLint, форматирует фронтенд через Prettier и Rust через rustfmt.
 - `npm run format:check` проверяет форматирование. `npm run lint` запускает ESLint и Clippy. Отдельно доступны `npm run lint:web` и `npm run lint:rust`.
 - `cargo test --manifest-path src-tauri/Cargo.toml` проверяет хранилище во временных каталогах.
-- `npm run tauri build` собирает приложение и установщик Windows NSIS. Результат находится в `src-tauri/target/release/bundle/nsis/`.
+- `npm run tauri build` собирает NSIS в Windows или AppImage и deb в Linux. Пакеты находятся в `src-tauri/target/release/bundle/`. Цели для Linux заданы в `src-tauri/tauri.linux.conf.json`.
+- Публикация Windows x64 и Linux x86-64 запускается тегом `vX.Y.Z` через `.github/workflows/release.yml`. GitHub Releases хранит выпущенные версии, а GitHub Pages раздаёт актуальные пакеты и `latest.json`. Подготовка описана в [README.ru.md](README.ru.md#публикация-подписанного-релиза).
 
 ## Стиль кода
 
