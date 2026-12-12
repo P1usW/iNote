@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   Columns3,
@@ -13,15 +12,14 @@ import {
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { documentKinds, extension, titleOf } from '@/api'
-import { documentRoute } from '@/navigation'
+import ItemRow from './ItemRow.vue'
 import { folders } from './folders'
 import { useFileActions } from './useFileActions'
 
 const props = defineProps<{ folderName: string }>()
 const folder = computed(() => folders.value.find((f) => f.name === props.folderName))
-const router = useRouter()
 const { t } = useI18n()
-const { changeFolder, createDocument, changeDocument } = useFileActions()
+const { changeFolder, createDocument } = useFileActions()
 const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 }
 </script>
 
@@ -70,28 +68,14 @@ const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 
       <h2>{{ t('emptyFolder') }}</h2>
       <p>{{ t('emptyHint') }}</p>
     </div>
-    <div v-for="name in folder.documents" :key="name" class="doc-row">
-      <button @click="router.push(documentRoute(folder.name, name))">
-        <component :is="icons[extension(name)]" />
-        <span>{{ titleOf(name) }}</span>
-        <small>{{ t(documentKinds[extension(name)].label) }}</small>
-      </button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        :aria-label="t('rename') + ' ' + titleOf(name)"
-        @click="changeDocument(folder.name, name, true)"
-      >
-        <Pencil />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        :aria-label="t('remove') + ' ' + titleOf(name)"
-        @click="changeDocument(folder.name, name, false)"
-      >
-        <Trash2 />
-      </Button>
-    </div>
+    <ItemRow
+      v-for="name in folder.documents"
+      :key="name"
+      :item="{ folder: folder.name, name }"
+    >
+      <component :is="icons[extension(name)]" />
+      <span>{{ titleOf(name) }}</span>
+      <small>{{ t(documentKinds[extension(name)].label) }}</small>
+    </ItemRow>
   </section>
 </template>

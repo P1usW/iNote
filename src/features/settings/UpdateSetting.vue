@@ -1,80 +1,59 @@
 <script setup lang="ts">
-import { BundleType, getBundleType } from '@tauri-apps/api/app'
-import { isTauri } from '@tauri-apps/api/core'
-import { relaunch } from '@tauri-apps/plugin-process'
-import { check, type Update } from '@tauri-apps/plugin-updater'
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
-import { notice, report, run } from '@/ui/feedback'
+import { Switch } from '@/components/ui/switch'
+import { notice, run } from '@/ui/feedback'
+import {
+  appVersion,
+  availableVersion,
+  checkForUpdates,
+  installUpdate,
+  supportsUpdates,
+  updateStatus,
+} from './updates'
 
+const autoCheck = defineModel<boolean>('autoCheck', { required: true })
 const { t } = useI18n()
-const bundle = ref<BundleType>()
-const supported = computed(
-  () =>
-    bundle.value === BundleType.Nsis ||
-    bundle.value === BundleType.Deb ||
-    bundle.value === BundleType.AppImage,
-)
-const update = shallowRef<Update | null>(null)
-const status = ref<'checkingUpdate' | 'installingUpdate' | null>(null)
-let disposed = false
-
-onMounted(async () => {
-  if (isTauri()) {
-    // Unbundled development builds have no installer to update.
-    bundle.value = await getBundleType().catch(() => undefined)
-  }
-})
-
-onUnmounted(() => {
-  disposed = true
-
-  return update.value?.close().catch(report)
-})
 
 function checkOrInstall() {
   return run(async () => {
-    try {
-      if (update.value) {
-        status.value = 'installingUpdate'
-        await update.value.downloadAndInstall()
+    if (availableVersion.value) {
+      return installUpdate()
+    }
 
-        if (bundle.value !== BundleType.Nsis) {
-          await relaunch()
-        }
+    await checkForUpdates()
 
-        return
-      }
-
-      status.value = 'checkingUpdate'
-      const available = await check({ timeout: 15000 })
-
-      if (disposed) {
-        await available?.close()
-      } else if (available) {
-        update.value = available
-      } else {
-        notice.value = t('upToDate')
-      }
-    } finally {
-      status.value = null
+    if (!availableVersion.value) {
+      notice.value = t('upToDate')
     }
   })
 }
 </script>
 
 <template>
-  <div v-if="supported" class="setting-row">
-    <span>{{ t('appUpdates') }}</span>
-    <Button variant="outline" :disabled="!!status" @click="checkOrInstall">
-      {{
-        status
-          ? t(status)
-          : update
-            ? t('installUpdate', { version: update.version })
-            : t('checkUpdates')
-      }}
+  <div class="setting-row">
+    <div>
+      <span>{{ t('appUpdates') }}</span>
+      <p>{{ t('appVersion', { version: appVersion }) }}</p>
+    </div>
+    <Button
+      v-if="supportsUpdates"
+      variant="outline"
+      :disabled="!!updateStatus"
+      @click="checkOrInstall"
+    >
+      <template v-if="updateStatus">{{ t(updateStatus) }}</template>
+      <template v-else-if="availableVersion">
+        {{ t('installUpdate', { version: availableVersion }) }}
+      </template>
+      <template v-else>{{ t('checkUpdates') }}</template>
     </Button>
+  </div>
+  <div class="setting-row">
+    <div>
+      <label for="auto-check-updates">{{ t('autoCheckUpdates') }}</label>
+      <p v-if="!supportsUpdates">{{ t('packagedUpdatesOnly') }}</p>
+    </div>
+    <Switch id="auto-check-updates" v-model="autoCheck" />
   </div>
 </template>

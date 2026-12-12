@@ -9,6 +9,7 @@ export interface Settings {
   language: 'ru' | 'en'
   fullscreen: boolean
   remember: boolean
+  autoCheckUpdates: boolean
 }
 export interface Snapshot {
   profiles: Profile[]
@@ -17,13 +18,26 @@ export interface Snapshot {
 }
 export interface Folder {
   name: string
+  pinned: boolean
   documents: string[]
+}
+export interface WorkspaceItem {
+  folder: string
+  name?: string
+}
+export interface ItemProperties {
+  name: string
+  path: string
+  size: number
+  fileCount: number
+  createdAt: number | null
 }
 export const defaults: Settings = {
   theme: 'light',
   language: 'ru',
   fullscreen: false,
   remember: false,
+  autoCheckUpdates: false,
 }
 
 type SessionAction =
@@ -32,6 +46,8 @@ type SessionAction =
   | { op: 'settings'; settings: Settings }
   | { op: 'deleteProfile'; id: string }
 type FileAction =
+  | ({ op: 'reveal' } & WorkspaceItem)
+  | { op: 'setFolderPinned'; folder: string; pinned: boolean }
   | { op: 'clear' }
   | { op: 'createFolder' | 'deleteFolder'; name: string }
   | { op: 'renameFolder'; name: string; to: string }
@@ -50,6 +66,14 @@ export function api(
   request: { op: 'importZip' | 'exportZip' },
 ): Promise<true | null>
 export function api(profile: string | null, request: FileAction): Promise<void>
+export function api(
+  profile: string | null,
+  request: { op: 'properties' } & WorkspaceItem,
+): Promise<ItemProperties>
+export function api(
+  profile: string | null,
+  request: { op: 'exportFolder'; folder: string },
+): Promise<string>
 export function api(profile: string | null, request: { op: string }): Promise<unknown> {
   return invoke('workspace', { profile, request })
 }

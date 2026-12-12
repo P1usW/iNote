@@ -1,27 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  ArrowLeft,
-  FileInput,
-  History,
-  MessageSquare,
-  SlidersHorizontal,
-} from '@lucide/vue'
-import { api } from '@/api'
+import { ArrowLeft, History, MessageSquare, SlidersHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { folders } from '@/features/workspace/folders'
-import { report } from '@/ui/feedback'
-import { activeDocument } from '../useDocument'
-import MarkdownEditor from '../MarkdownEditor.vue'
+import CardDescriptionEditor from './CardDescriptionEditor.vue'
 import CardLinks from './CardLinks.vue'
 import {
   priorities,
@@ -40,19 +23,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ open: [number: number]; back: [] }>()
 const { t, locale } = useI18n()
-const markdown = ref<InstanceType<typeof MarkdownEditor>>()
-const generation = ref(0)
-const choosingNote = ref(false)
-const reading = ref(false)
+const descriptionEditor = ref<InstanceType<typeof CardDescriptionEditor>>()
 const comment = ref('')
 const filter = ref('all')
-const location = activeDocument.location.value!
-const notes = computed(
-  () =>
-    folders.value
-      .find((f) => f.name === location.folder)
-      ?.documents.filter((name) => name.endsWith('.md')) ?? [],
-)
 const timeline = computed(() =>
   props.card.activity
     .filter(
@@ -69,11 +42,6 @@ const dateFormat = computed(
 )
 let editingTitle = false
 let editingDescription = false
-let disposed = false
-
-onBeforeUnmount(() => {
-  disposed = true
-})
 
 function updateTitle(event: Event) {
   const input = event.target as HTMLInputElement
@@ -100,56 +68,12 @@ function updateDescription(value: string) {
 }
 
 function syncDescription() {
-  if (markdown.value) {
-    updateDescription(markdown.value.read())
+  if (descriptionEditor.value) {
+    updateDescription(descriptionEditor.value.read())
   }
 }
 
 defineExpose({ syncDescription })
-
-function finishDescription(event: FocusEvent) {
-  if (
-    !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)
-  ) {
-    syncDescription()
-    editingDescription = false
-  }
-}
-
-async function insertNote(name: string) {
-  if (reading.value || !notes.value.includes(name)) {
-    return
-  }
-
-  reading.value = true
-
-  try {
-    const text = await api(location.profile, {
-      op: 'read',
-      folder: location.folder,
-      name,
-    })
-
-    if (disposed || !choosingNote.value) {
-      return
-    }
-
-    syncDescription()
-    const previous = props.card.description
-
-    if (text) {
-      updateDescription(previous ? previous + '\n\n' + text : text)
-      generation.value++
-    }
-
-    choosingNote.value = false
-    editingDescription = false
-  } catch (error) {
-    report(error)
-  } finally {
-    reading.value = false
-  }
-}
 
 function postComment() {
   if (comment.value.trim()) {
@@ -254,22 +178,14 @@ function changeLocation(id: string) {
       </aside>
       <div class="task-body">
         <section class="task-section">
-          <header class="task-section-heading">
+          <CardDescriptionEditor
+            ref="descriptionEditor"
+            :initial="card.description"
+            @change="updateDescription"
+            @blur="editingDescription = false"
+          >
             <h2>{{ t('todo.description') }}</h2>
-            <Button size="sm" variant="ghost" @click="choosingNote = true">
-              <FileInput />
-              {{ t('todo.insertNote') }}
-            </Button>
-          </header>
-          <div class="task-markdown" @focusout="finishDescription">
-            <MarkdownEditor
-              :key="generation"
-              ref="markdown"
-              :initial="card.description"
-              @change="updateDescription"
-              @error="report"
-            />
-          </div>
+          </CardDescriptionEditor>
         </section>
         <CardLinks :card="card" :model="model" @open="emit('open', $event)" />
         <section class="task-section">
@@ -324,28 +240,5 @@ function changeLocation(id: string) {
         </section>
       </div>
     </div>
-    <Dialog v-model:open="choosingNote">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{{ t('todo.insertNote') }}</DialogTitle>
-          <DialogDescription>
-            {{ t('todo.copyFrom', { folder: location.folder }) }}
-          </DialogDescription>
-        </DialogHeader>
-        <div class="task-choices">
-          <Button
-            v-for="note in notes"
-            :key="note"
-            variant="ghost"
-            :disabled="reading"
-            @click="insertNote(note)"
-          >
-            <FileInput />
-            {{ note }}
-          </Button>
-          <p v-if="!notes.length" class="task-empty">{{ t('todo.noNotes') }}</p>
-        </div>
-      </DialogContent>
-    </Dialog>
   </article>
 </template>

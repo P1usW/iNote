@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
 import { pendingRoute } from './router'
+import { useAppUpdates } from './features/settings/updates'
 import { busy } from './ui/feedback'
 import AppFeedback from './ui/AppFeedback.vue'
 import StartupPage from './ui/StartupPage.vue'
 import { useDesktopWindow } from './ui/useDesktopWindow'
 
 useDesktopWindow()
+useAppUpdates()
 </script>
 
 <template>

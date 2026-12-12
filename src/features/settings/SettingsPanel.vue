@@ -72,7 +72,10 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
             @update:model-value="set('fullscreen', $event)"
           />
         </div>
-        <UpdateSetting />
+        <UpdateSetting
+          :auto-check="settings.autoCheckUpdates"
+          @update:auto-check="set('autoCheckUpdates', $event)"
+        />
       </TabsContent>
       <TabsContent value="account">
         <div class="setting-row">

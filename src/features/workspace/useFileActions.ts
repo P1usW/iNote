@@ -41,6 +41,14 @@ export function useFileActions() {
 
         await loadFolders()
 
+        if (route.params.folder !== name) {
+          return
+        }
+
+        if (rename && route.name === 'document') {
+          return { ...documentRoute(to, String(route.params.name)), query: route.query }
+        }
+
         return homeRoute(rename ? to : undefined)
       },
     })

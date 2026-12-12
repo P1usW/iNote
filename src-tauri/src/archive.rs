@@ -9,13 +9,44 @@ use tempfile::NamedTempFile;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
 pub fn export(root: &Path, path: &Path) -> Result<()> {
-    let mut temp = NamedTempFile::new_in(path.parent().unwrap())?;
+    let temp = write_zip(root, files::tree(root)?, path.parent().unwrap())?;
+    temp.persist(path)?;
+    Ok(())
+}
+
+pub fn export_folder(root: &Path, name: String, downloads: &Path) -> Result<String> {
+    let folder = files::folder(root, name.clone())?;
+    let mut temp = write_zip(root, vec![folder], downloads)?;
+    let mut index = 1;
+    loop {
+        let filename = if index == 1 {
+            format!("{name}.zip")
+        } else {
+            format!("{name} ({index}).zip")
+        };
+        match temp.persist_noclobber(downloads.join(&filename)) {
+            Ok(_) => return Ok(filename),
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                temp = e.file;
+                index += 1;
+            }
+            Err(e) => return Err(e.error.into()),
+        }
+    }
+}
+
+fn write_zip(
+    root: &Path,
+    folders: Vec<files::Folder>,
+    destination: &Path,
+) -> Result<NamedTempFile> {
+    let mut temp = NamedTempFile::new_in(destination)?;
 
     {
         let mut zip = ZipWriter::new(temp.as_file_mut());
         let opts = SimpleFileOptions::default();
 
-        for folder in files::tree(root)? {
+        for folder in folders {
             zip.add_directory(format!("{}/", folder.name), opts)?;
             for name in folder.documents {
                 zip.start_file(format!("{}/{}", folder.name, name), opts)?;
@@ -30,8 +61,7 @@ pub fn export(root: &Path, path: &Path) -> Result<()> {
     }
 
     temp.as_file().sync_all()?;
-    temp.persist(path)?;
-    Ok(())
+    Ok(temp)
 }
 
 pub fn import(root: &Path, path: &Path) -> Result<()> {

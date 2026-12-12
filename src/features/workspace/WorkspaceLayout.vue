@@ -5,8 +5,10 @@ import { useI18n } from 'vue-i18n'
 import {
   ArrowLeft,
   ChevronRight,
+  Download,
   Folder as FolderIcon,
   FolderOpen,
+  Pin,
   Plus,
   Settings2,
 } from '@lucide/vue'
@@ -14,8 +16,10 @@ import { Button } from '@/components/ui/button'
 import mark from '@/assets/mark.svg'
 import { titleOf } from '@/api'
 import { active, user } from '@/features/profiles/session'
-import { folderRoute, homeRoute } from '@/navigation'
+import { availableVersion } from '@/features/settings/updates'
+import { homeRoute } from '@/navigation'
 import { folders } from './folders'
+import ItemRow from './ItemRow.vue'
 import { useFileActions } from './useFileActions'
 
 const router = useRouter()
@@ -69,19 +73,30 @@ function goToFolder() {
           </Button>
         </div>
         <nav class="folder-nav">
-          <button
+          <ItemRow
             v-for="f in folders"
             :key="f.name"
-            :class="{ current: selected === f.name }"
-            @click="router.push(folderRoute(f.name))"
+            :item="{ folder: f.name }"
+            :pinned="f.pinned"
+            :current="selected === f.name"
           >
             <component :is="selected === f.name ? FolderOpen : FolderIcon" />
             <span>{{ f.name }}</span>
+            <Pin
+              v-if="f.pinned"
+              class="folder-pin"
+              role="img"
+              :aria-label="t('pinned')"
+            />
             <small>{{ f.documents.length }}</small>
-          </button>
+          </ItemRow>
         </nav>
       </template>
       <div class="side-bottom">
+        <button v-if="availableVersion && !settingsPage" @click="openSettings">
+          <Download />
+          {{ t('updateAvailable', { version: availableVersion }) }}
+        </button>
         <button :class="{ current: settingsPage }" @click="openSettings">
           <Settings2 />
           {{ t('settings') }}

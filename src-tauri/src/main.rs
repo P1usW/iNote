@@ -25,6 +25,11 @@ async fn workspace(
     tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<Value> {
         // Pick paths natively. The webview never supplies a filesystem destination.
         let archive_path = match &request {
+            Request::ExportFolder { .. } => {
+                let downloads = app.path().download_dir()?;
+                std::fs::create_dir_all(&downloads)?;
+                Some(downloads)
+            }
             Request::ExportZip | Request::ImportZip => {
                 let dialog = app.dialog().file().add_filter("ZIP", &["zip"]);
                 let picked = if matches!(request, Request::ExportZip) {

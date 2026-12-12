@@ -19,6 +19,7 @@ pub const EMPTY_GRAPH: &str =
 pub struct Folder {
     pub name: String,
     pub documents: Vec<String>,
+    pub pinned: bool,
 }
 
 pub fn valid_name(name: &str) -> Result<()> {
@@ -84,6 +85,40 @@ pub fn child(dir: &Path, name: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+pub fn folder(root: &Path, name: String) -> Result<Folder> {
+    let path = child(root, &name)?;
+    let mut documents = Vec::new();
+
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if entry.file_type()?.is_file() && suffix(&file).is_ok() {
+            checked(&entry.path())?;
+            documents.push(file);
+        }
+    }
+
+    Ok(Folder {
+        name,
+        documents,
+        pinned: false,
+    })
+}
+
+pub fn item_path(root: &Path, folder: &str, name: Option<&str>) -> Result<PathBuf> {
+    let dir = child(root, folder)?;
+    ensure!(dir.is_dir(), "invalidPath");
+
+    if let Some(name) = name {
+        suffix(name)?;
+        let path = child(&dir, name)?;
+        ensure!(path.is_file(), "missingFile");
+        return Ok(path);
+    }
+
+    Ok(dir)
+}
+
 pub fn tree(root: &Path) -> Result<Vec<Folder>> {
     checked(root)?;
     let mut list = Vec::new();
@@ -95,23 +130,9 @@ pub fn tree(root: &Path) -> Result<Vec<Folder>> {
             continue;
         }
 
-        let path = child(root, &name)?;
-        let mut documents = Vec::new();
-
-        for entry in fs::read_dir(path)? {
-            let entry = entry?;
-            let file = entry.file_name().to_string_lossy().into_owned();
-            if entry.file_type()?.is_file() && suffix(&file).is_ok() {
-                checked(&entry.path())?;
-                documents.push(file);
-            }
-        }
-
-        documents.sort_by_key(|s| s.to_lowercase());
-        list.push(Folder { name, documents });
+        list.push(folder(root, name)?);
     }
 
-    list.sort_by_key(|f| f.name.to_lowercase());
     Ok(list)
 }
 

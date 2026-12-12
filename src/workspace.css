@@ -305,7 +305,17 @@ h2 {
 .folder-nav {
   overflow: auto;
 }
-.folder-nav button,
+.folder-row {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+  padding-right: 4px;
+}
+.folder-row .item-link {
+  flex: 1;
+  min-width: 0;
+}
+.folder-row .item-link,
 .side-bottom button {
   width: 100%;
   display: flex;
@@ -316,7 +326,8 @@ h2 {
   text-align: left;
   font-size: 13px;
 }
-.folder-nav button:hover,
+.folder-row:hover,
+.folder-row.current,
 .side-bottom button:hover,
 .sidebar button.current {
   background: var(--sidebar-accent);
@@ -338,6 +349,65 @@ h2 {
 .folder-nav small {
   margin-left: auto;
   color: var(--muted-foreground);
+}
+.folder-nav .folder-pin {
+  width: 12px;
+  color: var(--muted-foreground);
+}
+.item-menu {
+  z-index: 45;
+  min-width: 185px;
+  max-height: var(--reka-dropdown-menu-content-available-height);
+  overflow: auto;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 4px;
+  box-shadow: 0 5px 16px #0002;
+  font-size: 13px;
+}
+.item-menu [role='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 5px;
+  padding: 6px 9px;
+  outline: none;
+  cursor: pointer;
+}
+.item-menu [data-highlighted] {
+  background: var(--accent);
+}
+.item-menu svg {
+  width: 16px;
+  height: 16px;
+}
+.menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+.menu-delete {
+  color: var(--destructive);
+}
+.item-properties {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: baseline;
+}
+.item-properties dt {
+  color: var(--muted-foreground);
+}
+.item-properties dd {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.path-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
 }
 .side-bottom {
   margin-top: auto;
@@ -470,6 +540,17 @@ h2 {
   gap: 15px;
   border-bottom: 1px solid var(--border);
   padding: 20px 0;
+}
+@media (max-height: 600px) {
+  .settings-page {
+    padding-block: 24px;
+  }
+  .settings-page h1 {
+    margin-bottom: 18px;
+  }
+  .setting-row {
+    padding-block: 14px;
+  }
 }
 .setting-row p,
 .setting-section p {

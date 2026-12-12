@@ -10,8 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { report } from '@/ui/feedback'
-import MarkdownEditor from '../MarkdownEditor.vue'
+import CardDescriptionEditor from './CardDescriptionEditor.vue'
 import {
   priorities,
   taskTypes,
@@ -25,13 +24,13 @@ const { t } = useI18n()
 const title = ref('')
 const kind = ref<TaskType>('task')
 const priority = ref<Priority>('normal')
-const markdown = ref<InstanceType<typeof MarkdownEditor>>()
+const descriptionEditor = ref<InstanceType<typeof CardDescriptionEditor>>()
 
 function submit() {
   const trimmedTitle = title.value.trim()
 
   if (trimmedTitle) {
-    const description = markdown.value?.read() ?? ''
+    const description = descriptionEditor.value?.read() ?? ''
 
     emit('create', {
       title: trimmedTitle,
@@ -74,10 +73,9 @@ function submit() {
           />
         </form>
         <section :aria-label="t('todo.description')">
-          <h3>{{ t('todo.description') }}</h3>
-          <div class="task-markdown">
-            <MarkdownEditor ref="markdown" initial="" @error="report" />
-          </div>
+          <CardDescriptionEditor ref="descriptionEditor" initial="">
+            <h3>{{ t('todo.description') }}</h3>
+          </CardDescriptionEditor>
         </section>
         <div class="create-card-properties">
           <label>

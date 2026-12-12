@@ -56,6 +56,14 @@ fn profiles_persist_isolate_and_delete() -> Result<()> {
     let mut store = Store::open(temp.path().join("app"))?;
     assert_eq!(store.active.as_ref(), Some(&alice));
     assert!(store.settings()?.fullscreen);
+    assert!(!store.settings()?.auto_check_updates);
+
+    let mut settings = store.snapshot()?["settings"].clone();
+    settings["autoCheckUpdates"] = json!(true);
+    call(&mut store, json!({"op":"settings","settings":settings}))?;
+    let restored = Store::open(temp.path().join("app"))?.settings()?;
+    assert!(restored.auto_check_updates);
+
     call(&mut store, json!({"op":"logout"}))?;
     assert!(Store::open(temp.path().join("app"))?.active.is_none());
 
@@ -78,6 +86,146 @@ fn profiles_persist_isolate_and_delete() -> Result<()> {
     call(&mut store, json!({"op":"deleteProfile","id":alice}))?;
     assert!(!store.directory.join(alice).exists());
     assert!(store.directory.join(bob).exists());
+    Ok(())
+}
+
+#[test]
+fn pins_and_creation_order_survive_saves_renames_and_restart() -> Result<()> {
+    let temp = tempdir()?;
+    let path = temp.path().join("app");
+    let mut store = Store::open(path.clone())?;
+    let id = login(&mut store, "Alice");
+    populate(&mut store);
+
+    // Fixed dates make creation order independent of the test clock.
+    store
+        .db
+        .execute("UPDATE items SET created=10 WHERE profile=?", [&id])?;
+    store.db.execute(
+        "UPDATE items SET created=20 WHERE folder='Empty' OR name='Tasks.todo.json'",
+        [],
+    )?;
+    store.db.execute(
+        "UPDATE items SET created=NULL WHERE name='Map.inote.json'",
+        [],
+    )?;
+    let list = call(&mut store, json!({"op":"list"}))?;
+    assert_eq!(list[0]["name"], "Empty");
+    assert_eq!(
+        list[1]["documents"],
+        json!(["Tasks.todo.json", "A.md", "Map.inote.json"])
+    );
+
+    call(
+        &mut store,
+        json!({"op":"setFolderPinned","folder":"Проект","pinned":true}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"renameFolder","name":"Проект","to":"Work"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Work","name":"A.md","content":"Привет"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"renameDocument","folder":"Work","name":"A.md","to":"Notes.md"}),
+    )?;
+    drop(store);
+
+    let mut store = Store::open(path)?;
+    login(&mut store, "Alice");
+    let list = call(&mut store, json!({"op":"list"}))?;
+    assert_eq!(
+        list[0],
+        json!({"name":"Work","pinned":true,"documents":["Tasks.todo.json","Notes.md","Map.inote.json"]})
+    );
+    let item = call(
+        &mut store,
+        json!({"op":"properties","folder":"Work","name":"Notes.md"}),
+    )?;
+    assert_eq!(item["createdAt"], 10);
+    assert_eq!(item["size"], "Привет".len());
+    assert_eq!(item["fileCount"], 1);
+    assert_eq!(
+        item["path"],
+        json!(store.directory.join(&id).join("Work").join("Notes.md"))
+    );
+
+    let empty = call(&mut store, json!({"op":"properties","folder":"Empty"}))?;
+    assert_eq!(empty["fileCount"], 0);
+    assert_eq!(empty["size"], 0);
+    let work = call(&mut store, json!({"op":"properties","folder":"Work"}))?;
+    assert_eq!(work["fileCount"], 3);
+    let dir = store.directory.join(&id).join("Work");
+    let expected_size = fs::metadata(dir.join("Notes.md"))?.len()
+        + fs::metadata(dir.join("Tasks.todo.json"))?.len()
+        + fs::metadata(dir.join("Map.inote.json"))?.len();
+    assert_eq!(work["size"], expected_size);
+    call(
+        &mut store,
+        json!({"op":"setFolderPinned","folder":"Empty","pinned":true}),
+    )?;
+    assert_eq!(call(&mut store, json!({"op":"list"}))?[0]["name"], "Empty");
+    call(
+        &mut store,
+        json!({"op":"setFolderPinned","folder":"Empty","pinned":false}),
+    )?;
+    assert_eq!(call(&mut store, json!({"op":"list"}))?[0]["name"], "Work");
+
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "Bob");
+    call(&mut store, json!({"op":"createFolder","name":"Work"}))?;
+    assert_eq!(call(&mut store, json!({"op":"list"}))?[0]["pinned"], false);
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "Alice");
+    call(&mut store, json!({"op":"deleteFolder","name":"Work"}))?;
+    call(&mut store, json!({"op":"createFolder","name":"Work"}))?;
+    assert_eq!(call(&mut store, json!({"op":"list"}))?[0]["pinned"], false);
+    Ok(())
+}
+
+#[test]
+fn selected_folder_zip_preserves_existing_downloads_and_imports() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let id = login(&mut store, "Alice");
+    populate(&mut store);
+    let download = |store: &mut Store, folder: &str| {
+        store.run(
+            Some(&id),
+            Request::ExportFolder {
+                folder: folder.into(),
+            },
+            Some(temp.path()),
+        )
+    };
+
+    fs::write(temp.path().join("Проект.zip"), b"existing")?;
+    assert_eq!(download(&mut store, "Проект")?, "Проект (2).zip");
+    assert_eq!(download(&mut store, "Проект")?, "Проект (3).zip");
+    assert_eq!(fs::read(temp.path().join("Проект.zip"))?, b"existing");
+    assert_eq!(download(&mut store, "Empty")?, "Empty.zip");
+
+    call(&mut store, json!({"op":"clear"}))?;
+    store.run(
+        Some(&id),
+        Request::ImportZip,
+        Some(&temp.path().join("Проект (2).zip")),
+    )?;
+    let list = call(&mut store, json!({"op":"list"}))?;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["documents"].as_array().unwrap().len(), 3);
+    store.run(
+        Some(&id),
+        Request::ImportZip,
+        Some(&temp.path().join("Empty.zip")),
+    )?;
+    assert_eq!(
+        call(&mut store, json!({"op":"properties","folder":"Empty"}))?["fileCount"],
+        0
+    );
     Ok(())
 }
 

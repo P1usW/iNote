@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, Trash2, HardDrive, Settings2 } from '@lucide/vue'
+import { ArrowRight, Download, Trash2, HardDrive, Settings2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Profile } from '@/api'
+import { appVersion, availableVersion } from '@/features/settings/updates'
 import mark from '@/assets/mark.svg'
 
 defineProps<{ profiles: Profile[] }>()
@@ -39,19 +40,30 @@ const { t } = useI18n()
       <div class="cover-foot">
         <HardDrive :size="16" />
         {{ t('local') }}
+        <span class="ml-auto tabular-nums">v{{ appVersion }}</span>
       </div>
     </aside>
     <section class="login-main">
-      <Button
-        variant="ghost"
-        size="icon"
-        class="login-settings"
-        :aria-label="t('settings')"
-        :title="t('settings')"
-        @click="emit('settings')"
-      >
-        <Settings2 />
-      </Button>
+      <div class="login-settings actions">
+        <Button
+          v-if="availableVersion"
+          variant="outline"
+          size="sm"
+          @click="emit('settings')"
+        >
+          <Download />
+          {{ t('updateAvailable', { version: availableVersion }) }}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          :aria-label="t('settings')"
+          :title="t('settings')"
+          @click="emit('settings')"
+        >
+          <Settings2 />
+        </Button>
+      </div>
       <div class="login-inner">
         <h1>{{ t('loginTitle') }}</h1>
         <p class="muted">{{ t('loginHint') }}</p>
