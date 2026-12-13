@@ -90,6 +90,7 @@ function open(number?: number) {
 
 function editColumn(column?: Column) {
   ask({
+    editor: true,
     title: t(column ? 'todo.renameColumn' : 'todo.addColumn'),
     text: column?.name ?? '',
     confirm: t(column ? 'apply' : 'create'),

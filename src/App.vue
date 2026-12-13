@@ -6,13 +6,19 @@ import { busy } from './ui/feedback'
 import AppFeedback from './ui/AppFeedback.vue'
 import StartupPage from './ui/StartupPage.vue'
 import { useDesktopWindow } from './ui/useDesktopWindow'
+import { useUiSounds } from './ui/sounds'
 
 useDesktopWindow()
 useAppUpdates()
+useUiSounds()
 </script>
 
 <template>
-  <div class="application" :inert="busy || !!pendingRoute">
+  <div
+    class="application"
+    :data-ui-sounds="$route.name === 'document' ? undefined : ''"
+    :inert="busy || !!pendingRoute"
+  >
     <RouterView v-slot="{ Component }">
       <component :is="Component" v-if="Component" />
       <StartupPage v-else />

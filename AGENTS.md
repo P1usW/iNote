@@ -11,7 +11,7 @@ iNote хранит локальные Markdown-заметки, схемы и д�
 - `npm run format:check` проверяет форматирование. `npm run lint` запускает ESLint и Clippy. Отдельно доступны `npm run lint:web` и `npm run lint:rust`.
 - `cargo test --manifest-path src-tauri/Cargo.toml` проверяет хранилище во временных каталогах.
 - `npm run tauri build` собирает NSIS в Windows или AppImage и deb в Linux. Пакеты находятся в `src-tauri/target/release/bundle/`. Цели для Linux заданы в `src-tauri/tauri.linux.conf.json`.
-- Публикация Windows x64 и Linux x86-64 запускается тегом `vX.Y.Z` через `.github/workflows/release.yml`. GitHub Releases хранит выпущенные версии, а GitHub Pages раздаёт актуальные пакеты и `latest.json`. Подготовка описана в [README.ru.md](README.ru.md#публикация-подписанного-релиза).
+- `npm run release X.Y.Z` обновляет версию, запускает проверки и отправляет коммит и тег в `origin`. Тег `vX.Y.Z` запускает публикацию Windows x64 и Linux x86-64 через `.github/workflows/release.yml`. GitHub Releases хранит выпущенные версии, а GitHub Pages раздаёт актуальные пакеты и `latest.json`. Подготовка описана в [README.ru.md](README.ru.md#публикация-подписанного-релиза).
 
 ## Стиль кода
 
@@ -22,6 +22,7 @@ iNote хранит локальные Markdown-заметки, схемы и д�
 - `src/router.ts` задаёт маршруты Vue Router, восстанавливает сессию перед входом и проверяет принадлежность папки и документа профилю. Формируйте адреса именованными маршрутами через `src/navigation.ts`, чтобы имена файлов и папок корректно кодировались в URL.
 - `src/App.vue` выводит текущий экран и общие диалоги. Экраны входа, настроек, папок и документов находятся в `src/features/`. `WorkspaceLayout.vue` содержит общую боковую панель и хлебные крошки. Строки обеих локалей находятся в `src/i18n.ts`.
 - UI использует компоненты shadcn-vue и пресет `a326wSQq`. Его конфигурация находится в `components.json`, токены в `src/style.css`. Дополняйте набор через `npx shadcn-vue@latest add <component>`. Шрифт Inter поставляется локально.
+- Для новых действий интерфейса добавляйте звуковой отклик через `src/ui/sounds.ts` и набор `src/assets/uisound/`. Внутри файлов любых типов, включая будущие редакторы, звуков быть не должно. Это относится и к их диалогам, вкладкам и сохранению. Подробности в [навыке редакторов](.agents/skills/inote-editors/SKILL.md).
 - Контракт команд соединяет `src/api.ts` и `src-tauri/src/store.rs`. При изменениях хранения, авторизации или ZIP прочитайте [навык хранилища](.agents/skills/inote-storage/SKILL.md).
 - При работе над Markdown, схемами, досками задач или сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
 - [Промт для крупной функции](.agents/prompts/feature.md) и [промт проверки перед завершением](.agents/prompts/review.md) можно использовать как заготовки задачи.

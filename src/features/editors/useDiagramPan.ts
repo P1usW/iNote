@@ -6,7 +6,7 @@ export function useDiagramPan(
   canvas: Ref<HTMLElement | undefined>,
   panBy: (delta: XYPosition) => Promise<boolean>,
 ) {
-  let pointer: { id: number; x: number; y: number } | undefined
+  let pointer: (XYPosition & { id: number; onClick?: () => void }) | undefined
   let dragged = false
 
   useEventListener(
@@ -45,22 +45,27 @@ export function useDiagramPan(
     return panBy({ x, y })
   })
 
-  useEventListener(window, ['pointerup', 'pointercancel'], () => {
+  useEventListener(window, 'pointerup', (event) => {
+    if (pointer?.id !== event.pointerId) {
+      return
+    }
+
+    if (!dragged) {
+      pointer.onClick?.()
+    }
+
     pointer = undefined
   })
-  useEventListener(window, 'blur', () => {
+  useEventListener(window, ['pointercancel', 'blur'], () => {
     pointer = undefined
   })
-  useEventListener(
-    canvas,
-    'contextmenu',
-    (event) => {
-      if (dragged && event.button === 2) {
-        event.preventDefault()
-        event.stopPropagation()
-        dragged = false
-      }
-    },
-    { capture: true },
-  )
+
+  // Some WebViews dispatch contextmenu on press, others on release.
+  return function onContextClick(event: MouseEvent, open: () => void) {
+    if (pointer && event.button === 2) {
+      pointer.onClick = open
+    } else if (!dragged || event.button !== 2) {
+      open()
+    }
+  }
 }

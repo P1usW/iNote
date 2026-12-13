@@ -15,7 +15,25 @@ export const palette = {
 
 export type ComponentKind = (typeof palette)[keyof typeof palette][number]
 export type Kind = ComponentKind | 'text' | 'group'
-type BlockData = { kind: Kind; label: string; groupId?: string }
+export const textFonts = {
+  Inter: 'inherit',
+  Arial: 'Arial, sans-serif',
+  Verdana: 'Verdana, sans-serif',
+  Georgia: 'Georgia, serif',
+  'Times New Roman': '"Times New Roman", serif',
+  'Courier New': '"Courier New", monospace',
+}
+export const textSizes = { S: 12, M: 14, L: 18, XL: 24 }
+export const textAlignments = ['left', 'center', 'right'] as const
+export type TextStyle = {
+  font: keyof typeof textFonts
+  size: keyof typeof textSizes
+  align: (typeof textAlignments)[number]
+  color?: string
+}
+export const defaultTextStyle: TextStyle = { font: 'Inter', size: 'M', align: 'left' }
+
+type BlockData = { kind: Kind; label: string; groupId?: string; textStyle?: TextStyle }
 export type Block = BlockData & { id: string; x: number; y: number }
 export type FlowNode = Node<BlockData, 'block'>
 export type WireStyle = { dashed: boolean; bidirectional: boolean }
@@ -36,17 +54,19 @@ interface Diagram {
 
 interface LegacyDiagram {
   version: 1
-  nodes: (Omit<Block, 'kind' | 'groupId'> & { kind: 'service' | 'database' | 'queue' })[]
+  nodes: (Omit<Block, 'kind' | 'groupId' | 'textStyle'> & {
+    kind: 'service' | 'database' | 'queue'
+  })[]
   edges: Pick<Wire, 'id' | 'source' | 'target'>[]
   viewport: Viewport
 }
 
-export function makeNode({ id, x, y, kind, label, groupId }: Block): FlowNode {
+export function makeNode({ id, x, y, kind, label, groupId, textStyle }: Block): FlowNode {
   return {
     id,
     type: 'block',
     position: { x, y },
-    data: { kind, label, groupId },
+    data: { kind, label, groupId, textStyle },
     style: kind === 'group' ? { pointerEvents: 'none' } : undefined,
     zIndex: kind === 'group' ? -1 : 0,
     connectable: kind !== 'group' && kind !== 'text',

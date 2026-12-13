@@ -38,6 +38,8 @@ fn populate(store: &mut Store) {
 fn profiles_persist_isolate_and_delete() -> Result<()> {
     let temp = tempdir()?;
     let mut store = Store::open(temp.path().join("app"))?;
+    assert_eq!(store.snapshot()?["settings"]["uiSounds"], true);
+
     let alice = login(&mut store, " Алиса ");
     populate(&mut store);
     call(
@@ -56,13 +58,16 @@ fn profiles_persist_isolate_and_delete() -> Result<()> {
     let mut store = Store::open(temp.path().join("app"))?;
     assert_eq!(store.active.as_ref(), Some(&alice));
     assert!(store.settings()?.fullscreen);
+    assert!(store.settings()?.ui_sounds);
     assert!(!store.settings()?.auto_check_updates);
 
     let mut settings = store.snapshot()?["settings"].clone();
     settings["autoCheckUpdates"] = json!(true);
+    settings["uiSounds"] = json!(false);
     call(&mut store, json!({"op":"settings","settings":settings}))?;
     let restored = Store::open(temp.path().join("app"))?.settings()?;
     assert!(restored.auto_check_updates);
+    assert!(!restored.ui_sounds);
 
     call(&mut store, json!({"op":"logout"}))?;
     assert!(Store::open(temp.path().join("app"))?.active.is_none());
@@ -297,7 +302,8 @@ fn example_diagram() -> Value {
         "nodes": [
             {"id":"a","kind":"apiGateway","label":"API","x":10,"y":0,"groupId":"g"},
             {"id":"b","kind":"worker","label":"Воркер","x":230,"y":0},
-            {"id":"t","kind":"text","label":"HTTP\nзаказ создан","x":10,"y":100,"groupId":"g"},
+            {"id":"t","kind":"text","label":"HTTP\nзаказ создан","x":10,"y":100,"groupId":"g",
+             "textStyle":{"font":"Courier New","size":"XL","align":"right","color":"#3f72Ab"}},
             {"id":"g","kind":"group","label":"Вход","x":-8,"y":-44}
         ],
         "edges":[{"id":"e","source":"a","target":"b","label":"HTTPS","dashed":true,"bidirectional":true}],
@@ -468,6 +474,46 @@ fn legacy_diagram_can_be_opened_and_saved_as_v2() -> Result<()> {
         json!({"op":"save","folder":"Проект","name":"Map.inote.json","content":graph.to_string()}),
     )?;
     assert_eq!(call(&mut store, read)?, graph.to_string());
+    Ok(())
+}
+
+#[test]
+fn diagram_text_style_is_optional_and_validated() -> Result<()> {
+    let mut graph = example_diagram();
+    let style = graph["nodes"][2]
+        .as_object_mut()
+        .unwrap()
+        .remove("textStyle")
+        .unwrap();
+
+    files::validate_content("Map.inote.json", &graph.to_string())?;
+    graph["nodes"][0]["textStyle"] = style;
+    assert!(files::validate_content("Map.inote.json", &graph.to_string()).is_err());
+
+    let mut graph = example_diagram();
+    graph["nodes"][2]["textStyle"]
+        .as_object_mut()
+        .unwrap()
+        .remove("color");
+    files::validate_content("Map.inote.json", &graph.to_string())?;
+
+    for (field, value) in [
+        ("font", json!("unknown")),
+        ("size", json!(24)),
+        ("align", json!("justify")),
+        ("color", json!("#12ef")),
+        ("color", json!("#abcdef00")),
+        ("color", json!("#12345g")),
+        ("color", Value::Null),
+    ] {
+        let mut graph = example_diagram();
+        graph["nodes"][2]["textStyle"][field] = value;
+        assert!(
+            files::validate_content("Map.inote.json", &graph.to_string()).is_err(),
+            "{field}"
+        );
+    }
+
     Ok(())
 }
 

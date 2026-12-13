@@ -136,6 +136,20 @@ pub fn tree(root: &Path) -> Result<Vec<Folder>> {
     Ok(list)
 }
 
+fn valid_text_style(style: &Value) -> bool {
+    matches!(
+        style["font"].as_str(),
+        Some("Inter" | "Arial" | "Verdana" | "Georgia" | "Times New Roman" | "Courier New")
+    ) && matches!(style["size"].as_str(), Some("S" | "M" | "L" | "XL"))
+        && matches!(style["align"].as_str(), Some("left" | "center" | "right"))
+        && style.get("color").is_none_or(|value| {
+            value
+                .as_str()
+                .and_then(|color| color.strip_prefix('#'))
+                .is_some_and(|rgb| rgb.len() == 6 && rgb.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
+}
+
 pub fn validate_content(name: &str, content: &str) -> Result<()> {
     match suffix(name)? {
         MARKDOWN => return Ok(()),
@@ -184,6 +198,12 @@ pub fn validate_content(name: &str, content: &str) -> Result<()> {
             if version == 2 {
                 if let Some(group) = n.get("groupId") {
                     referenced_groups.insert(group.as_str()?);
+                }
+
+                if let Some(style) = n.get("textStyle") {
+                    if kind != "text" || !valid_text_style(style) {
+                        return None;
+                    }
                 }
             }
 

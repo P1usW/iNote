@@ -74,6 +74,7 @@ export function useFileActions() {
     const title = titleOf(name)
 
     ask({
+      editor: route.name === 'document',
       title: t(rename ? 'rename' : 'remove') + ' · ' + title,
       text: rename ? title : undefined,
       description: rename ? undefined : t('docWarning', { name: title }),

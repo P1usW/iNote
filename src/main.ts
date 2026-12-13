@@ -5,4 +5,6 @@ import { router } from './router'
 import './style.css'
 import './workspace.css'
 
+document.addEventListener('contextmenu', (event) => event.preventDefault(), true)
+
 createApp(App).use(i18n).use(router).mount('#app')

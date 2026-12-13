@@ -1,6 +1,7 @@
 {
   "name": "inote",
   "version": "0.3.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "overrides": {
@@ -11,6 +12,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "release": "node scripts/release.mjs",
     "tauri": "tauri",
     "lint": "npm run lint:web && npm run lint:rust",
     "lint:web": "eslint . --max-warnings 0",

@@ -3,9 +3,15 @@ import { Handle, Position } from '@xyflow/vue'
 import { GripHorizontal } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { blockIcons } from './diagramIcons'
-import type { Kind } from './diagramModel'
+import { textFonts, textSizes, type Kind, type TextStyle } from './diagramModel'
 
-defineProps<{ kind: Kind; label: string; selected: boolean; editing: boolean }>()
+defineProps<{
+  kind: Kind
+  label: string
+  selected: boolean
+  editing: boolean
+  textStyle?: TextStyle
+}>()
 const emit = defineEmits<{ rename: [label: string]; edit: []; finish: [] }>()
 const { t } = useI18n()
 const vFocus = { mounted: (el: HTMLElement) => el.focus({ preventScroll: true }) }
@@ -32,6 +38,14 @@ function rename(event: Event) {
     v-else-if="kind === 'text'"
     class="diagram-text"
     :class="{ selected }"
+    :style="
+      textStyle && {
+        fontFamily: textFonts[textStyle.font],
+        fontSize: textSizes[textStyle.size] + 'px',
+        textAlign: textStyle.align,
+        color: textStyle.color,
+      }
+    "
     @dblclick.stop="emit('edit')"
     @keydown.enter.self.prevent.stop="emit('edit')"
     :tabindex="editing ? -1 : 0"

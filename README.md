@@ -8,6 +8,8 @@ Choose **New board** inside a folder to create a `.todo.json` file. Drag cards b
 
 Use the **Backlog** tab to create tasks and move them into columns. To return a task to the backlog, open its card and change **Location**. In **Board settings**, you can reorder or delete columns. Deleting a column moves its cards to the end of the backlog in their original order.
 
+Interface sounds are on by default. You can turn them off in **Settings → General → Interface sounds**. Editing notes, diagrams and boards is always silent.
+
 ## Run the Windows app
 
 Download the Windows x64 installer from the [iNote releases page](https://p1usw.github.io/iNote/), run it and open iNote from the Start menu. To upgrade from 0.1.0, close iNote and run the new installer over the existing installation. From 0.2.0 onward, choose **Settings → General → Check for updates**, then confirm the available version to install it. The app uses Microsoft Edge WebView2 Runtime to display its interface. Node.js and Rust are only needed when working from source.
@@ -61,12 +63,13 @@ Tauri type-checks and builds the frontend, compiles the Rust executable, and pac
 
 1. In the repository settings, open **Pages → Build and deployment → Source** and select **GitHub Actions**. If the `github-pages` environment restricts deployment branches and tags, allow `v*` tags. Users must be able to access the site and installer without signing in.
 2. Under **Secrets and variables → Actions**, set the repository secret `TAURI_SIGNING_PRIVATE_KEY` to the contents of `myapp.key`. For a password-protected key, also set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public key is embedded in `src-tauri/tauri.conf.json`.
-3. For each new release, update the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and refresh the npm and Cargo lockfiles. Push the commit containing these changes and the workflow. For example, tag and push version 0.2.2 with the following commands:
+3. Install dependencies with `npm ci` and commit the changes for the release. From the branch you want to publish, run:
 
    ```sh
-   git tag v0.2.2
-   git push origin v0.2.2
+   npm run release 0.4.0
    ```
+
+   You can also pass `v0.4.0`. The command updates the npm, Cargo and Tauri versions and both lockfiles, builds the frontend, and runs the Rust tests. It then commits the version changes, tags the commit, and pushes the current branch and the tag to `origin` together. The working tree must be clean when you start.
 
 GitHub Actions builds Windows and Linux packages, verifies every signature and archives the packages in GitHub Releases. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The app downloads the update matching its installed package format.
 
@@ -79,3 +82,7 @@ GitHub Actions builds Windows and Linux packages, verifies every signature and a
 | `cargo test --locked --manifest-path src-tauri/Cargo.toml` | Run the Rust tests. |
 | `npm run lint` | Run ESLint and Clippy. |
 | `npm run format:check` | Check formatting with Prettier and rustfmt. |
+
+## License
+
+iNote is distributed under the [MIT License](LICENSE). You can read it in **Settings → General → License**.

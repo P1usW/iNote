@@ -8,6 +8,7 @@ export interface Settings {
   theme: 'light' | 'dark'
   language: 'ru' | 'en'
   fullscreen: boolean
+  uiSounds: boolean
   remember: boolean
   autoCheckUpdates: boolean
 }
@@ -36,6 +37,7 @@ export const defaults: Settings = {
   theme: 'light',
   language: 'ru',
   fullscreen: false,
+  uiSounds: true,
   remember: false,
   autoCheckUpdates: false,
 }

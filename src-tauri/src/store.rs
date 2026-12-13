@@ -18,9 +18,15 @@ pub struct Settings {
     theme: String,
     language: String,
     fullscreen: bool,
+    #[serde(default = "default_ui_sounds")]
+    ui_sounds: bool,
     remember: bool,
     #[serde(default)]
     auto_check_updates: bool,
+}
+
+fn default_ui_sounds() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -29,6 +35,7 @@ impl Default for Settings {
             theme: "light".into(),
             language: "ru".into(),
             fullscreen: false,
+            ui_sounds: default_ui_sounds(),
             remember: false,
             auto_check_updates: false,
         }

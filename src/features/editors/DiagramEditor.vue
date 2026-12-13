@@ -6,9 +6,17 @@ import {
   setupVueFlow,
   NodeChangeset,
   type Connection,
+  type XYPosition,
 } from '@xyflow/vue'
 import { useEventListener } from '@vueuse/core'
 import '@xyflow/vue/style.css'
+import {
+  DropdownMenuRoot,
+  DropdownMenuPortal,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from 'reka-ui'
 import {
   Group,
   Ungroup,
@@ -19,11 +27,17 @@ import {
   ClipboardPaste,
   Undo2,
   Redo2,
+  Grid2X2,
+  Scissors,
+  SquareDashed,
+  ZoomIn,
+  ZoomOut,
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import DiagramPalette from './DiagramPalette.vue'
 import DiagramBlock from './DiagramBlock.vue'
+import DiagramTextTools from './DiagramTextTools.vue'
 import { copySelection, duplicateFragment, readSelection } from './diagramClipboard'
 import { useDiagramHistory } from './useDiagramHistory'
 import { useDiagramPan } from './useDiagramPan'
@@ -34,6 +48,8 @@ import {
   fitGroups,
   makeNode,
   makeEdge,
+  defaultTextStyle,
+  type TextStyle,
   type Kind,
   type FlowNode,
   type FlowEdge,
@@ -51,10 +67,26 @@ const canvas = ref<HTMLElement>()
 const shell = ref<HTMLElement>()
 const flow = setupVueFlow<FlowNode, FlowEdge>()
 const history = useDiagramHistory(nodes, edges)
-
-useDiagramPan(canvas, flow.panBy)
+const onContextClick = useDiagramPan(canvas, flow.panBy)
+const gridVisible = ref(true)
+const gridAction = computed(() => t(gridVisible.value ? 'hideGrid' : 'showGrid'))
+const menu = shallowRef<{
+  objects: boolean
+  anchor: { getBoundingClientRect(): DOMRect }
+  position: XYPosition
+}>()
 const editingText = ref<string>()
 const selectedNodes = computed(() => nodes.value.filter((n) => n.selected))
+const selectedEdges = computed(() => edges.value.filter((edge) => edge.selected))
+const selectedText = computed(() => {
+  const [node] = selectedNodes.value
+
+  return selectedNodes.value.length === 1 &&
+    node.data.kind === 'text' &&
+    !selectedEdges.value.length
+    ? node
+    : undefined
+})
 const canGroup = computed(
   () =>
     selectedNodes.value.length >= 2 &&
@@ -63,13 +95,11 @@ const canGroup = computed(
 const selectedGroups = computed(() =>
   selectedNodes.value.filter((n) => n.data.kind === 'group'),
 )
-const selectedEdge = computed(() => {
-  const selected = edges.value.filter((edge) => edge.selected)
-
-  return selected.length === 1 ? selected[0] : undefined
-})
+const selectedEdge = computed(() =>
+  selectedEdges.value.length === 1 ? selectedEdges.value[0] : undefined,
+)
 const hasSelection = computed(
-  () => !!selectedNodes.value.length || edges.value.some((e) => e.selected),
+  () => !!selectedNodes.value.length || !!selectedEdges.value.length,
 )
 const toolbar = computed(() => [
   {
@@ -84,7 +114,7 @@ const toolbar = computed(() => [
     key: 'Ctrl+V',
     icon: ClipboardPaste,
     disabled: false,
-    run: paste,
+    run: () => paste(),
   },
   {
     label: 'undo',
@@ -109,11 +139,60 @@ function read() {
 defineExpose({ read })
 watch(read, (content) => emit('change', content), { flush: 'post' })
 
+function selectAll() {
+  nodes.value = nodes.value.map((node) => ({ ...node, selected: true }))
+  edges.value = edges.value.map((edge) => ({ ...edge, selected: true }))
+}
+
+function openMenu(
+  event: MouseEvent | TouchEvent,
+  target: 'canvas' | 'selection' | FlowNode,
+) {
+  if (!(event instanceof MouseEvent)) {
+    return
+  }
+
+  onContextClick(event, () => {
+    const { clientX: x, clientY: y } = event
+
+    if (typeof target !== 'string' && !target.selected) {
+      nodes.value = nodes.value.map((node) => ({
+        ...node,
+        selected: node.id === target.id,
+      }))
+      edges.value = edges.value.map((edge) => ({ ...edge, selected: false }))
+    }
+
+    menu.value = {
+      objects: target !== 'canvas',
+      anchor: { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) },
+      position: flow.screenToFlowPosition({ x, y }),
+    }
+  })
+}
+
+function toggleGrid() {
+  gridVisible.value = !gridVisible.value
+}
+
+function styleText(textStyle: TextStyle) {
+  const node = selectedText.value
+
+  if (!node) {
+    return
+  }
+
+  history.record()
+  nodes.value = nodes.value.map((n) =>
+    n.id === node.id ? { ...n, data: { ...n.data, textStyle } } : n,
+  )
+}
+
 function add(kind: Kind) {
   const rect = canvas.value!.getBoundingClientRect()
   const position = flow.screenToFlowPosition({
     x: rect.left + 42,
-    y: rect.top + 60,
+    y: rect.top + (kind === 'text' ? 96 : 60),
   })
   const startX = position.x
   const columns = Math.max(1, Math.floor((rect.width - 84) / (210 * viewport.value.zoom)))
@@ -151,6 +230,16 @@ function add(kind: Kind) {
   ]
   edges.value = edges.value.map((e) => (e.selected ? { ...e, selected: false } : e))
   editingText.value = kind === 'text' ? node.id : undefined
+
+  if (kind === 'text') {
+    // The first free slot below the style panel can fall past the bottom of the canvas.
+    const top = flow.flowToScreenPosition(position).y
+    const bottom = top + 32 * viewport.value.zoom + 12
+
+    if (bottom > rect.bottom) {
+      return flow.panBy({ x: 0, y: rect.bottom - bottom })
+    }
+  }
 }
 
 function rename(id: string, label: string) {
@@ -213,10 +302,7 @@ function ungroup() {
 }
 
 function removeSelected() {
-  remove(
-    selectedNodes.value,
-    edges.value.filter((e) => e.selected),
-  )
+  remove(selectedNodes.value, selectedEdges.value)
 }
 
 function remove(blocks: FlowNode[], wires: FlowEdge[]) {
@@ -253,13 +339,42 @@ function onNodesChange(changes: NodeChangeset<FlowNode>) {
 }
 
 function copy() {
-  return copySelection(nodes.value, edges.value)
+  return copySelection(nodes.value, edges.value)?.written
+}
+
+function cut() {
+  const copied = copySelection(nodes.value, edges.value)
+
+  if (!copied) {
+    return
+  }
+
+  // The fragment is already in the local clipboard, even while the system write is pending.
+  remove(
+    nodes.value.filter((node) => copied.ids.has(node.id)),
+    [],
+  )
+
+  return copied.written
 }
 
 let lastPaste = ''
 let pasteCount = 0
 
-async function paste() {
+function pastePosition(rect: DOMRect, left: number, top: number, signature: string) {
+  pasteCount = signature === lastPaste ? pasteCount + 1 : 1
+  lastPaste = signature
+
+  const origin = flow.screenToFlowPosition({ x: rect.left, y: rect.top })
+  const corner = flow.screenToFlowPosition({ x: rect.right, y: rect.bottom })
+  const offset = (24 * pasteCount) / viewport.value.zoom
+  const x = left < origin.x || left > corner.x ? origin.x : left
+  const y = top < origin.y || top > corner.y ? origin.y : top
+
+  return { x: x + offset, y: y + offset }
+}
+
+async function paste(position?: XYPosition) {
   const fragment = await readSelection()
   const rect = canvas.value?.getBoundingClientRect()
 
@@ -267,18 +382,10 @@ async function paste() {
     return
   }
 
-  const signature = JSON.stringify(fragment)
-
-  pasteCount = signature === lastPaste ? pasteCount + 1 : 1
-  lastPaste = signature
   const left = fragment.nodes.reduce((min, n) => Math.min(min, n.x), Infinity)
   const top = fragment.nodes.reduce((min, n) => Math.min(min, n.y), Infinity)
-  const origin = flow.screenToFlowPosition({ x: rect.left, y: rect.top })
-  const corner = flow.screenToFlowPosition({ x: rect.right, y: rect.bottom })
-  const offset = (24 * pasteCount) / viewport.value.zoom
-  const x = left < origin.x || left > corner.x ? origin.x : left
-  const y = top < origin.y || top > corner.y ? origin.y : top
-  const clones = duplicateFragment(fragment, x + offset - left, y + offset - top)
+  const { x, y } = position ?? pastePosition(rect, left, top, JSON.stringify(fragment))
+  const clones = duplicateFragment(fragment, x - left, y - top)
 
   history.record()
   nodes.value = [
@@ -320,7 +427,21 @@ useEventListener(
     const command = event.ctrlKey || event.metaKey
     let action
 
-    if (command && !event.shiftKey && event.code === 'KeyC' && hasSelection.value) {
+    if (command && !event.shiftKey && event.code === 'KeyA') {
+      action = selectAll
+    } else if (
+      command &&
+      !event.shiftKey &&
+      event.code === 'KeyX' &&
+      selectedNodes.value.length
+    ) {
+      action = cut
+    } else if (
+      command &&
+      !event.shiftKey &&
+      event.code === 'KeyC' &&
+      hasSelection.value
+    ) {
       action = copy
     } else if (command && !event.shiftKey && event.code === 'KeyV') {
       action = paste
@@ -395,6 +516,16 @@ useEventListener(
       <Button
         size="icon-sm"
         variant="ghost"
+        :aria-label="gridAction"
+        :title="gridAction"
+        :aria-pressed="gridVisible"
+        @click="toggleGrid"
+      >
+        <Grid2X2 />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
         :aria-label="t('fit')"
         :title="t('fit')"
         @click="flow.fitView()"
@@ -441,38 +572,103 @@ useEventListener(
         </select>
       </label>
     </div>
-    <div ref="canvas" class="canvas">
-      <VueFlow
-        :nodes="nodes"
-        @nodes-change="onNodesChange"
-        v-model:edges="edges"
-        :default-viewport="graph.viewport"
-        :force-color-mode="theme"
-        :elevate-nodes-on-select="false"
-        :delete-key-code="null"
-        :pan-on-drag="[1]"
-        :selection-on-drag="true"
-        :pane-drag-threshold="4"
-        :pan-on-scroll="true"
-        :zoom-on-scroll="false"
-        :zoom-activation-key-code="null"
-        @connect="connect"
-        @viewport-change="viewport = $event"
-      >
-        <Background />
-        <template #node-block="{ id, data, selected, width }">
-          <DiagramBlock
-            :kind="data.kind"
-            :label="data.label"
-            :selected="selected"
-            :editing="editingText === id && !!width"
-            @rename="rename(id, $event)"
-            @edit="editingText = id"
-            @finish="editingText = undefined"
-          />
-        </template>
-      </VueFlow>
+    <div class="canvas">
+      <div ref="canvas" class="diagram-surface">
+        <VueFlow
+          :nodes="nodes"
+          @nodes-change="onNodesChange"
+          v-model:edges="edges"
+          :default-viewport="graph.viewport"
+          :force-color-mode="theme"
+          :elevate-nodes-on-select="false"
+          :delete-key-code="null"
+          :pan-on-drag="[1]"
+          :selection-on-drag="true"
+          :pane-drag-threshold="4"
+          :pan-on-scroll="true"
+          :zoom-on-scroll="false"
+          :zoom-activation-key-code="null"
+          @pane-context-menu="openMenu($event, 'canvas')"
+          @node-context-menu="openMenu($event.event, $event.node)"
+          @selection-context-menu="openMenu($event.event, 'selection')"
+          @connect="connect"
+          @viewport-change="viewport = $event"
+        >
+          <Background v-if="gridVisible" />
+          <template #node-block="{ id, data, selected, width }">
+            <DiagramBlock
+              :kind="data.kind"
+              :label="data.label"
+              :text-style="data.textStyle"
+              :selected="selected"
+              :editing="editingText === id && !!width"
+              @rename="rename(id, $event)"
+              @edit="editingText = id"
+              @finish="editingText = undefined"
+            />
+          </template>
+        </VueFlow>
+      </div>
       <p v-if="!nodes.length" class="canvas-hint">{{ t('canvasHint') }}</p>
+      <DiagramTextTools
+        v-if="selectedText"
+        :key="selectedText.id"
+        :text-style="selectedText.data.textStyle ?? defaultTextStyle"
+        @change="styleText"
+      />
     </div>
+    <DropdownMenuRoot :open="!!menu" :modal="false" @update:open="menu = undefined">
+      <DropdownMenuPortal v-if="menu">
+        <DropdownMenuContent
+          class="item-menu"
+          :reference="menu.anchor"
+          align="start"
+          :side-offset="4"
+          :collision-padding="6"
+        >
+          <template v-if="menu?.objects">
+            <DropdownMenuItem @select="cut">
+              <Scissors />
+              {{ t('cut') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem @select="copy">
+              <Copy />
+              {{ t('copy') }}
+            </DropdownMenuItem>
+          </template>
+          <DropdownMenuItem v-else :disabled="!nodes.length" @select="selectAll">
+            <SquareDashed />
+            {{ t('selectAll') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="paste(menu?.position)">
+            <ClipboardPaste />
+            {{ t('paste') }}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator class="menu-divider" />
+          <DropdownMenuItem
+            v-if="menu?.objects"
+            class="menu-delete"
+            @select="removeSelected"
+          >
+            <Trash2 />
+            {{ t('remove') }}
+          </DropdownMenuItem>
+          <template v-else>
+            <DropdownMenuItem @select="flow.zoomIn()">
+              <ZoomIn />
+              {{ t('zoomIn') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem @select="flow.zoomOut()">
+              <ZoomOut />
+              {{ t('zoomOut') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem @select="toggleGrid">
+              <Grid2X2 />
+              {{ gridAction }}
+            </DropdownMenuItem>
+          </template>
+        </DropdownMenuContent>
+      </DropdownMenuPortal>
+    </DropdownMenuRoot>
   </div>
 </template>

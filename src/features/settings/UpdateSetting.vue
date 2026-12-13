@@ -38,6 +38,7 @@ function checkOrInstall() {
     </div>
     <Button
       v-if="supportsUpdates"
+      :data-sound="availableVersion ? 'installUpdate' : 'checkUpdate'"
       variant="outline"
       :disabled="!!updateStatus"
       @click="checkOrInstall"

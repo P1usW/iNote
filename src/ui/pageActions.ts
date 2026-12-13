@@ -9,6 +9,7 @@ type Prompt = {
   text?: string
   confirm: string
   danger?: boolean
+  editor?: boolean
   replace?: boolean
   submit(value: string): ReturnType<PageAction>
 }

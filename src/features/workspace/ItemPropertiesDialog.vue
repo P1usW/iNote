@@ -56,7 +56,7 @@ function copyPath() {
       }
     "
   >
-    <DialogContent :aria-describedby="undefined">
+    <DialogContent data-ui-sounds :aria-describedby="undefined">
       <DialogHeader>
         <DialogTitle>{{ t('itemProperties') }}</DialogTitle>
       </DialogHeader>
@@ -77,6 +77,7 @@ function copyPath() {
               size="icon-xs"
               variant="outline"
               :title="t('copyPath')"
+              data-sound="copy"
               :aria-label="t('copyPath')"
               @click="copyPath"
             >

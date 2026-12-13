@@ -379,6 +379,10 @@ h2 {
 .item-menu [data-highlighted] {
   background: var(--accent);
 }
+.item-menu [data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
 .item-menu svg {
   width: 16px;
   height: 16px;
@@ -634,6 +638,10 @@ h2 {
   min-height: 0;
   position: relative;
 }
+.diagram-surface {
+  position: absolute;
+  inset: 0;
+}
 .canvas-hint {
   position: absolute;
   top: 40%;
@@ -808,9 +816,78 @@ h2 {
   resize: none;
   outline: none;
   font: inherit;
+  color: inherit;
+  text-align: inherit;
 }
 .diagram-text .text-placeholder {
   color: var(--muted-foreground);
+}
+.diagram-text-tools {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, auto) repeat(3, max-content);
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 3px 14px #0002;
+  font-size: 12px;
+}
+.diagram-text-tools [role='group'],
+.diagram-text-tools form,
+.diagram-text-tools label {
+  display: flex;
+  align-items: center;
+}
+.diagram-text-tools [role='group'] + [role='group'] {
+  padding-left: 6px;
+  border-left: 1px solid var(--border);
+}
+.diagram-text-tools button {
+  font-size: 12px;
+}
+.graph-shell button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--border);
+}
+.text-swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 25%, transparent);
+  border-radius: 50%;
+}
+.diagram-text-tools form {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.diagram-text-tools label {
+  gap: 4px;
+}
+.diagram-text-tools input[type='number'] {
+  width: 58px;
+}
+.diagram-text-tools input[type='color'] {
+  width: 34px;
+  height: 28px;
+  padding: 1px 3px;
+  cursor: pointer;
+}
+.diagram-text-tools select {
+  min-width: 0;
 }
 .diagram-frame {
   width: 100%;
@@ -839,6 +916,8 @@ h2 {
   border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
+.diagram-text-tools select,
+.diagram-text-tools input,
 .diagram-edge-tools input,
 .diagram-edge-tools select {
   background: var(--card);

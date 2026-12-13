@@ -27,6 +27,7 @@ import { activeDocument } from '@/features/editors/useDocument'
 import { active } from '@/features/profiles/session'
 import { documentRoute, folderRoute } from '@/navigation'
 import { notice, run } from '@/ui/feedback'
+import { playUiSound } from '@/ui/sounds'
 import { loadFolders } from './folders'
 import ItemPropertiesDialog from './ItemPropertiesDialog.vue'
 import { useFileActions } from './useFileActions'
@@ -40,6 +41,7 @@ const point = shallowRef<{ getBoundingClientRect(): DOMRect }>()
 const properties = shallowRef<ItemProperties>()
 
 function contextMenu(event: MouseEvent) {
+  playUiSound('menu')
   point.value =
     event.clientX || event.clientY
       ? { getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY, 0, 0) }
@@ -48,6 +50,10 @@ function contextMenu(event: MouseEvent) {
 }
 
 function updateMenu(open: boolean) {
+  if (open) {
+    playUiSound('menu')
+  }
+
   point.value = undefined
   menuOpen.value = open
 }
@@ -124,6 +130,7 @@ function reveal() {
       <button
         type="button"
         class="item-link"
+        data-sound="open"
         :aria-current="current ? 'page' : undefined"
         @click="openItem"
       >
@@ -142,12 +149,13 @@ function reveal() {
     <DropdownMenuPortal>
       <DropdownMenuContent
         class="item-menu"
+        data-ui-sounds
         :reference="point"
         :align="point ? 'start' : 'end'"
         :side-offset="4"
         :collision-padding="6"
       >
-        <DropdownMenuItem @select="openItem">
+        <DropdownMenuItem data-sound="open" @select="openItem">
           <ArrowUpRight />
           {{ t('open') }}
         </DropdownMenuItem>
@@ -156,7 +164,7 @@ function reveal() {
           {{ t('rename') }}
         </DropdownMenuItem>
         <template v-if="!item.name">
-          <DropdownMenuItem @select="pinFolder">
+          <DropdownMenuItem data-sound="pin" @select="pinFolder">
             <component :is="pinned ? PinOff : Pin" />
             {{ t(pinned ? 'unpin' : 'pin') }}
           </DropdownMenuItem>
@@ -174,7 +182,11 @@ function reveal() {
           {{ t('itemProperties') }}
         </DropdownMenuItem>
         <DropdownMenuSeparator class="menu-divider" />
-        <DropdownMenuItem class="menu-delete" @select="changeItem(false)">
+        <DropdownMenuItem
+          class="menu-delete"
+          data-sound="caution"
+          @select="changeItem(false)"
+        >
           <Trash2 />
           {{ t('remove') }}
         </DropdownMenuItem>

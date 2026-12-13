@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Sun, Moon, Download, Upload, Trash2, LogOut } from '@lucide/vue'
+import { Sun, Moon, Download, Upload, Trash2, LogOut, BookOpen } from '@lucide/vue'
 import type { Settings } from '@/api'
+import { playUiSound } from '@/ui/sounds'
+import license from '../../../LICENSE?raw'
 import UpdateSetting from './UpdateSetting.vue'
 
+const [licenseTitle, ...licenseParagraphs] = license.trim().split(/\r?\n\r?\n/)
 const props = defineProps<{ settings: Settings; login?: string }>()
 const emit = defineEmits<{
-  update: [settings: Settings]
+  update: [settings: Settings, key: keyof Settings]
   logout: []
   clear: []
   archive: [op: 'importZip' | 'exportZip']
@@ -17,14 +27,14 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 function set<K extends keyof Settings>(key: K, value: Settings[K]) {
-  emit('update', { ...props.settings, [key]: value })
+  emit('update', { ...props.settings, [key]: value }, key)
 }
 </script>
 
 <template>
   <section class="page settings-page">
     <h1>{{ t('settings') }}</h1>
-    <Tabs default-value="general">
+    <Tabs default-value="general" @update:model-value="playUiSound('tab')">
       <TabsList>
         <TabsTrigger value="general">{{ t('general') }}</TabsTrigger>
         <template v-if="login">
@@ -40,6 +50,7 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
               v-for="value in ['light', 'dark'] as const"
               :key="value"
               size="sm"
+              data-sound="theme"
               :variant="settings.theme === value ? 'secondary' : 'ghost'"
               @click="set('theme', value)"
             >
@@ -72,10 +83,47 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
             @update:model-value="set('fullscreen', $event)"
           />
         </div>
+        <div class="setting-row">
+          <div>
+            <label for="ui-sounds">{{ t('uiSounds') }}</label>
+            <p id="ui-sounds-hint">{{ t('uiSoundsHint') }}</p>
+          </div>
+          <Switch
+            id="ui-sounds"
+            aria-describedby="ui-sounds-hint"
+            :model-value="settings.uiSounds"
+            @update:model-value="set('uiSounds', $event)"
+          />
+        </div>
         <UpdateSetting
           :auto-check="settings.autoCheckUpdates"
           @update:auto-check="set('autoCheckUpdates', $event)"
         />
+        <div class="setting-row">
+          <span>{{ t('license') }}</span>
+          <Dialog @update:open="!$event && playUiSound('close')">
+            <DialogTrigger as-child>
+              <Button variant="outline" data-sound="dialog">
+                <BookOpen />
+                MIT
+              </Button>
+            </DialogTrigger>
+            <DialogContent class="sm:max-w-2xl" :aria-describedby="undefined">
+              <DialogHeader>
+                <DialogTitle>{{ licenseTitle }}</DialogTitle>
+              </DialogHeader>
+              <div
+                lang="en"
+                tabindex="0"
+                class="flex max-h-[65vh] flex-col gap-3 overflow-auto pr-2 leading-relaxed select-text"
+              >
+                <p v-for="paragraph in licenseParagraphs" :key="paragraph">
+                  {{ paragraph }}
+                </p>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
       </TabsContent>
       <TabsContent value="account">
         <div class="setting-row">
@@ -113,7 +161,12 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
             </Button>
           </div>
         </div>
-        <Button class="mt-5" variant="destructive" @click="emit('clear')">
+        <Button
+          class="mt-5"
+          variant="destructive"
+          data-sound="caution"
+          @click="emit('clear')"
+        >
           <Trash2 />
           {{ t('clear') }}
         </Button>

@@ -47,6 +47,7 @@ const { t } = useI18n()
       <div class="login-settings actions">
         <Button
           v-if="availableVersion"
+          data-sound="updateAvailable"
           variant="outline"
           size="sm"
           @click="emit('settings')"
@@ -77,7 +78,7 @@ const { t } = useI18n()
             maxlength="80"
             :placeholder="t('username')"
           />
-          <Button class="login-submit" :disabled="!name.trim()">
+          <Button class="login-submit" data-sound="login" :disabled="!name.trim()">
             {{ t('enter') }}
             <ArrowRight />
           </Button>
@@ -85,7 +86,7 @@ const { t } = useI18n()
         <section v-if="profiles.length" class="recent">
           <h2>{{ t('savedProfiles') }}</h2>
           <div v-for="p in profiles" :key="p.id" class="recent-row">
-            <button class="user-link" @click="emit('login', p.login)">
+            <button class="user-link" data-sound="login" @click="emit('login', p.login)">
               <span class="avatar">{{ p.login.slice(0, 1).toUpperCase() }}</span>
               {{ p.login }}
             </button>
@@ -93,6 +94,7 @@ const { t } = useI18n()
               size="icon-sm"
               variant="ghost"
               :title="t('deleteProfile')"
+              data-sound="caution"
               :aria-label="t('deleteProfile') + ' ' + p.login"
               @click="emit('remove', p)"
             >

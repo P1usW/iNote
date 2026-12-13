@@ -16,6 +16,7 @@ const { list, drag, start, move, finish, interrupted, rowStyle } = useColumnDrag
 
 function remove(column: Column) {
   ask({
+    editor: true,
     title: t('todo.removeColumn', { name: column.name }),
     description: t('todo.removeColumnHint', { count: column.cards.length }),
     confirm: t('remove'),

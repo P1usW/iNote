@@ -47,7 +47,7 @@ function goToFolder() {
 
 <template>
   <div class="shell">
-    <aside class="sidebar">
+    <aside class="sidebar" data-ui-sounds>
       <div class="brand">
         <img :src="mark" alt="" />
         iNote
@@ -93,23 +93,32 @@ function goToFolder() {
         </nav>
       </template>
       <div class="side-bottom">
-        <button v-if="availableVersion && !settingsPage" @click="openSettings">
+        <button
+          v-if="availableVersion && !settingsPage"
+          data-sound="updateAvailable"
+          @click="openSettings"
+        >
           <Download />
           {{ t('updateAvailable', { version: availableVersion }) }}
         </button>
-        <button :class="{ current: settingsPage }" @click="openSettings">
+        <button
+          :class="{ current: settingsPage }"
+          data-sound="open"
+          @click="openSettings"
+        >
           <Settings2 />
           {{ t('settings') }}
         </button>
       </div>
     </aside>
     <main class="work">
-      <header class="breadcrumbs">
+      <header class="breadcrumbs" data-ui-sounds>
         <Button
           v-if="settingsPage"
           size="icon-sm"
           variant="ghost"
           :aria-label="t('back')"
+          data-sound="back"
           @click="goToFolder"
         >
           <ArrowLeft />
@@ -118,7 +127,9 @@ function goToFolder() {
         <ChevronRight />
         <span v-if="settingsPage">{{ t('settings') }}</span>
         <template v-else>
-          <button @click="goToFolder">{{ selected || t('folders') }}</button>
+          <button data-sound="back" @click="goToFolder">
+            {{ selected || t('folders') }}
+          </button>
           <template v-if="documentName">
             <ChevronRight />
             <span>{{ titleOf(documentName) }}</span>

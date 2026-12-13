@@ -4,9 +4,13 @@ import {
   makeEdge,
   makeNode,
   palette,
+  textAlignments,
+  textFonts,
+  textSizes,
   type Block,
   type FlowNode,
   type FlowEdge,
+  type TextStyle,
   type Wire,
 } from './diagramModel'
 
@@ -64,7 +68,20 @@ export function copySelection(nodes: FlowNode[], edges: FlowEdge[]) {
     }
   })
 
-  return pendingWrite
+  return { ids, written: pendingWrite }
+}
+
+function isTextStyle(style: TextStyle) {
+  return (
+    style &&
+    typeof style.font === 'string' &&
+    Object.hasOwn(textFonts, style.font) &&
+    typeof style.size === 'string' &&
+    Object.hasOwn(textSizes, style.size) &&
+    textAlignments.includes(style.align) &&
+    (style.color === undefined ||
+      (typeof style.color === 'string' && /^#[a-f0-9]{6}$/i.test(style.color)))
+  )
 }
 
 function isBlock(value: Block) {
@@ -73,6 +90,8 @@ function isBlock(value: Block) {
     typeof value.id === 'string' &&
     value.id.length > 0 &&
     kinds.has(value.kind) &&
+    (value.textStyle === undefined ||
+      (value.kind === 'text' && isTextStyle(value.textStyle))) &&
     typeof value.label === 'string' &&
     Number.isFinite(value.x) &&
     Number.isFinite(value.y)

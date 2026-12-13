@@ -40,6 +40,7 @@ const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 
         variant="ghost"
         size="icon-sm"
         :aria-label="t('remove')"
+        data-sound="caution"
         @click="changeFolder(folder.name, false)"
       >
         <Trash2 />
