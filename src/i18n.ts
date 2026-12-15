@@ -58,6 +58,73 @@ const ru = {
   newFolder: 'Новая папка',
   newNote: 'Новая заметка',
   newDiagram: 'Новая схема',
+  newSequence: 'Новая диаграмма последовательности',
+  sequenceDiagram: 'Диаграмма последовательности',
+  sequence: {
+    code: 'Код',
+    preview: 'Диаграмма',
+    syntax: 'Синтаксис Mermaid',
+    empty: 'Добавьте сообщение между участниками после строки sequenceDiagram.',
+    unsupported:
+      'Предпросмотр доступен только для диаграмм последовательности (sequenceDiagram).',
+    missingHeader: 'Начните диаграмму со строки sequenceDiagram.',
+    error: 'Не удалось построить диаграмму',
+    errorAt: 'Ошибка синтаксиса в строке {line}',
+    previous: 'Показана последняя корректная диаграмма.',
+    actualSize: 'Показать в исходном размере',
+    fit: 'Вписать по ширине',
+    examples: {
+      start: { title: 'Начало диаграммы', code: 'sequenceDiagram' },
+      participant: { title: 'Участник', code: 'participant API' },
+      alias: { title: 'Участник с псевдонимом', code: 'participant DB as База данных' },
+      actor: { title: 'Пользователь', code: 'actor User' },
+      message: { title: 'Сообщение', code: 'User->>API: Запрос' },
+      reply: { title: 'Ответ пунктирной стрелкой', code: 'API-->>User: Результат' },
+      activation: {
+        title: 'Период активности',
+        code: 'activate API\nAPI->>DB: Поиск\ndeactivate API',
+      },
+      note: { title: 'Примечание', code: 'Note over User,API: Авторизация' },
+      condition: {
+        title: 'Условие',
+        code: 'alt Доступ разрешён\n    API-->>User: Вход выполнен\nelse Нет доступа\n    API-->>User: Ошибка\nend',
+      },
+      optional: {
+        title: 'Необязательное действие',
+        code: 'opt Есть уведомления\n    API-->>User: Новое сообщение\nend',
+      },
+      loop: {
+        title: 'Цикл',
+        code: 'loop Каждую минуту\n    User->>API: Проверить статус\nend',
+      },
+      parallel: {
+        title: 'Параллельные действия',
+        code: 'par Профиль\n    API->>DB: Загрузить профиль\nand Настройки\n    API->>DB: Загрузить настройки\nend',
+      },
+      numbering: { title: 'Нумерация сообщений', code: 'autonumber' },
+      comment: { title: 'Комментарий', code: '%% Этот текст не виден на диаграмме' },
+      login: {
+        title: 'Полный пример входа в систему',
+        code: `sequenceDiagram
+    autonumber
+    actor User as Пользователь
+    participant API as Сервер
+    participant DB as База данных
+
+    User->>API: Вход в систему
+    activate API
+    API->>DB: Проверить пользователя
+    DB-->>API: Результат проверки
+
+    alt Данные верны
+        API-->>User: Вход выполнен
+    else Неверные данные
+        API-->>User: Ошибка авторизации
+    end
+    deactivate API`,
+      },
+    },
+  },
   board: 'Доска',
   newBoard: 'Новая доска',
   todo: {
@@ -123,10 +190,11 @@ const ru = {
     },
   },
   noFolders: 'Создайте первую папку',
-  folderHint: 'В папке можно хранить Markdown-заметки, схемы и доски.',
+  folderHint:
+    'В папке можно хранить Markdown-заметки, схемы, доски и диаграммы последовательности.',
   emptyFolder: 'В этой папке пока пусто',
   docs: 'Документы',
-  emptyHint: 'Создайте заметку, схему или доску задач.',
+  emptyHint: 'Создайте заметку, схему, доску задач или диаграмму последовательности.',
   note: 'Заметка',
   diagram: 'Схема',
   open: 'Открыть',
@@ -272,7 +340,7 @@ const ru = {
     invalidBoard: 'Повреждённая или неподдерживаемая доска.',
     invalidArchive: 'Архив должен содержать папки одного уровня с документами.',
     archiveSize: 'Архив превышает лимит в 512 МиБ или 20 000 записей.',
-    unknownFormat: 'Поддерживаются .md, .inote.json и .todo.json.',
+    unknownFormat: 'Поддерживаются .md, .inote.json, .todo.json и .mmd.',
     missingFile: 'Файл отсутствует.',
   },
 }
@@ -335,6 +403,72 @@ const en: typeof ru = {
   newFolder: 'New folder',
   newNote: 'New note',
   newDiagram: 'New diagram',
+  newSequence: 'New sequence diagram',
+  sequenceDiagram: 'Sequence diagram',
+  sequence: {
+    code: 'Code',
+    preview: 'Diagram',
+    syntax: 'Mermaid syntax',
+    empty: 'Add a message between participants after the sequenceDiagram line.',
+    unsupported: 'Preview is only available for sequence diagrams (sequenceDiagram).',
+    missingHeader: 'Start your diagram with sequenceDiagram on its own line.',
+    error: 'Could not render the diagram',
+    errorAt: 'Syntax error on line {line}',
+    previous: 'Showing the last valid diagram.',
+    actualSize: 'Show at actual size',
+    fit: 'Fit to width',
+    examples: {
+      start: { title: 'Start a diagram', code: 'sequenceDiagram' },
+      participant: { title: 'Participant', code: 'participant API' },
+      alias: { title: 'Participant with an alias', code: 'participant DB as Database' },
+      actor: { title: 'Actor', code: 'actor User' },
+      message: { title: 'Message', code: 'User->>API: Request' },
+      reply: { title: 'Reply with a dashed arrow', code: 'API-->>User: Result' },
+      activation: {
+        title: 'Activation',
+        code: 'activate API\nAPI->>DB: Search\ndeactivate API',
+      },
+      note: { title: 'Note', code: 'Note over User,API: Sign in' },
+      condition: {
+        title: 'Alternative paths',
+        code: 'alt Access granted\n    API-->>User: Signed in\nelse Access denied\n    API-->>User: Error\nend',
+      },
+      optional: {
+        title: 'Optional action',
+        code: 'opt Notifications available\n    API-->>User: New message\nend',
+      },
+      loop: {
+        title: 'Loop',
+        code: 'loop Every minute\n    User->>API: Check status\nend',
+      },
+      parallel: {
+        title: 'Parallel actions',
+        code: 'par Profile\n    API->>DB: Load profile\nand Settings\n    API->>DB: Load settings\nend',
+      },
+      numbering: { title: 'Number messages', code: 'autonumber' },
+      comment: { title: 'Comment', code: '%% This text is hidden in the diagram' },
+      login: {
+        title: 'Complete sign-in example',
+        code: `sequenceDiagram
+    autonumber
+    actor User
+    participant API as Server
+    participant DB as Database
+
+    User->>API: Sign in
+    activate API
+    API->>DB: Check user
+    DB-->>API: Result
+
+    alt Valid credentials
+        API-->>User: Signed in
+    else Invalid credentials
+        API-->>User: Sign-in failed
+    end
+    deactivate API`,
+      },
+    },
+  },
   board: 'Board',
   newBoard: 'New board',
   todo: {
@@ -400,10 +534,11 @@ const en: typeof ru = {
     },
   },
   noFolders: 'Create your first folder',
-  folderHint: 'Keep Markdown notes, diagrams and boards together in a folder.',
+  folderHint:
+    'Keep Markdown notes, diagrams, boards and sequence diagrams together in a folder.',
   emptyFolder: 'This folder is empty',
   docs: 'Documents',
-  emptyHint: 'Create a note, diagram or task board.',
+  emptyHint: 'Create a note, diagram, task board or sequence diagram.',
   note: 'Note',
   diagram: 'Diagram',
   open: 'Open',
@@ -545,7 +680,7 @@ const en: typeof ru = {
     invalidBoard: 'Invalid or unsupported board.',
     invalidArchive: 'Use an archive with one level of folders containing documents.',
     archiveSize: 'Archives are limited to 512 MiB and 20,000 entries.',
-    unknownFormat: 'Supported formats are .md, .inote.json and .todo.json.',
+    unknownFormat: 'Supported formats are .md, .inote.json, .todo.json and .mmd.',
     missingFile: 'The file is missing.',
   },
 }

@@ -2,7 +2,7 @@
 
 English · [Русский](README.ru.md)
 
-iNote is a desktop app for Markdown notes, diagrams, task boards and personal calendars. Organize documents into folders, keep them in local profiles, and use ZIP archives to import or export folders and documents.
+iNote is a desktop app for Markdown notes, diagrams, sequence diagrams, task boards and personal calendars. Organize documents into folders, keep them in local profiles, and use ZIP archives to import or export folders and documents.
 
 Click your name in the sidebar to change your photo or open **Calendar**. Star the calendar to add it to the sidebar. Switch between month and week views, click a date or time to add an event, or open a card to edit it. Each profile keeps its own photo, favorites and events. They stay on this device when you export a ZIP or clear your files. Deleting a profile also deletes its personal data.
 
@@ -10,7 +10,11 @@ Choose **New board** inside a folder to create a `.todo.json` file. Drag cards b
 
 Use the **Backlog** tab to create tasks and move them into columns. To return a task to the backlog, open its card and change **Location**. In **Board settings**, you can reorder or delete columns. Deleting a column moves its cards to the end of the backlog in their original order.
 
-Interface sounds are on by default. You can turn them off in **Settings → General → Interface sounds**. Editing notes, diagrams and boards is always silent.
+Choose **New sequence diagram** in a folder to create a `.mmd` file. Type `User->>API: Request` below the `sequenceDiagram` line to see the diagram on the right. In a narrow window, switch between **Code** and **Diagram**. Click the diagram to toggle between its actual size and a view that fits the panel width.
+
+Expand **Mermaid syntax** below the code for examples. The preview runs offline and supports [sequence diagrams](https://mermaid.ai/open-source/syntax/sequenceDiagram.html) only. You can still edit and save other Mermaid diagrams and drafts with syntax errors as text.
+
+Interface sounds are on by default. You can turn them off in **Settings → General → Interface sounds**. All document editors are silent.
 
 ## Run the Windows app
 

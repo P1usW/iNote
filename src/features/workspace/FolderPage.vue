@@ -1,18 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  Columns3,
-  FileText,
-  FolderOpen,
-  Network,
-  Pencil,
-  Plus,
-  Trash2,
-} from '@lucide/vue'
+import { FileText, FolderOpen, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { documentKinds, extension, titleOf } from '@/api'
 import ItemRow from './ItemRow.vue'
+import { documentIcons } from './documentIcons'
 import { folders } from './folders'
 import { useFileActions } from './useFileActions'
 
@@ -20,7 +13,6 @@ const props = defineProps<{ folderName: string }>()
 const folder = computed(() => folders.value.find((f) => f.name === props.folderName))
 const { t } = useI18n()
 const { changeFolder, createDocument } = useFileActions()
-const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 }
 </script>
 
 <template>
@@ -46,18 +38,15 @@ const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 
         <Trash2 />
       </Button>
     </div>
-    <div class="actions">
-      <Button @click="createDocument(folder.name, '.md')">
-        <Plus />
-        {{ t('newNote') }}
-      </Button>
-      <Button variant="outline" @click="createDocument(folder.name, '.inote.json')">
-        <Network />
-        {{ t('newDiagram') }}
-      </Button>
-      <Button variant="outline" @click="createDocument(folder.name, '.todo.json')">
-        <Columns3 />
-        {{ t('newBoard') }}
+    <div class="actions flex-wrap">
+      <Button
+        v-for="(kind, ext) in documentKinds"
+        :key="ext"
+        :variant="ext === '.md' ? 'default' : 'outline'"
+        @click="createDocument(folder.name, ext)"
+      >
+        <component :is="ext === '.md' ? Plus : documentIcons[ext]" />
+        {{ t(kind.create) }}
       </Button>
     </div>
     <div class="list-caption">
@@ -74,7 +63,7 @@ const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 
       :key="name"
       :item="{ folder: folder.name, name }"
     >
-      <component :is="icons[extension(name)]" />
+      <component :is="documentIcons[extension(name)]" />
       <span>{{ titleOf(name) }}</span>
       <small>{{ t(documentKinds[extension(name)].label) }}</small>
     </ItemRow>

@@ -1,6 +1,6 @@
 # iNote
 
-iNote хранит локальные Markdown-заметки, схемы, доски задач и личные календари. Приложение запускается через Tauri. Для разработки нужны Node.js 24 LTS с npm, Rust stable и системные зависимости [Tauri](https://v2.tauri.app/start/prerequisites/). На Windows используются MSVC, Windows SDK и WebView2.
+iNote хранит локальные Markdown-заметки, схемы, диаграммы последовательности Mermaid, доски задач и личные календари. Приложение запускается через Tauri. Для разработки нужны Node.js 24 LTS с npm, Rust stable и системные зависимости [Tauri](https://v2.tauri.app/start/prerequisites/). На Windows используются MSVC, Windows SDK и WebView2.
 
 ## Команды
 
@@ -8,6 +8,7 @@ iNote хранит локальные Markdown-заметки, схемы, до�
 - `npm run tauri dev` открывает приложение с горячей перезагрузкой.
 - `npm run build` проверяет типы Vue и собирает фронтенд.
 - `npm run test:calendar` проверяет расчёт периодов, сортировку и размещение событий.
+- `npm run test:sequence` проверяет синтаксис примеров Mermaid в обеих локалях.
 - `npm run format` применяет автоисправления ESLint, форматирует фронтенд через Prettier и Rust через rustfmt.
 - `npm run format:check` проверяет форматирование. `npm run lint` запускает ESLint и Clippy. Отдельно доступны `npm run lint:web` и `npm run lint:rust`.
 - `cargo test --manifest-path src-tauri/Cargo.toml` проверяет хранилище во временных каталогах.
@@ -27,7 +28,7 @@ iNote хранит локальные Markdown-заметки, схемы, до�
 - Контракт команд соединяет `src/api.ts` и `src-tauri/src/store.rs`. При изменениях хранения, авторизации или ZIP прочитайте [навык хранилища](.agents/skills/inote-storage/SKILL.md).
 - Личные инструменты регистрируются в `src/features/tools/registry.ts`. Маршруты профиля и инструментов используют `personalRoute` и доступны без папок. Календарь хранит события в SQLite и использует общие звуки интерфейса, включая диалоги.
 - `src-tauri/src/window_state.rs` при выходе сохраняет размер, положение и развёрнутое состояние главного окна в `app_local_data_dir/window.json` для всех профилей. Настройка «Полный экран» хранится отдельно в SQLite.
-- При работе над Markdown, схемами, досками задач или сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
+- При работе над Markdown, схемами, диаграммами последовательности, досками задач или сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
 - [Промт для крупной функции](.agents/prompts/feature.md) и [промт проверки перед завершением](.agents/prompts/review.md) можно использовать как заготовки задачи.
 
 ## После работы

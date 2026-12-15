@@ -113,14 +113,13 @@ export const documentKinds = {
   '.md': { label: 'note', create: 'newNote' },
   '.inote.json': { label: 'diagram', create: 'newDiagram' },
   '.todo.json': { label: 'board', create: 'newBoard' },
+  '.mmd': { label: 'sequenceDiagram', create: 'newSequence' },
 } as const
 export type DocumentExtension = keyof typeof documentKinds
-export function extension(name: string): DocumentExtension {
-  if (name.endsWith('.todo.json')) {
-    return '.todo.json'
-  }
+const extensions = Object.keys(documentKinds) as DocumentExtension[]
 
-  return name.endsWith('.inote.json') ? '.inote.json' : '.md'
+export function extension(name: string): DocumentExtension {
+  return extensions.find((ext) => name.endsWith(ext)) ?? '.md'
 }
 
 export const titleOf = (name: string) => name.slice(0, -extension(name).length)

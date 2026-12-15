@@ -435,6 +435,59 @@ fn selected_folder_zip_preserves_existing_downloads_and_imports() -> Result<()> 
 }
 
 #[test]
+fn sequence_documents_keep_source_and_unfinished_drafts() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    login(&mut store, "Alice");
+    call(&mut store, json!({"op":"createFolder","name":"API"}))?;
+    call(
+        &mut store,
+        json!({"op":"createDocument","folder":"API","name":"Вход.mmd"}),
+    )?;
+    let read = json!({"op":"read","folder":"API","name":"Вход.mmd"});
+    assert_eq!(call(&mut store, read.clone())?, "sequenceDiagram");
+    assert_eq!(
+        call(&mut store, json!({"op":"list"}))?[0]["documents"],
+        json!(["Вход.mmd"])
+    );
+
+    for source in [
+        "sequenceDiagram\r\n    Alice->>API: Вход\r\n",
+        "",
+        "flowchart LR\nA-->B",
+        "sequenceDiagram\n    Alice->>",
+    ] {
+        call(
+            &mut store,
+            json!({"op":"save","folder":"API","name":"Вход.mmd","content":source}),
+        )?;
+        assert_eq!(call(&mut store, read.clone())?, source);
+    }
+
+    let rename = |to: &str| json!({"op":"renameDocument","folder":"API","name":"Вход.mmd","to":to});
+    assert!(call(&mut store, rename("Auth.md")).is_err());
+    call(&mut store, rename("Auth.mmd"))?;
+    assert!(call(&mut store, read).is_err());
+    assert_eq!(
+        call(
+            &mut store,
+            json!({"op":"properties","folder":"API","name":"Auth.mmd"})
+        )?["size"],
+        "sequenceDiagram\n    Alice->>".len()
+    );
+
+    call(
+        &mut store,
+        json!({"op":"deleteDocument","folder":"API","name":"Auth.mmd"}),
+    )?;
+    assert_eq!(
+        call(&mut store, json!({"op":"list"}))?[0]["documents"],
+        json!([])
+    );
+    Ok(())
+}
+
+#[test]
 fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
     let temp = tempdir()?;
     let mut store = Store::open(temp.path().join("app"))?;
@@ -444,6 +497,15 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
 
     let diagram = example_diagram();
     let board = example_board();
+    let draft = "sequenceDiagram\n    participant Клиент\n    Клиент->>";
+    call(
+        &mut store,
+        json!({"op":"createDocument","folder":"Проект","name":"API.mmd"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Проект","name":"API.mmd","content":draft}),
+    )?;
     call(
         &mut store,
         json!({"op":"save","folder":"Проект","name":"Tasks.todo.json","content":board.to_string()}),
@@ -465,6 +527,16 @@ fn archive_round_trip_conflicts_and_rollback() -> Result<()> {
     }
 
     assert!(other.join("Empty").is_dir());
+    for name in ["API.mmd", "API (2).mmd", "API (3).mmd"] {
+        assert_eq!(
+            call(
+                &mut store,
+                json!({"op":"read","folder":"Проект","name":name})
+            )?,
+            draft
+        );
+    }
+
     assert_eq!(
         fs::read(other.join("Проект/A (3).md"))?,
         fs::read(root.join("Проект/A.md"))?

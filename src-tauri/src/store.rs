@@ -471,6 +471,7 @@ impl Store {
                                 crate::board::initial(&Self::read_settings(&tx)?.language)
                             }
                             files::DIAGRAM => files::EMPTY_GRAPH.to_owned(),
+                            files::SEQUENCE => "sequenceDiagram".to_owned(),
                             _ => String::new(),
                         };
 

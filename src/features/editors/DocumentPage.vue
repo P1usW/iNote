@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Columns3, FileText, Network, Pencil } from '@lucide/vue'
+import { Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { extension, titleOf } from '@/api'
 import { session } from '@/features/profiles/session'
+import { documentIcons } from '@/features/workspace/documentIcons'
 import { useFileActions } from '@/features/workspace/useFileActions'
 import { report } from '@/ui/feedback'
 import { activeDocument } from './useDocument'
@@ -12,12 +13,13 @@ import { activeDocument } from './useDocument'
 const MarkdownEditor = defineAsyncComponent(() => import('./MarkdownEditor.vue'))
 const DiagramEditor = defineAsyncComponent(() => import('./DiagramEditor.vue'))
 const BoardEditor = defineAsyncComponent(() => import('./board/BoardEditor.vue'))
+const SequenceEditor = defineAsyncComponent(() => import('./sequence/SequenceEditor.vue'))
 const editors = {
   '.md': MarkdownEditor,
   '.inote.json': DiagramEditor,
   '.todo.json': BoardEditor,
+  '.mmd': SequenceEditor,
 }
-const icons = { '.md': FileText, '.inote.json': Network, '.todo.json': Columns3 }
 const { t } = useI18n()
 const { changeDocument } = useFileActions()
 const { location: doc, initial, editor, status, change } = activeDocument
@@ -26,7 +28,7 @@ const { location: doc, initial, editor, status, change } = activeDocument
 <template>
   <section v-if="doc" class="document-page">
     <div class="doc-heading">
-      <component :is="icons[extension(doc.name)]" />
+      <component :is="documentIcons[extension(doc.name)]" />
       <h1>{{ titleOf(doc.name) }}</h1>
       <span class="save-state">{{ t(status) }}</span>
       <Button

@@ -10,6 +10,7 @@ use std::{
 use tempfile::{NamedTempFile, TempDir};
 
 pub const MARKDOWN: &str = ".md";
+pub const SEQUENCE: &str = ".mmd";
 pub const DIAGRAM: &str = ".inote.json";
 pub const BOARD: &str = ".todo.json";
 pub const EMPTY_GRAPH: &str =
@@ -54,7 +55,7 @@ pub fn valid_name(name: &str) -> Result<()> {
 
 pub fn suffix(name: &str) -> Result<&'static str> {
     valid_name(name)?;
-    [DIAGRAM, BOARD, MARKDOWN]
+    [DIAGRAM, BOARD, MARKDOWN, SEQUENCE]
         .into_iter()
         .find(|s| name.ends_with(s) && name.len() > s.len())
         .ok_or_else(|| anyhow::anyhow!("unknownFormat"))
@@ -152,7 +153,7 @@ fn valid_text_style(style: &Value) -> bool {
 
 pub fn validate_content(name: &str, content: &str) -> Result<()> {
     match suffix(name)? {
-        MARKDOWN => return Ok(()),
+        MARKDOWN | SEQUENCE => return Ok(()),
         BOARD => return crate::board::validate(content),
         _ => {}
     }
