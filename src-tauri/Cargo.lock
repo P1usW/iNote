@@ -1774,7 +1774,7 @@ dependencies = [
 
 [[package]]
 name = "inote"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
