@@ -1,5 +1,4 @@
 use anyhow::{bail, ensure, Result};
-use serde::Serialize;
 use serde_json::Value;
 use std::{
     collections::HashSet,
@@ -16,11 +15,9 @@ pub const BOARD: &str = ".todo.json";
 pub const EMPTY_GRAPH: &str =
     r#"{"version":2,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
 
-#[derive(Serialize)]
 pub struct Folder {
-    pub name: String,
+    pub path: String,
     pub documents: Vec<String>,
-    pub pinned: bool,
 }
 
 pub fn valid_name(name: &str) -> Result<()> {
@@ -86,29 +83,37 @@ pub fn child(dir: &Path, name: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn folder(root: &Path, name: String) -> Result<Folder> {
-    let path = child(root, &name)?;
-    let mut documents = Vec::new();
+pub fn directory(root: &Path, folder: Option<&str>) -> Result<PathBuf> {
+    let mut dir = root.to_path_buf();
+    checked(&dir)?;
 
-    for entry in fs::read_dir(path)? {
-        let entry = entry?;
-        let file = entry.file_name().to_string_lossy().into_owned();
-        if entry.file_type()?.is_file() && suffix(&file).is_ok() {
-            checked(&entry.path())?;
-            documents.push(file);
+    if let Some(folder) = folder {
+        for component in folder.split('/') {
+            dir = child(&dir, component)?;
+            ensure!(dir.is_dir(), "invalidPath");
         }
     }
 
-    Ok(Folder {
-        name,
-        documents,
-        pinned: false,
-    })
+    Ok(dir)
+}
+
+pub fn parent(folder: &str) -> Option<&str> {
+    folder.rsplit_once('/').map(|(parent, _)| parent)
+}
+
+pub fn basename(folder: &str) -> &str {
+    folder.rsplit('/').next().unwrap()
+}
+
+pub fn joined(parent: Option<&str>, name: &str) -> String {
+    match parent {
+        Some(parent) => format!("{parent}/{name}"),
+        None => name.to_owned(),
+    }
 }
 
 pub fn item_path(root: &Path, folder: &str, name: Option<&str>) -> Result<PathBuf> {
-    let dir = child(root, folder)?;
-    ensure!(dir.is_dir(), "invalidPath");
+    let dir = directory(root, Some(folder))?;
 
     if let Some(name) = name {
         suffix(name)?;
@@ -120,18 +125,36 @@ pub fn item_path(root: &Path, folder: &str, name: Option<&str>) -> Result<PathBu
     Ok(dir)
 }
 
-pub fn tree(root: &Path) -> Result<Vec<Folder>> {
-    checked(root)?;
+// A missing start denotes the profile root, which cannot contain documents.
+pub fn tree(root: &Path, start: Option<&str>) -> Result<Vec<Folder>> {
+    let mut pending = vec![(directory(root, start)?, start.map(str::to_owned))];
     let mut list = Vec::new();
 
-    for dir in fs::read_dir(root)? {
-        let dir = dir?;
-        let name = dir.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || !dir.file_type()?.is_dir() {
-            continue;
+    while let Some((dir, path)) = pending.pop() {
+        let mut documents = Vec::new();
+
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let kind = entry.file_type()?;
+
+            if name.starts_with('.') {
+                continue;
+            }
+
+            if kind.is_dir() {
+                valid_name(&name)?;
+                checked(&entry.path())?;
+                pending.push((entry.path(), Some(joined(path.as_deref(), &name))));
+            } else if path.is_some() && kind.is_file() && suffix(&name).is_ok() {
+                checked(&entry.path())?;
+                documents.push(name);
+            }
         }
 
-        list.push(folder(root, name)?);
+        if let Some(path) = path {
+            list.push(Folder { path, documents });
+        }
     }
 
     Ok(list)

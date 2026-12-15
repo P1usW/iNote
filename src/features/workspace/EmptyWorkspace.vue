@@ -13,7 +13,7 @@ const { createFolder } = useFileActions()
     <div class="page-mark"><FolderPlus /></div>
     <h1>{{ t('noFolders') }}</h1>
     <p>{{ t('folderHint') }}</p>
-    <Button @click="createFolder">
+    <Button @click="createFolder()">
       <Plus />
       {{ t('newFolder') }}
     </Button>

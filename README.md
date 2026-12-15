@@ -6,11 +6,15 @@ iNote is a desktop app for Markdown notes, diagrams, sequence diagrams, task boa
 
 Click your name in the sidebar to change your photo or open **Calendar**. Star the calendar to add it to the sidebar. Switch between month and week views, click a date or time to add an event, or open a card to edit it. Each profile keeps its own photo, favorites and events. They stay on this device when you export a ZIP or clear your files. Deleting a profile also deletes its personal data.
 
-Choose **New board** inside a folder to create a `.todo.json` file. Drag cards between columns or open a card to edit its Markdown description, link tasks and add comments. **Insert from note** copies text from a Markdown file in the board’s folder.
+Use **+** in the sidebar for a top-level folder or **Create → Folder** inside any folder. Navigate with the sidebar tree or the path at the top. Choose **Move to…** from a file or folder menu to select a destination.
+
+Right-click empty space in a folder to change its view or sort order, create an item, or open folder properties. Press **Ctrl+Shift+1…8** to switch views. Each folder remembers its view and sort order. ZIP archives preserve nested folders, including empty ones.
+
+Choose **Create → Board** inside a folder to create a `.todo.json` file. Drag cards between columns or open a card to edit its Markdown description, link tasks and add comments. **Insert from note** copies text from a Markdown file in the board’s folder.
 
 Use the **Backlog** tab to create tasks and move them into columns. To return a task to the backlog, open its card and change **Location**. In **Board settings**, you can reorder or delete columns. Deleting a column moves its cards to the end of the backlog in their original order.
 
-Choose **New sequence diagram** in a folder to create a `.mmd` file. Type `User->>API: Request` below the `sequenceDiagram` line to see the diagram on the right. In a narrow window, switch between **Code** and **Diagram**. Click the diagram to toggle between its actual size and a view that fits the panel width.
+Choose **Create → Sequence diagram** in a folder to create a `.mmd` file. Type `User->>API: Request` below the `sequenceDiagram` line to see the diagram on the right. In a narrow window, switch between **Code** and **Diagram**. Click the diagram to toggle between its actual size and a view that fits the panel width.
 
 Expand **Mermaid syntax** below the code for examples. The preview runs offline and supports [sequence diagrams](https://mermaid.ai/open-source/syntax/sequenceDiagram.html) only. You can still edit and save other Mermaid diagrams and drafts with syntax errors as text.
 

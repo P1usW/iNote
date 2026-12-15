@@ -1,3 +1,5 @@
+@import './features/workspace/folders.css';
+
 html,
 body,
 #app,
@@ -59,7 +61,6 @@ h2 {
 .page-title,
 .setting-row,
 .segments,
-.doc-row,
 .recent-row,
 .profile-chip {
   display: flex;
@@ -222,8 +223,7 @@ h2 {
   padding-top: 17px;
 }
 .recent h2,
-.side-label,
-.list-caption {
+.side-label {
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 570;
@@ -312,12 +312,63 @@ h2 {
 }
 .folder-nav {
   overflow: auto;
+  scrollbar-width: thin;
+}
+.folder-tree .tree-toggle {
+  flex: 0 0 18px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+}
+.folder-tree .tree-toggle svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  transition: transform 150ms ease;
+}
+.folder-tree button.tree-toggle:hover {
+  background: var(--border);
+}
+.tree-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.folder-tree .item-link {
+  padding: 8px 4px;
+  gap: 7px;
+}
+.folder-tree .folder-row {
+  min-width: calc(132px + var(--depth, 0) * 12px);
+}
+.move-tree {
+  max-height: 45vh;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px;
+}
+.move-root {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 13px;
+}
+.move-root:hover,
+.move-root.current {
+  background: var(--accent);
+}
+.move-tree button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .folder-row {
   display: flex;
   align-items: center;
   border-radius: 7px;
   padding-right: 4px;
+  padding-left: calc(var(--depth, 0) * 12px);
 }
 .folder-row .item-link {
   flex: 1;
@@ -335,6 +386,7 @@ h2 {
   text-align: left;
   font-size: 13px;
 }
+.folder-row.menu-open,
 .folder-row:hover,
 .folder-row.current,
 .tool-nav button:hover,
@@ -344,7 +396,6 @@ h2 {
   background: var(--sidebar-accent);
 }
 .folder-nav button span,
-.doc-row button span,
 .breadcrumbs span,
 .page-title h1,
 .doc-heading h1 {
@@ -378,7 +429,8 @@ h2 {
   box-shadow: 0 5px 16px #0002;
   font-size: 13px;
 }
-.item-menu [role='menuitem'] {
+.item-menu [role='menuitem'],
+.item-menu [role='menuitemradio'] {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -387,6 +439,33 @@ h2 {
   outline: none;
   cursor: pointer;
 }
+.item-menu [role='menuitemradio'] {
+  position: relative;
+  padding-right: 33px;
+}
+.item-menu [role='menuitemradio'] > [data-state='checked'] {
+  position: absolute;
+  right: 9px;
+}
+.item-menu kbd {
+  margin-left: auto;
+  padding-left: 12px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.view-symbol {
+  width: 16px;
+  display: grid;
+  place-items: center;
+}
+.item-menu .symbol-large {
+  width: 13px;
+}
+.item-menu .symbol-medium {
+  width: 10px;
+}
+.item-menu [aria-expanded='true'],
 .item-menu [data-highlighted] {
   background: var(--accent);
 }
@@ -437,6 +516,8 @@ h2 {
 }
 .breadcrumbs {
   min-height: 52px;
+  overflow-x: auto;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--border);
   padding: 0 25px;
   gap: 9px;
@@ -447,6 +528,20 @@ h2 {
   width: 13px;
   height: 13px;
   flex: none;
+}
+.breadcrumbs > button {
+  flex: none;
+  max-width: 180px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.breadcrumbs > span {
+  flex-shrink: 0;
+  max-width: 240px;
+}
+.breadcrumbs > button:hover {
+  text-decoration: underline;
 }
 .breadcrumbs > :last-child {
   color: var(--foreground);
@@ -478,39 +573,6 @@ h2 {
 }
 .page-title h1 {
   margin-right: auto;
-}
-.list-caption {
-  margin: 42px 0 0;
-  padding-bottom: 11px;
-  border-bottom: 1px solid var(--border);
-}
-.list-caption span {
-  margin-left: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.doc-row {
-  border-bottom: 1px solid var(--border);
-  min-height: 52px;
-  gap: 4px;
-}
-.doc-row > button:first-child {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  text-align: left;
-  min-width: 0;
-  gap: 11px;
-  padding: 15px 3px;
-}
-.doc-row > button:first-child svg {
-  width: 17px;
-  height: 17px;
-  flex: none;
-}
-.doc-row small {
-  margin-left: auto;
-  color: var(--muted-foreground);
-  font-size: 11px;
 }
 .empty-list,
 .empty-space,

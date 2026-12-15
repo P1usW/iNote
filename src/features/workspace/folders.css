@@ -1,0 +1,281 @@
+.folder-page {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  container-type: inline-size;
+}
+.folder-inner {
+  --gutter: clamp(22px, 4vw, 58px);
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: var(--gutter);
+}
+.folder-page .page-title {
+  gap: 8px;
+}
+.folder-page .page-mark {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  margin: 0 6px 0 0;
+}
+.folder-page .page-mark svg {
+  width: 23px;
+  height: 23px;
+}
+.folder-page h1 {
+  min-width: 0;
+  font-size: clamp(24px, 3vw, 34px);
+}
+.folder-page .actions {
+  margin-bottom: 18px;
+}
+.folder-page .actions small {
+  margin-right: 4px;
+  font-size: 12px;
+}
+.folder-entries {
+  --icon: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  font-size: 13px;
+}
+.folder-entry {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  border-radius: 8px;
+}
+.folder-entry .item-link {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: inherit;
+  text-align: left;
+}
+.entry-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+.entry-icon {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  stroke-width: 1.65;
+  color: var(--muted-foreground);
+}
+.entry-icon[data-kind='folderType'] {
+  color: var(--foreground);
+  fill: color-mix(in srgb, currentColor 12%, transparent);
+}
+.entry-pin {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.entry-name,
+.entry-type,
+.entry-size,
+.entry-date,
+.entry-head span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entry-name {
+  font-weight: 500;
+}
+.entry-type,
+.entry-size,
+.entry-date,
+.entry-head {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.folder-entry > .item-more {
+  margin-right: 5px;
+}
+.folder-entry,
+.folder-row {
+  transition: background-color 150ms ease;
+}
+.folder-entry.menu-open,
+.folder-entry:hover,
+.folder-entry:focus-within {
+  background: var(--accent);
+}
+.entry-icon,
+.folder-row .item-link > svg:first-child {
+  transition: transform 150ms ease;
+}
+.folder-entry:hover .entry-icon,
+.folder-row:hover .item-link > svg:first-child {
+  transform: scale(1.07);
+}
+@media (hover: hover) {
+  .item-more {
+    transition:
+      opacity 150ms ease,
+      background-color 150ms ease;
+    opacity: 0;
+  }
+  :is(.folder-entry, .folder-row):is(:hover, :focus-within, .menu-open) .item-more {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder-entry,
+  .folder-row,
+  .tree-toggle svg,
+  .item-more,
+  .entry-icon,
+  .folder-row .item-link > svg:first-child {
+    transition: none !important;
+  }
+  .folder-entry:hover .entry-icon,
+  .folder-row:hover .item-link > svg:first-child {
+    transform: none;
+  }
+}
+
+[data-view='table'] .item-link,
+.entry-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) 134px 82px;
+  gap: 12px;
+  padding: 10px;
+}
+.entry-head {
+  padding-right: 39px;
+  font-weight: 550;
+  border-block: 1px solid var(--border);
+}
+[data-view='table'] .entry-size {
+  text-align: right;
+}
+@container (max-width: 720px) {
+  .folder-inner {
+    --gutter: 19px;
+  }
+  [data-view='table'] .item-link,
+  .entry-head {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) 116px 66px;
+    gap: 6px;
+  }
+  [data-view='table'] :is(.entry-type, .entry-size, .entry-date, .entry-head) {
+    font-size: 11px;
+  }
+}
+[data-view='huge'] {
+  --icon: 128px;
+}
+[data-view='large'] {
+  --icon: 96px;
+}
+[data-view='medium'] {
+  --icon: 64px;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) {
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon) + 60px), 1fr));
+  gap: 8px;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) .entry-main {
+  flex-direction: column;
+  text-align: center;
+  width: 100%;
+  gap: 12px;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) .entry-icon {
+  stroke-width: 1.15;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) .item-link {
+  align-items: start;
+  padding: 22px 10px 12px;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) .entry-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) .entry-pin {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+:is([data-view='huge'], [data-view='large'], [data-view='medium']) .item-more {
+  position: absolute;
+  right: 0;
+  top: 5px;
+}
+[data-view='small'] {
+  --icon: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+[data-view='tiles'] {
+  --icon: 38px;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  gap: 8px;
+}
+[data-view='content'] {
+  --icon: 36px;
+}
+[data-view='content'] .folder-entry {
+  border-bottom: 1px solid var(--border);
+}
+[data-view='tiles'] .folder-entry {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+:is([data-view='tiles'], [data-view='content']) .item-link {
+  display: grid;
+  grid-template-columns: var(--icon) minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 14px;
+}
+:is([data-view='tiles'], [data-view='content']) .entry-main {
+  display: contents;
+}
+:is([data-view='tiles'], [data-view='content']) .entry-icon {
+  grid-area: 1 / 1 / 4 / 2;
+}
+:is([data-view='tiles'], [data-view='content']) .entry-name {
+  grid-area: 1 / 2 / 2 / 3;
+  font-size: 14px;
+}
+:is([data-view='tiles'], [data-view='content']) .entry-pin {
+  grid-area: 1 / 3;
+  justify-self: end;
+}
+:is([data-view='tiles'], [data-view='content']) .entry-type {
+  grid-area: 2 / 2;
+}
+[data-view='tiles'] .entry-size {
+  grid-area: 3 / 2;
+}
+[data-view='content'] .entry-size {
+  grid-area: 2 / 3;
+  text-align: right;
+}
+[data-view='content'] .entry-date {
+  grid-area: 1 / 3;
+  text-align: right;
+}
+[data-view='content'] .entry-name {
+  padding-right: 18px;
+}
+[data-view='content'] .entry-pin {
+  grid-area: 1 / 2;
+}

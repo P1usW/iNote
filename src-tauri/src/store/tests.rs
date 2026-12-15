@@ -47,12 +47,18 @@ fn existing_profiles_gain_empty_personal_data_without_losing_files() -> Result<(
     store.db.execute_batch(
         "DROP TABLE calendar_events;
          DROP TABLE favorite_tools;
-         DROP TABLE profile_avatars;",
+         DROP TABLE profile_avatars;
+         ALTER TABLE items DROP COLUMN preferences;",
     )?;
     drop(store);
 
     let mut store = Store::open(path)?;
     assert_eq!(login(&mut store, "Existing"), id);
+    let list = call(&mut store, json!({"op":"list"}))?;
+    assert_eq!(
+        list[0]["preferences"],
+        json!({"view":"table","sort":"date"})
+    );
     let state = store.snapshot()?;
     assert!(state["profiles"][0]["avatar"].is_null());
     assert_eq!(state["favoriteTools"], json!([]));
@@ -215,6 +221,15 @@ fn personal_data_validation_and_calendar_boundaries() -> Result<()> {
     Ok(())
 }
 
+fn document_names(folder: &Value) -> Vec<&str> {
+    folder["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|doc| doc["name"].as_str().unwrap())
+        .collect()
+}
+
 fn populate(store: &mut Store) {
     for name in ["Проект", "Empty"] {
         call(store, json!({"op":"createFolder","name":name})).unwrap();
@@ -317,8 +332,8 @@ fn pins_and_creation_order_survive_saves_renames_and_restart() -> Result<()> {
     let list = call(&mut store, json!({"op":"list"}))?;
     assert_eq!(list[0]["name"], "Empty");
     assert_eq!(
-        list[1]["documents"],
-        json!(["Tasks.todo.json", "A.md", "Map.inote.json"])
+        document_names(&list[1]),
+        ["Tasks.todo.json", "A.md", "Map.inote.json"]
     );
 
     call(
@@ -342,9 +357,12 @@ fn pins_and_creation_order_survive_saves_renames_and_restart() -> Result<()> {
     let mut store = Store::open(path)?;
     login(&mut store, "Alice");
     let list = call(&mut store, json!({"op":"list"}))?;
+    assert_eq!(list[0]["path"], "Work");
+    assert_eq!(list[0]["name"], "Work");
+    assert_eq!(list[0]["pinned"], true);
     assert_eq!(
-        list[0],
-        json!({"name":"Work","pinned":true,"documents":["Tasks.todo.json","Notes.md","Map.inote.json"]})
+        document_names(&list[0]),
+        ["Tasks.todo.json", "Notes.md", "Map.inote.json"]
     );
     let item = call(
         &mut store,
@@ -447,8 +465,8 @@ fn sequence_documents_keep_source_and_unfinished_drafts() -> Result<()> {
     let read = json!({"op":"read","folder":"API","name":"Вход.mmd"});
     assert_eq!(call(&mut store, read.clone())?, "sequenceDiagram");
     assert_eq!(
-        call(&mut store, json!({"op":"list"}))?[0]["documents"],
-        json!(["Вход.mmd"])
+        document_names(&call(&mut store, json!({"op":"list"}))?[0]),
+        ["Вход.mmd"]
     );
 
     for source in [
@@ -636,10 +654,7 @@ fn board_file_lifecycle_and_profile_isolation() -> Result<()> {
         .unwrap()
         .iter()
         .any(|folder| folder["name"] == "Проект"
-            && folder["documents"]
-                .as_array()
-                .unwrap()
-                .contains(&json!("Sprint.todo.json"))));
+            && document_names(folder).contains(&"Sprint.todo.json")));
     call(
         &mut store,
         json!({"op":"deleteDocument","folder":"Проект","name":"Sprint.todo.json"}),
@@ -828,5 +843,231 @@ fn interrupted_directory_swap_recovers() -> Result<()> {
 
     Store::open(path)?;
     assert!(root.join("Проект/A.md").exists());
+    Ok(())
+}
+
+#[test]
+fn nested_moves_keep_metadata_and_isolate_branches() -> Result<()> {
+    let temp = tempdir()?;
+    let path = temp.path().join("app");
+    let mut store = Store::open(path.clone())?;
+    let id = login(&mut store, "Alice");
+
+    for name in ["Л%_", "Л%_2", "Target"] {
+        call(&mut store, json!({"op":"createFolder","name":name}))?;
+    }
+    call(
+        &mut store,
+        json!({"op":"createFolder","parent":"Л%_","name":"B"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"createFolder","parent":"Л%_/B","name":"C"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"createDocument","folder":"Л%_/B/C","name":"Note.md"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Л%_/B/C","name":"Note.md","content":"1234"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"setFolderPinned","folder":"Л%_/B/C","pinned":true}),
+    )?;
+    let prefs = json!({"view":"tiles","sort":"name"});
+    call(
+        &mut store,
+        json!({"op":"setFolderPreferences","folder":"Л%_/B/C","preferences":prefs}),
+    )?;
+    store
+        .db
+        .execute("UPDATE items SET created=123 WHERE profile=?", [&id])?;
+
+    for destination in ["Л%_", "Л%_/B/C", "../Target", "Л%_//B", "/Target", "Л%_\\B"] {
+        assert!(call(
+            &mut store,
+            json!({"op":"moveItem","folder":"Л%_","destination":destination})
+        )
+        .is_err());
+    }
+    assert!(call(
+        &mut store,
+        json!({"op":"createFolder","parent":"Л%_","name":"bad/path"})
+    )
+    .is_err());
+    assert!(call(
+        &mut store,
+        json!({"op":"moveItem","folder":"Л%_/B/C","name":"Note.md","destination":null})
+    )
+    .is_err());
+    assert!(store.run(Some("wrong"), Request::List, None).is_err());
+
+    let properties = call(&mut store, json!({"op":"properties","folder":"Л%_"}))?;
+    assert_eq!(properties["fileCount"], 1);
+    assert_eq!(properties["size"], 4);
+
+    call(
+        &mut store,
+        json!({"op":"renameFolder","name":"Л%_","to":"Root"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"moveItem","folder":"Root/B","destination":"Target"}),
+    )?;
+    drop(store);
+    let mut store = Store::open(path)?;
+    login(&mut store, "Alice");
+
+    let list = call(&mut store, json!({"op":"list"}))?;
+    assert_eq!(list[0]["path"], "Target/B/C");
+    assert_eq!(list[0]["name"], "C");
+    assert_eq!(list[0]["preferences"], prefs);
+    assert_eq!(list[0]["createdAt"], 123);
+    assert_eq!(
+        list[0]["documents"][0],
+        json!({"name":"Note.md","createdAt":123,"size":4})
+    );
+    assert!(list
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["path"] == "Л%_2" && f["createdAt"] == 123));
+
+    call(
+        &mut store,
+        json!({"op":"createDocument","folder":"Root","name":"Note.md"}),
+    )?;
+    let movement =
+        json!({"op":"moveItem","folder":"Target/B/C","name":"Note.md","destination":"Root"});
+    assert!(call(&mut store, movement.clone()).is_err());
+    call(
+        &mut store,
+        json!({"op":"deleteDocument","folder":"Root","name":"Note.md"}),
+    )?;
+    call(&mut store, movement)?;
+    assert_eq!(
+        call(
+            &mut store,
+            json!({"op":"read","folder":"Root","name":"Note.md"})
+        )?,
+        "1234"
+    );
+    assert_eq!(
+        call(
+            &mut store,
+            json!({"op":"properties","folder":"Root","name":"Note.md"})
+        )?["createdAt"],
+        123
+    );
+
+    call(
+        &mut store,
+        json!({"op":"moveItem","folder":"Target/B","destination":null}),
+    )?;
+    call(&mut store, json!({"op":"deleteFolder","name":"B"}))?;
+    assert_eq!(store.db.query_row("SELECT count(*) FROM items WHERE folder IN ('B','B/C','Target/B/C','Root/B/C','Л%_/B/C')",[], |r|r.get::<_,i64>(0))?,0);
+    Ok(())
+}
+
+#[test]
+fn all_formats_move_between_siblings_without_overwriting_files() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    login(&mut store, "One");
+    populate(&mut store);
+
+    for name in ["Source", "Destination"] {
+        call(
+            &mut store,
+            json!({"op":"createFolder", "name":name, "parent":"Проект"}),
+        )?;
+    }
+
+    let from = "Проект/Source";
+    let to = "Проект/Destination";
+    for name in ["File.md", "File.mmd", "File.inote.json", "File.todo.json"] {
+        call(
+            &mut store,
+            json!({"op":"createDocument","folder":from,"name":name}),
+        )?;
+        let read = json!({"op":"read","folder":from,"name":name});
+        let content = call(&mut store, read.clone())?;
+        call(
+            &mut store,
+            json!({"op":"save","folder":from,"name":name,"content":content}),
+        )?;
+        call(
+            &mut store,
+            json!({"op":"moveItem","folder":from,"name":name,"destination":to}),
+        )?;
+        assert!(call(&mut store, read).is_err());
+        assert_eq!(
+            call(&mut store, json!({"op":"read","folder":to,"name":name}))?,
+            content
+        );
+    }
+
+    call(
+        &mut store,
+        json!({"op":"createFolder","parent":from,"name":"Destination"}),
+    )?;
+    assert!(call(
+        &mut store,
+        json!({"op":"moveItem","folder":to,"destination":from})
+    )
+    .is_err());
+    assert_eq!(
+        call(&mut store, json!({"op":"properties","folder":to}))?["fileCount"],
+        4
+    );
+    Ok(())
+}
+
+#[test]
+fn nested_archives_preserve_empty_folders_and_rebase_exports() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let id = login(&mut store, "One");
+    let root = store.directory.join(&id);
+    fs::create_dir_all(root.join("Проект/Sub/Empty"))?;
+    fs::write(root.join("Проект/Sub/File.md"), "hello")?;
+
+    let archive = temp.path().join("all.zip");
+    store.run(Some(&id), Request::ExportZip, Some(&archive))?;
+    store.run(
+        Some(&id),
+        Request::ExportFolder {
+            folder: "Проект/Sub".into(),
+        },
+        Some(temp.path()),
+    )?;
+    call(&mut store, json!({"op":"clear"}))?;
+    store.run(
+        Some(&id),
+        Request::ImportZip,
+        Some(&temp.path().join("Sub.zip")),
+    )?;
+    assert!(root.join("Sub/Empty").is_dir());
+    assert!(!root.join("Проект").exists());
+
+    for _ in 0..2 {
+        store.run(Some(&id), Request::ImportZip, Some(&archive))?;
+    }
+    assert!(root.join("Проект/Sub/Empty").is_dir());
+    assert_eq!(
+        fs::read_to_string(root.join("Проект/Sub/File (2).md"))?,
+        "hello"
+    );
+
+    let mut zip = ZipWriter::new(fs::File::create(&archive)?);
+    zip.start_file("Test/new.md", SimpleFileOptions::default())?;
+    zip.start_file("Test/Sub/../bad.md", SimpleFileOptions::default())?;
+    zip.finish()?;
+    assert!(store
+        .run(Some(&id), Request::ImportZip, Some(&archive))
+        .is_err());
+    assert!(!root.join("Test").exists());
     Ok(())
 }

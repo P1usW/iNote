@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import { api } from '@/api'
+import { folderIndex } from '@/features/workspace/folders'
 import { report } from '@/ui/feedback'
 
 type Location = { profile: string; folder: string; name: string }
@@ -58,6 +59,14 @@ function useDocument() {
             content,
           })
           saved.value = content
+
+          const entry = folderIndex.value.byPath
+            .get(target.folder)
+            ?.documents.find((doc) => doc.name === target.name)
+
+          if (entry) {
+            entry.size = new TextEncoder().encode(content).byteLength
+          }
         } finally {
           writing.value = false
         }

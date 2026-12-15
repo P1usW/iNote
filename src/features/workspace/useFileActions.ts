@@ -1,57 +1,103 @@
+import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { api, documentKinds, extension, titleOf, type DocumentExtension } from '@/api'
+import {
+  api,
+  documentKinds,
+  extension,
+  titleOf,
+  type DocumentExtension,
+  type WorkspaceItem,
+} from '@/api'
+import { activeDocument } from '@/features/editors/useDocument'
 import { active } from '@/features/profiles/session'
 import { documentRoute, folderRoute, homeRoute } from '@/navigation'
 import { ask } from '@/ui/pageActions'
 import { loadFolders } from './folders'
+import { inBranch, joinFolder, leafOf, parentOf } from './folderModel'
+
+export const movingItem = shallowRef<WorkspaceItem>()
 
 export function useFileActions() {
   const { t } = useI18n()
   const route = useRoute()
 
-  function createFolder() {
+  function createFolder(parent = '') {
     ask({
       title: t('newFolder'),
       text: '',
       confirm: t('create'),
       async submit(name) {
-        await api(active.value, { op: 'createFolder', name })
+        await api(active.value, { op: 'createFolder', parent: parent || undefined, name })
         await loadFolders()
 
-        return folderRoute(name)
+        return folderRoute(joinFolder(parent, name))
       },
     })
   }
 
-  function changeFolder(name: string, rename: boolean) {
+  function afterFolderChange(path: string, replacement?: string) {
+    const current = String(route.params.folder ?? '')
+
+    if (!inBranch(current, path)) {
+      return
+    }
+
+    if (!replacement) {
+      return homeRoute(parentOf(path))
+    }
+
+    const next = replacement + current.slice(path.length)
+
+    if (route.name === 'document') {
+      return { ...documentRoute(next, String(route.params.name)), query: route.query }
+    }
+
+    return folderRoute(next)
+  }
+
+  function changeFolder(path: string, rename: boolean) {
+    const name = leafOf(path)
+
     ask({
       title: t(rename ? 'rename' : 'remove') + ' · ' + name,
       text: rename ? name : undefined,
-      description: rename ? undefined : t('folderWarning', { name }),
+      description: rename ? undefined : t('folderWarning', { name: path }),
       danger: !rename,
       replace: true,
       confirm: t(rename ? 'apply' : 'remove'),
       async submit(to) {
         if (rename) {
-          await api(active.value, { op: 'renameFolder', name, to })
+          await api(active.value, { op: 'renameFolder', name: path, to })
         } else {
-          await api(active.value, { op: 'deleteFolder', name })
+          await api(active.value, { op: 'deleteFolder', name: path })
         }
 
         await loadFolders()
 
-        if (route.params.folder !== name) {
-          return
-        }
-
-        if (rename && route.name === 'document') {
-          return { ...documentRoute(to, String(route.params.name)), query: route.query }
-        }
-
-        return homeRoute(rename ? to : undefined)
+        return afterFolderChange(
+          path,
+          rename ? joinFolder(parentOf(path), to) : undefined,
+        )
       },
     })
+  }
+
+  async function moveItem(item: WorkspaceItem, destination: string) {
+    const profile = active.value
+
+    await activeDocument.flush()
+    await api(profile, { op: 'moveItem', ...item, destination: destination || null })
+    movingItem.value = undefined
+    await loadFolders()
+
+    if (!item.name) {
+      return afterFolderChange(item.folder, joinFolder(destination, leafOf(item.folder)))
+    }
+
+    if (route.params.folder === item.folder && route.params.name === item.name) {
+      return { ...documentRoute(destination, item.name), query: route.query }
+    }
   }
 
   function createDocument(folder: string, ext: DocumentExtension) {
@@ -100,5 +146,5 @@ export function useFileActions() {
     })
   }
 
-  return { createFolder, changeFolder, createDocument, changeDocument }
+  return { createFolder, changeFolder, createDocument, changeDocument, moveItem }
 }

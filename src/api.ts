@@ -30,10 +30,24 @@ export interface Snapshot {
   active: string | null
   settings: Settings
 }
-export interface Folder {
+export type FolderView =
+  'huge' | 'large' | 'medium' | 'small' | 'list' | 'table' | 'tiles' | 'content'
+export interface FolderPreferences {
+  view: FolderView
+  sort: 'name' | 'date'
+}
+export interface DocumentEntry {
   name: string
+  createdAt: number | null
+  size: number
+}
+export interface Folder {
+  path: string
+  name: string
+  createdAt: number | null
   pinned: boolean
-  documents: string[]
+  preferences: FolderPreferences
+  documents: DocumentEntry[]
 }
 export interface WorkspaceItem {
   folder: string
@@ -66,7 +80,10 @@ type FileAction =
   | ({ op: 'reveal' } & WorkspaceItem)
   | { op: 'setFolderPinned'; folder: string; pinned: boolean }
   | { op: 'clear' }
-  | { op: 'createFolder' | 'deleteFolder'; name: string }
+  | { op: 'createFolder'; parent?: string; name: string }
+  | { op: 'deleteFolder'; name: string }
+  | { op: 'setFolderPreferences'; folder: string; preferences: FolderPreferences }
+  | ({ op: 'moveItem'; destination: string | null } & WorkspaceItem)
   | { op: 'renameFolder'; name: string; to: string }
   | { op: 'createDocument' | 'deleteDocument'; folder: string; name: string }
   | { op: 'renameDocument'; folder: string; name: string; to: string }

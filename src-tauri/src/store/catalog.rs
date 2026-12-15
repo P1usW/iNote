@@ -1,6 +1,7 @@
 use crate::files;
-use anyhow::Result;
+use anyhow::{ensure, Result};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     cmp::Reverse,
@@ -8,6 +9,59 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum View {
+    Huge,
+    Large,
+    Medium,
+    Small,
+    List,
+    #[default]
+    Table,
+    Tiles,
+    Content,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Sort {
+    #[default]
+    Date,
+    Name,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+pub struct Preferences {
+    view: View,
+    sort: Sort,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Folder {
+    name: String,
+    path: String,
+    created_at: Option<i64>,
+    pinned: bool,
+    preferences: Preferences,
+    documents: Vec<Document>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Document {
+    name: String,
+    created_at: Option<i64>,
+    size: u64,
+}
+
+pub struct Metadata {
+    created: Option<i64>,
+    pinned: bool,
+    preferences: Option<String>,
+}
 
 // An empty document name identifies the folder itself. Disk determines membership;
 // SQLite preserves logical creation times when an atomic save replaces a file.
@@ -33,14 +87,14 @@ impl Catalog<'_> {
         Ok(())
     }
 
-    pub fn metadata(&self, folder: &str, name: &str) -> Result<(Option<i64>, bool)> {
+    pub fn metadata(&self, folder: &str, name: &str) -> Result<Metadata> {
         let known = self
             .db
             .prepare_cached(
-                "SELECT created,pinned FROM items WHERE profile=? AND folder=? AND name=?",
+                "SELECT created,pinned,preferences FROM items WHERE profile=? AND folder=? AND name=?",
             )?
             .query_row(params![self.profile, folder, name], |row| {
-                Ok((row.get(0)?, row.get(1)?))
+                Ok(Metadata {created: row.get(0)?, pinned: row.get(1)?, preferences: row.get(2)?})
             })
             .optional()?;
 
@@ -53,34 +107,63 @@ impl Catalog<'_> {
         self.db
             .prepare_cached("INSERT INTO items(profile,folder,name,created) VALUES(?,?,?,?)")?
             .execute(params![self.profile, folder, name, created])?;
-        Ok((created, false))
+        Ok(Metadata {
+            created,
+            pinned: false,
+            preferences: None,
+        })
     }
 
-    pub fn list(&self) -> Result<Vec<files::Folder>> {
+    pub fn list(&self) -> Result<Vec<Folder>> {
         let mut folders = Vec::new();
-        for mut folder in files::tree(self.root)? {
-            let (created, pinned) = self.metadata(&folder.name, "")?;
-            folder.pinned = pinned;
-            let mut docs = Vec::with_capacity(folder.documents.len());
+
+        for folder in files::tree(self.root, None)? {
+            let path = folder.path;
+            let metadata = self.metadata(&path, "")?;
+            let preferences = metadata
+                .preferences
+                .as_deref()
+                .map(serde_json::from_str)
+                .transpose()?
+                .unwrap_or_default();
+            let mut documents = Vec::with_capacity(folder.documents.len());
+
             for name in folder.documents {
-                let (date, _) = self.metadata(&folder.name, &name)?;
-                docs.push((Reverse(date), name.to_lowercase(), name));
+                let created_at = self.metadata(&path, &name)?.created;
+                let size = fs::metadata(self.root.join(&path).join(&name))?.len();
+                documents.push(Document {
+                    name,
+                    created_at,
+                    size,
+                });
             }
 
-            docs.sort_unstable();
-            folder.documents = docs.into_iter().map(|(_, _, name)| name).collect();
-            folders.push((
+            documents.sort_by_cached_key(|doc| {
                 (
-                    Reverse(pinned),
-                    Reverse(created),
-                    folder.name.to_lowercase(),
-                ),
-                folder,
-            ));
+                    Reverse(doc.created_at),
+                    doc.name.to_lowercase(),
+                    doc.name.clone(),
+                )
+            });
+            folders.push(Folder {
+                name: files::basename(&path).to_owned(),
+                path,
+                created_at: metadata.created,
+                pinned: metadata.pinned,
+                preferences,
+                documents,
+            });
         }
 
-        folders.sort_unstable_by(|(a, x), (b, y)| a.cmp(b).then_with(|| x.name.cmp(&y.name)));
-        Ok(folders.into_iter().map(|(_, folder)| folder).collect())
+        folders.sort_by_cached_key(|folder| {
+            (
+                Reverse(folder.pinned),
+                Reverse(folder.created_at),
+                folder.path.to_lowercase(),
+                folder.path.clone(),
+            )
+        });
+        Ok(folders)
     }
 
     pub fn properties(&self, folder: &str, name: Option<&str>) -> Result<Value> {
@@ -88,23 +171,82 @@ impl Catalog<'_> {
         let (size, count) = if name.is_some() {
             (fs::metadata(&path)?.len(), 1)
         } else {
-            let documents = files::folder(self.root, folder.to_owned())?.documents;
             let mut bytes = 0;
-            for document in &documents {
-                bytes += fs::metadata(path.join(document))?.len();
+            let mut count = 0;
+
+            for nested in files::tree(self.root, Some(folder))? {
+                let dir = self.root.join(nested.path);
+                count += nested.documents.len();
+                for document in nested.documents {
+                    bytes += fs::metadata(dir.join(document))?.len();
+                }
             }
-            (bytes, documents.len())
+
+            (bytes, count)
         };
-        let (created, _) = self.metadata(folder, name.unwrap_or(""))?;
+        let created = self.metadata(folder, name.unwrap_or(""))?.created;
         Ok(
-            json!({ "name": name.unwrap_or(folder), "path": path, "size": size,
+            json!({ "name": name.unwrap_or_else(|| files::basename(folder)), "path": path, "size": size,
                    "fileCount": count, "createdAt": created }),
         )
     }
 
+    pub fn relocate_folder(&self, folder: &str, parent: Option<&str>, name: &str) -> Result<()> {
+        let from = files::directory(self.root, Some(folder))?;
+        let dir = files::directory(self.root, parent)?;
+        let to = files::child(&dir, name)?;
+        let target = files::joined(parent, name);
+
+        if folder == target {
+            return Ok(());
+        }
+
+        ensure!(
+            !dir.canonicalize()?.starts_with(from.canonicalize()?),
+            "invalidPath"
+        );
+        ensure!(!to.try_exists()?, "alreadyExists");
+        self.forget_folder(&target)?;
+        self.db.execute(
+            "UPDATE items SET folder=?3||substr(folder,length(?2)+1)
+             WHERE profile=?1 AND (folder=?2 OR substr(folder,1,length(?2)+1)=?2||'/')",
+            params![self.profile, folder, target],
+        )?;
+
+        files::rename(&from, &to)
+    }
+
+    pub fn relocate_document(
+        &self,
+        folder: &str,
+        name: &str,
+        target: &str,
+        to: &str,
+    ) -> Result<()> {
+        ensure!(files::suffix(name)? == files::suffix(to)?, "unknownFormat");
+        let from = files::item_path(self.root, folder, Some(name))?;
+        let dest = files::child(&files::directory(self.root, Some(target))?, to)?;
+
+        if folder == target && name == to {
+            return Ok(());
+        }
+
+        ensure!(!dest.try_exists()?, "alreadyExists");
+        self.db.execute(
+            "DELETE FROM items WHERE profile=? AND folder=? AND name=?",
+            params![self.profile, target, to],
+        )?;
+        self.db.execute(
+            "UPDATE items SET folder=?, name=? WHERE profile=? AND folder=? AND name=?",
+            params![target, to, self.profile, folder, name],
+        )?;
+
+        files::rename(&from, &dest)
+    }
+
     pub fn forget_folder(&self, folder: &str) -> Result<()> {
         self.db.execute(
-            "DELETE FROM items WHERE profile=? AND folder=?",
+            "DELETE FROM items WHERE profile=?1 AND (folder=?2 OR substr(folder,1,length(?2)+1)=?2||'/')",
             params![self.profile, folder],
         )?;
         Ok(())

@@ -80,6 +80,15 @@ pub enum Request {
         id: String,
     },
     List,
+    SetFolderPreferences {
+        folder: String,
+        preferences: catalog::Preferences,
+    },
+    MoveItem {
+        folder: String,
+        name: Option<String>,
+        destination: Option<String>,
+    },
     SetFolderPinned {
         folder: String,
         pinned: bool,
@@ -96,6 +105,7 @@ pub enum Request {
         folder: String,
     },
     CreateFolder {
+        parent: Option<String>,
         name: String,
     },
     RenameFolder {
@@ -193,6 +203,16 @@ impl Store {
                  remembered TEXT REFERENCES profiles(id) ON DELETE SET NULL
              );",
         )?;
+
+        let has_preferences: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='preferences')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_preferences {
+            db.execute("ALTER TABLE items ADD COLUMN preferences TEXT", [])?;
+        }
+
         db.execute(
             "INSERT OR IGNORE INTO config VALUES(1,?1,NULL)",
             [serde_json::to_string(&Settings::default())?],
@@ -391,6 +411,35 @@ impl Store {
                     Request::Properties { folder, name } => {
                         result = catalog.properties(&folder, name.as_deref())?;
                     }
+                    Request::SetFolderPreferences {
+                        folder,
+                        preferences,
+                    } => {
+                        files::directory(&root, Some(&folder))?;
+                        catalog.metadata(&folder, "")?;
+                        tx.execute(
+                            "UPDATE items SET preferences=? WHERE profile=? AND folder=? AND name=''",
+                            params![serde_json::to_string(&preferences)?, profile, folder],
+                        )?;
+                    }
+                    Request::MoveItem {
+                        folder,
+                        name,
+                        destination,
+                    } => {
+                        if let Some(name) = name {
+                            let target = destination
+                                .as_deref()
+                                .ok_or_else(|| anyhow::anyhow!("invalidPath"))?;
+                            catalog.relocate_document(&folder, &name, target, &name)?;
+                        } else {
+                            catalog.relocate_folder(
+                                &folder,
+                                destination.as_deref(),
+                                files::basename(&folder),
+                            )?;
+                        }
+                    }
                     Request::SetFolderPinned { folder, pinned } => {
                         files::item_path(&root, &folder, None)?;
                         catalog.metadata(&folder, "")?;
@@ -419,25 +468,23 @@ impl Store {
                         );
                         result = json!(archive::export_folder(&root, folder, downloads)?);
                     }
-                    Request::CreateFolder { name } => {
-                        let path = files::child(&root, &name)?;
-                        catalog.forget_folder(&name)?;
-                        catalog.record_new(&name, "")?;
+                    Request::CreateFolder { parent, name } => {
+                        let dir = files::directory(&root, parent.as_deref())?;
+                        let path = files::child(&dir, &name)?;
+                        let folder = files::joined(parent.as_deref(), &name);
+                        ensure!(!path.try_exists()?, "alreadyExists");
+
+                        catalog.forget_folder(&folder)?;
+                        catalog.record_new(&folder, "")?;
                         fs::create_dir(path)?;
                     }
                     Request::RenameFolder { name, to } => {
-                        if name != to {
-                            catalog.forget_folder(&to)?;
-                            tx.execute(
-                                "UPDATE items SET folder=? WHERE profile=? AND folder=?",
-                                params![to, profile, name],
-                            )?;
-                        }
-                        files::rename(&files::child(&root, &name)?, &files::child(&root, &to)?)?
+                        catalog.relocate_folder(&name, files::parent(&name), &to)?;
                     }
                     Request::DeleteFolder { name } => {
+                        let path = files::directory(&root, Some(&name))?;
                         catalog.forget_folder(&name)?;
-                        fs::remove_dir_all(files::child(&root, &name)?)?
+                        fs::remove_dir_all(path)?
                     }
                     Request::Clear => {
                         tx.execute("DELETE FROM items WHERE profile=?", [profile])?;
@@ -465,7 +512,7 @@ impl Store {
                     }
                     Request::CreateDocument { folder, name } => {
                         let ext = files::suffix(&name)?;
-                        let path = files::child(&files::child(&root, &folder)?, &name)?;
+                        let path = files::child(&files::directory(&root, Some(&folder))?, &name)?;
                         let initial = match ext {
                             files::BOARD => {
                                 crate::board::initial(&Self::read_settings(&tx)?.language)
@@ -479,10 +526,8 @@ impl Store {
                         files::write(&path, &initial, true)?;
                     }
                     Request::Read { folder, name } => {
-                        let content = fs::read_to_string(files::child(
-                            &files::child(&root, &folder)?,
-                            &name,
-                        )?)?;
+                        let content =
+                            fs::read_to_string(files::item_path(&root, &folder, Some(&name))?)?;
                         files::validate_content(&name, &content)?;
                         return Ok(json!(content));
                     }
@@ -497,22 +542,7 @@ impl Store {
                         files::write(&path, &content, false)?;
                     }
                     Request::RenameDocument { folder, name, to } => {
-                        ensure!(
-                            files::suffix(&name)? == files::suffix(&to)?,
-                            "unknownFormat"
-                        );
-                        let dir = files::child(&root, &folder)?;
-                        if name != to {
-                            tx.execute(
-                                "DELETE FROM items WHERE profile=? AND folder=? AND name=?",
-                                params![profile, folder, to],
-                            )?;
-                            tx.execute(
-                                "UPDATE items SET name=? WHERE profile=? AND folder=? AND name=?",
-                                params![to, profile, folder, name],
-                            )?;
-                        }
-                        files::rename(&files::child(&dir, &name)?, &files::child(&dir, &to)?)?;
+                        catalog.relocate_document(&folder, &name, &folder, &to)?;
                     }
                     Request::DeleteDocument { folder, name } => {
                         files::suffix(&name)?;
@@ -520,7 +550,7 @@ impl Store {
                             "DELETE FROM items WHERE profile=? AND folder=? AND name=?",
                             params![profile, folder, name],
                         )?;
-                        fs::remove_file(files::child(&files::child(&root, &folder)?, &name)?)?;
+                        fs::remove_file(files::item_path(&root, &folder, Some(&name))?)?;
                     }
                     _ => bail!("unknownOperation"),
                 }

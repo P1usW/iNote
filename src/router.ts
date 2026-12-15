@@ -6,7 +6,7 @@ import {
 } from 'vue-router'
 import { api } from '@/api'
 import { active, restoreSession } from '@/features/profiles/session'
-import { folders, loadFolders } from '@/features/workspace/folders'
+import { folderIndex, loadFolders } from '@/features/workspace/folders'
 import { activeDocument } from '@/features/editors/useDocument'
 import { busy, dismissFeedback, error, report } from '@/ui/feedback'
 import { prompt } from '@/ui/pageActions'
@@ -122,14 +122,17 @@ router.beforeEach(async (to) => {
     return true
   }
 
-  const folder = folders.value.find((f) => f.name === to.params.folder)
+  const folder = folderIndex.value.byPath.get(String(to.params.folder))
 
   if (!folder) {
     return homeRoute()
   }
 
-  if (to.name === 'document' && !folder.documents.includes(String(to.params.name))) {
-    return homeRoute(folder.name)
+  if (
+    to.name === 'document' &&
+    !folder.documents.some((doc) => doc.name === to.params.name)
+  ) {
+    return homeRoute(folder.path)
   }
 })
 

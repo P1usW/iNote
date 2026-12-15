@@ -9,14 +9,14 @@ use tempfile::NamedTempFile;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
 pub fn export(root: &Path, path: &Path) -> Result<()> {
-    let temp = write_zip(root, files::tree(root)?, path.parent().unwrap())?;
+    let temp = write_zip(root, None, path.parent().unwrap())?;
     temp.persist(path)?;
     Ok(())
 }
 
 pub fn export_folder(root: &Path, name: String, downloads: &Path) -> Result<String> {
-    let folder = files::folder(root, name.clone())?;
-    let mut temp = write_zip(root, vec![folder], downloads)?;
+    let mut temp = write_zip(root, Some(&name), downloads)?;
+    let name = files::basename(&name);
     let mut index = 1;
     loop {
         let filename = if index == 1 {
@@ -35,23 +35,22 @@ pub fn export_folder(root: &Path, name: String, downloads: &Path) -> Result<Stri
     }
 }
 
-fn write_zip(
-    root: &Path,
-    folders: Vec<files::Folder>,
-    destination: &Path,
-) -> Result<NamedTempFile> {
+fn write_zip(root: &Path, start: Option<&str>, destination: &Path) -> Result<NamedTempFile> {
     let mut temp = NamedTempFile::new_in(destination)?;
 
     {
         let mut zip = ZipWriter::new(temp.as_file_mut());
         let opts = SimpleFileOptions::default();
 
-        for folder in folders {
-            zip.add_directory(format!("{}/", folder.name), opts)?;
+        let offset = start.and_then(files::parent).map_or(0, |p| p.len() + 1);
+
+        for folder in files::tree(root, start)? {
+            let relative = &folder.path[offset..];
+            zip.add_directory(format!("{relative}/"), opts)?;
             for name in folder.documents {
-                zip.start_file(format!("{}/{}", folder.name, name), opts)?;
+                zip.start_file(format!("{relative}/{name}"), opts)?;
                 std::io::copy(
-                    &mut fs::File::open(root.join(&folder.name).join(name))?,
+                    &mut fs::File::open(root.join(&folder.path).join(name))?,
                     &mut zip,
                 )?;
             }
@@ -81,20 +80,28 @@ pub fn import(root: &Path, path: &Path) -> Result<()> {
         );
 
         let raw = entry.name();
-        let parts: Vec<_> = raw.trim_end_matches('/').split('/').collect();
-        ensure!(
-            !raw.contains("//")
-                && ((entry.is_dir() && parts.len() == 1) || (!entry.is_dir() && parts.len() == 2)),
-            "invalidArchive"
-        );
+        ensure!(!raw.contains("//") && !raw.contains('\\'), "invalidArchive");
+        let (folders, document) = if entry.is_dir() {
+            (raw.trim_end_matches('/'), None)
+        } else {
+            let (folders, name) = raw
+                .rsplit_once('/')
+                .ok_or_else(|| anyhow::anyhow!("invalidArchive"))?;
+            (folders, Some(name.to_owned()))
+        };
 
-        let dir = files::child(staged.path(), parts[0])?;
-        fs::create_dir_all(&dir)?;
-        if entry.is_dir() {
-            continue;
+        let mut dir = staged.path().to_path_buf();
+        for part in folders.split('/') {
+            dir = files::child(&dir, part)?;
+            if !dir.try_exists()? {
+                fs::create_dir(&dir)?;
+            }
+            ensure!(dir.is_dir(), "invalidArchive");
         }
 
-        let name = parts[1].to_owned();
+        let Some(name) = document else {
+            continue;
+        };
         let ext = files::suffix(&name)?;
         ensure!(entry.size() <= remaining, "archiveSize");
 

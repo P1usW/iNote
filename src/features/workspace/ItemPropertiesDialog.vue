@@ -6,28 +6,13 @@ import { documentKinds, extension, type ItemProperties } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { run } from '@/ui/feedback'
+import { formatSize } from './formatSize'
 
 const props = defineProps<{ properties: ItemProperties; documentName?: string }>()
 const emit = defineEmits<{ close: []; reveal: [] }>()
 const { t, locale } = useI18n()
 const copied = ref(false)
-const size = computed(() => {
-  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte']
-  let value = props.properties.size
-  let index = 0
-
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024
-    index++
-  }
-
-  return new Intl.NumberFormat(locale.value, {
-    style: 'unit',
-    unit: units[index],
-    unitDisplay: 'short',
-    maximumFractionDigits: 2,
-  }).format(value)
-})
+const size = computed(() => formatSize(props.properties.size, locale.value))
 const created = computed(() =>
   props.properties.createdAt === null
     ? t('unavailable')

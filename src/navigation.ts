@@ -1,5 +1,5 @@
 import { active } from '@/features/profiles/session'
-import { folders } from '@/features/workspace/folders'
+import { folderIndex } from '@/features/workspace/folders'
 import type { ToolId } from '@/api'
 
 export function personalRoute(name: 'profile' | ToolId = 'profile') {
@@ -19,7 +19,9 @@ export function homeRoute(preferredFolder?: string) {
     return { name: 'login' }
   }
 
-  const folder = folders.value.find((f) => f.name === preferredFolder) ?? folders.value[0]
+  const folder =
+    folderIndex.value.byPath.get(preferredFolder ?? '') ??
+    folderIndex.value.children.get('')?.[0]
 
-  return folder ? folderRoute(folder.name) : { name: 'home' }
+  return folder ? folderRoute(folder.path) : { name: 'home' }
 }

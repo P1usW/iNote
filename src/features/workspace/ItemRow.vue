@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -7,6 +6,7 @@ import {
   Download,
   Ellipsis,
   FolderOpen,
+  FolderInput,
   Info,
   Pencil,
   Pin,
@@ -21,42 +21,31 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from 'reka-ui'
-import { api, type ItemProperties, type WorkspaceItem } from '@/api'
+import { api, type WorkspaceItem } from '@/api'
 import { Button } from '@/components/ui/button'
 import { activeDocument } from '@/features/editors/useDocument'
 import { active } from '@/features/profiles/session'
 import { documentRoute, folderRoute } from '@/navigation'
 import { notice, run } from '@/ui/feedback'
-import { playUiSound } from '@/ui/sounds'
+import { useWorkspaceMenu } from './useWorkspaceMenu'
 import { loadFolders } from './folders'
 import ItemPropertiesDialog from './ItemPropertiesDialog.vue'
-import { useFileActions } from './useFileActions'
+import { inBranch, leafOf } from './folderModel'
+import { useItemProperties } from './useItemProperties'
+import { movingItem, useFileActions } from './useFileActions'
 
-const props = defineProps<{ item: WorkspaceItem; pinned?: boolean; current?: boolean }>()
+const props = defineProps<{
+  item: WorkspaceItem
+  pinned?: boolean
+  current?: boolean
+  sidebar?: boolean
+  depth?: number
+}>()
 const { t } = useI18n()
 const router = useRouter()
 const { changeFolder, changeDocument } = useFileActions()
-const menuOpen = ref(false)
-const point = shallowRef<{ getBoundingClientRect(): DOMRect }>()
-const properties = shallowRef<ItemProperties>()
-
-function contextMenu(event: MouseEvent) {
-  playUiSound('menu')
-  point.value =
-    event.clientX || event.clientY
-      ? { getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY, 0, 0) }
-      : undefined
-  menuOpen.value = true
-}
-
-function updateMenu(open: boolean) {
-  if (open) {
-    playUiSound('menu')
-  }
-
-  point.value = undefined
-  menuOpen.value = open
-}
+const { menuOpen, point, contextMenu, updateMenu } = useWorkspaceMenu()
+const { properties, showProperties, reveal } = useItemProperties(() => props.item)
 
 function openItem() {
   const { folder, name } = props.item
@@ -85,62 +74,50 @@ function pinFolder() {
   })
 }
 
-function flushItem() {
-  const doc = activeDocument.location.value
-
-  if (
-    doc?.folder === props.item.folder &&
-    (!props.item.name || doc.name === props.item.name)
-  ) {
-    return activeDocument.flush()
-  }
-}
-
 function exportFolder() {
   return run(async () => {
     const profile = active.value
 
-    await flushItem()
+    const doc = activeDocument.location.value
+
+    if (doc && inBranch(doc.folder, props.item.folder)) {
+      await activeDocument.flush()
+    }
+
     const filename = await api(profile, { op: 'exportFolder', folder: props.item.folder })
 
     notice.value = t('folderExported', { filename })
   })
-}
-
-function showProperties() {
-  return run(async () => {
-    const profile = active.value
-
-    await flushItem()
-    properties.value = await api(profile, { op: 'properties', ...props.item })
-  })
-}
-
-function reveal() {
-  return run(() => api(active.value, { op: 'reveal', ...props.item }))
 }
 </script>
 
 <template>
   <DropdownMenuRoot :open="menuOpen" :modal="false" @update:open="updateMenu">
     <div
-      :class="[item.name ? 'doc-row' : 'folder-row', { current }]"
-      @contextmenu.prevent="contextMenu"
+      :class="[
+        sidebar ? 'folder-row' : 'folder-entry',
+        { current, 'menu-open': menuOpen },
+      ]"
+      :style="sidebar ? { '--depth': depth } : undefined"
+      @contextmenu.stop.prevent="contextMenu"
     >
+      <slot name="prefix" />
       <button
         type="button"
         class="item-link"
         data-sound="open"
         :aria-current="current ? 'page' : undefined"
+        :title="item.name ?? item.folder"
         @click="openItem"
       >
         <slot />
       </button>
       <DropdownMenuTrigger as-child>
         <Button
+          class="item-more"
           size="icon-xs"
           variant="ghost"
-          :aria-label="t('itemActions', { name: item.name ?? item.folder })"
+          :aria-label="t('itemActions', { name: item.name ?? leafOf(item.folder) })"
         >
           <Ellipsis />
         </Button>
@@ -162,6 +139,10 @@ function reveal() {
         <DropdownMenuItem @select="changeItem(true)">
           <Pencil />
           {{ t('rename') }}
+        </DropdownMenuItem>
+        <DropdownMenuItem @select="movingItem = item">
+          <FolderInput />
+          {{ t('moveTo') }}
         </DropdownMenuItem>
         <template v-if="!item.name">
           <DropdownMenuItem data-sound="pin" @select="pinFolder">

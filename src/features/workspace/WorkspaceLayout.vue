@@ -1,17 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  ArrowLeft,
-  ChevronRight,
-  Download,
-  Folder as FolderIcon,
-  FolderOpen,
-  Pin,
-  Plus,
-  Settings2,
-} from '@lucide/vue'
+import { ArrowLeft, ChevronRight, Download, Plus, Settings2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import mark from '@/assets/mark.svg'
 import { titleOf } from '@/api'
@@ -19,16 +10,38 @@ import { active, user } from '@/features/profiles/session'
 import ProfileAvatar from '@/features/profiles/ProfileAvatar.vue'
 import { favoriteTools, tools } from '@/features/tools/registry'
 import { availableVersion } from '@/features/settings/updates'
-import { homeRoute, personalRoute } from '@/navigation'
-import { folders } from './folders'
-import ItemRow from './ItemRow.vue'
-import { useFileActions } from './useFileActions'
+import { homeRoute, personalRoute, folderRoute } from '@/navigation'
+import { breadcrumbs } from './folderModel'
+import FolderTree from './FolderTree.vue'
+import MoveDialog from './MoveDialog.vue'
+import { movingItem, useFileActions } from './useFileActions'
 
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 const { createFolder } = useFileActions()
 const selected = computed(() => String(route.params.folder ?? ''))
+const trail = computed(() => breadcrumbs(selected.value))
+const trailBar = ref<HTMLElement>()
+
+function showCurrentPath() {
+  const bar = trailBar.value
+
+  if (bar) {
+    bar.scrollLeft = bar.scrollWidth
+  }
+}
+
+onMounted(showCurrentPath)
+watch(() => route.path, showCurrentPath, { flush: 'post' })
+
+watch(
+  () => route.fullPath,
+  () => {
+    movingItem.value = undefined
+  },
+)
+
 const settingsPage = computed(() => route.name === 'settings')
 const currentTool = computed(() => tools.find((tool) => tool.id === route.name))
 const profilePage = computed(() => route.name === 'profile')
@@ -107,29 +120,13 @@ function goToFolder() {
             variant="ghost"
             :aria-label="t('newFolder')"
             :title="t('newFolder')"
-            @click="createFolder"
+            @click="createFolder()"
           >
             <Plus />
           </Button>
         </div>
-        <nav class="folder-nav">
-          <ItemRow
-            v-for="f in folders"
-            :key="f.name"
-            :item="{ folder: f.name }"
-            :pinned="f.pinned"
-            :current="selected === f.name"
-          >
-            <component :is="selected === f.name ? FolderOpen : FolderIcon" />
-            <span>{{ f.name }}</span>
-            <Pin
-              v-if="f.pinned"
-              class="folder-pin"
-              role="img"
-              :aria-label="t('pinned')"
-            />
-            <small>{{ f.documents.length }}</small>
-          </ItemRow>
+        <nav class="folder-nav" :aria-label="t('folders')">
+          <FolderTree :key="active" :selected="selected" />
         </nav>
       </template>
       <div class="side-bottom">
@@ -152,7 +149,7 @@ function goToFolder() {
       </div>
     </aside>
     <main class="work">
-      <header class="breadcrumbs" data-ui-sounds>
+      <header ref="trailBar" class="breadcrumbs" data-ui-sounds>
         <Button
           v-if="settingsPage"
           size="icon-sm"
@@ -175,9 +172,17 @@ function goToFolder() {
           <span>{{ t(currentTool.label) }}</span>
         </template>
         <template v-else>
-          <button data-sound="back" @click="goToFolder">
-            {{ selected || t('folders') }}
-          </button>
+          <span v-if="!trail.length">{{ t('folders') }}</span>
+          <template v-for="(crumb, index) in trail" :key="crumb.path">
+            <ChevronRight v-if="index" />
+            <button
+              data-sound="back"
+              :title="crumb.path"
+              @click="router.push(folderRoute(crumb.path))"
+            >
+              {{ crumb.name }}
+            </button>
+          </template>
           <template v-if="documentName">
             <ChevronRight />
             <span>{{ titleOf(documentName) }}</span>
@@ -186,5 +191,6 @@ function goToFolder() {
       </header>
       <RouterView />
     </main>
+    <MoveDialog v-if="movingItem" :item="movingItem" />
   </div>
 </template>

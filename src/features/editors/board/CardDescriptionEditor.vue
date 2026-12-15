@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { folders } from '@/features/workspace/folders'
+import { folderIndex } from '@/features/workspace/folders'
 import { report } from '@/ui/feedback'
 import MarkdownEditor from '../MarkdownEditor.vue'
 import { activeDocument } from '../useDocument'
@@ -28,9 +28,10 @@ const pendingRead = ref<symbol>()
 const location = activeDocument.location.value!
 const notes = computed(
   () =>
-    folders.value
-      .find((folder) => folder.name === location.folder)
-      ?.documents.filter((name) => name.endsWith('.md')) ?? [],
+    folderIndex.value.byPath
+      .get(location.folder)
+      ?.documents.map((doc) => doc.name)
+      .filter((name) => name.endsWith('.md')) ?? [],
 )
 
 function read() {
