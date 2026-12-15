@@ -15,6 +15,206 @@ fn login(store: &mut Store, name: &str) -> String {
         .into()
 }
 
+fn test_event() -> Value {
+    json!({
+        "title":" Событие ", "description":"Описание", "color":"#f0abDE",
+        "start":"2024-02-29T23:00", "end":"2024-03-01T01:00", "allDay":false
+    })
+}
+
+fn avatar_data() -> Result<String> {
+    use base64::prelude::*;
+
+    let mut buffer = vec![];
+    let mut encoder = png::Encoder::new(&mut buffer, 256, 256);
+    encoder.set_color(png::ColorType::Grayscale);
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(&vec![128; 256 * 256])?;
+    writer.finish()?;
+
+    Ok(BASE64_STANDARD.encode(buffer))
+}
+
+#[test]
+fn existing_profiles_gain_empty_personal_data_without_losing_files() -> Result<()> {
+    let temp = tempdir()?;
+    let path = temp.path().join("app");
+    let mut store = Store::open(path.clone())?;
+    let id = login(&mut store, "Existing");
+    populate(&mut store);
+
+    // Reproduce the previous schema in this temporary database.
+    store.db.execute_batch(
+        "DROP TABLE calendar_events;
+         DROP TABLE favorite_tools;
+         DROP TABLE profile_avatars;",
+    )?;
+    drop(store);
+
+    let mut store = Store::open(path)?;
+    assert_eq!(login(&mut store, "Existing"), id);
+    let state = store.snapshot()?;
+    assert!(state["profiles"][0]["avatar"].is_null());
+    assert_eq!(state["favoriteTools"], json!([]));
+    assert_eq!(
+        call(
+            &mut store,
+            json!({"op":"read","folder":"Проект","name":"A.md"})
+        )?,
+        "# Ёж\r\n"
+    );
+    assert!(call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":test_event()})
+    )?
+    .is_string());
+
+    Ok(())
+}
+
+#[test]
+fn personal_data_survives_restart_clear_and_zip_but_follows_its_owner() -> Result<()> {
+    let temp = tempdir()?;
+    let path = temp.path().join("app");
+    let mut store = Store::open(path.clone())?;
+    let avatar = avatar_data()?;
+    let favorite = json!({"op":"setToolFavorite","tool":"calendar","favorite":true});
+    let list =
+        json!({"op":"listCalendarEvents","start":"2024-03-01T00:00","end":"2024-03-02T00:00"});
+    assert!(call(&mut store, favorite.clone()).is_err());
+    let alice = login(&mut store, "Alice");
+
+    call(&mut store, json!({"op":"setAvatar","avatar":avatar}))?;
+    call(&mut store, favorite.clone())?;
+    call(&mut store, favorite.clone())?;
+    let id = call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":test_event()}),
+    )?;
+    populate(&mut store);
+    let zip = temp.path().join("docs.zip");
+    store.run(Some(&alice), Request::ExportZip, Some(&zip))?;
+    call(&mut store, json!({"op":"clear"}))?;
+    store.run(Some(&alice), Request::ImportZip, Some(&zip))?;
+    drop(store);
+
+    let mut store = Store::open(path)?;
+    let snapshot = store.snapshot()?;
+    assert_eq!(snapshot["profiles"][0]["avatar"], avatar);
+    assert_eq!(snapshot["favoriteTools"], json!([]));
+    assert_eq!(login(&mut store, "Alice"), alice);
+    assert_eq!(store.snapshot()?["favoriteTools"], json!(["calendar"]));
+    let events = call(&mut store, list.clone())?;
+    assert_eq!(events.as_array().unwrap().len(), 1);
+    assert_eq!(events[0]["id"], id);
+    assert_eq!(events[0]["title"], "Событие");
+
+    call(&mut store, json!({"op":"logout"}))?;
+    let bob = login(&mut store, "Bob");
+    store.run(Some(&bob), Request::ImportZip, Some(&zip))?;
+    assert_eq!(call(&mut store, list.clone())?, json!([]));
+    assert_eq!(store.snapshot()?["favoriteTools"], json!([]));
+    assert!(store.snapshot()?["profiles"][1]["avatar"].is_null());
+    assert!(store
+        .run(Some(&alice), serde_json::from_value(favorite)?, None)
+        .is_err());
+    assert!(call(
+        &mut store,
+        json!({"op":"updateCalendarEvent","id":id,"event":test_event()})
+    )
+    .is_err());
+    assert!(call(&mut store, json!({"op":"deleteCalendarEvent","id":id})).is_err());
+
+    call(&mut store, json!({"op":"logout"}))?;
+    call(&mut store, json!({"op":"deleteProfile","id":alice}))?;
+    for table in ["calendar_events", "favorite_tools", "profile_avatars"] {
+        let count: i64 = store
+            .db
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;
+        assert_eq!(count, 0);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn personal_data_validation_and_calendar_boundaries() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().to_owned())?;
+    let profile = login(&mut store, "Demo");
+    assert!(call(&mut store, json!({"op":"setAvatar","avatar":"AA=="})).is_err());
+    assert!(call(
+        &mut store,
+        json!({"op":"setToolFavorite","tool":"invalid","favorite":true})
+    )
+    .is_err());
+    call(
+        &mut store,
+        json!({"op":"setAvatar","avatar":avatar_data()?}),
+    )?;
+    call(&mut store, json!({"op":"setAvatar","avatar":null}))?;
+    assert!(store.snapshot()?["profiles"][0]["avatar"].is_null());
+    call(
+        &mut store,
+        json!({"op":"setToolFavorite","tool":"calendar","favorite":true}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"setToolFavorite","tool":"calendar","favorite":false}),
+    )?;
+    assert_eq!(store.snapshot()?["favoriteTools"], json!([]));
+
+    for (field, value) in [
+        ("title", json!("  ")),
+        ("color", json!("#zzzzzz")),
+        ("allDay", json!(true)),
+        ("start", json!("2023-02-29T09:00")),
+        ("end", json!("2024-02-29T23:00")),
+        ("end", json!("2024-02-29T09:00")),
+        ("end", json!("2024-03-01T25:30")),
+    ] {
+        let mut event = test_event();
+        event[field] = value;
+        assert!(call(
+            &mut store,
+            json!({"op":"createCalendarEvent","event":event})
+        )
+        .is_err());
+    }
+
+    let id = call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":test_event()}),
+    )?;
+    let mut event = test_event();
+    event["allDay"] = json!(true);
+    event["start"] = json!("2024-02-29T00:00");
+    event["end"] = json!("2024-03-02T00:00");
+    call(
+        &mut store,
+        json!({"op":"updateCalendarEvent","id":id,"event":event}),
+    )?;
+    let list = |start: &str, end: &str| Request::ListCalendarEvents {
+        start: start.into(),
+        end: end.into(),
+    };
+    for range in [
+        list("2024-02-28T00:00", "2024-02-29T00:00"),
+        list("2024-03-02T00:00", "2024-03-03T00:00"),
+    ] {
+        assert_eq!(store.run(Some(&profile), range, None)?, json!([]));
+    }
+
+    let range = || list("2024-03-01T00:00", "2024-03-02T00:00");
+    let events = store.run(Some(&profile), range(), None)?;
+    assert_eq!(events[0]["allDay"], true);
+    assert_eq!(events[0]["color"], event["color"]);
+    call(&mut store, json!({"op":"deleteCalendarEvent","id":id}))?;
+    assert_eq!(store.run(Some(&profile), range(), None)?, json!([]));
+
+    Ok(())
+}
+
 fn populate(store: &mut Store) {
     for name in ["Проект", "Empty"] {
         call(store, json!({"op":"createFolder","name":name})).unwrap();

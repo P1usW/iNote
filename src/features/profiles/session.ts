@@ -5,6 +5,7 @@ import { i18n } from '@/i18n'
 
 export const session = ref<Snapshot>({
   profiles: [],
+  favoriteTools: [],
   active: null,
   settings: { ...defaults },
 })

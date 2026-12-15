@@ -1,5 +1,10 @@
 import { active } from '@/features/profiles/session'
 import { folders } from '@/features/workspace/folders'
+import type { ToolId } from '@/api'
+
+export function personalRoute(name: 'profile' | ToolId = 'profile') {
+  return { name, params: { profile: active.value! } }
+}
 
 export function folderRoute(folder: string) {
   return { name: 'folder', params: { profile: active.value!, folder } }

@@ -1,8 +1,10 @@
 mod catalog;
+mod personal;
 
 use crate::{archive, files};
 use anyhow::{bail, ensure, Result};
 use catalog::Catalog;
+use personal::EventInput;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -55,6 +57,27 @@ pub enum Request {
     },
     Settings {
         settings: Settings,
+    },
+    SetAvatar {
+        avatar: Option<String>,
+    },
+    SetToolFavorite {
+        tool: String,
+        favorite: bool,
+    },
+    ListCalendarEvents {
+        start: String,
+        end: String,
+    },
+    CreateCalendarEvent {
+        event: EventInput,
+    },
+    UpdateCalendarEvent {
+        id: String,
+        event: EventInput,
+    },
+    DeleteCalendarEvent {
+        id: String,
     },
     List,
     SetFolderPinned {
@@ -131,6 +154,30 @@ impl Store {
                  normalized TEXT NOT NULL UNIQUE
              );
 
+             CREATE TABLE IF NOT EXISTS profile_avatars (
+                 profile TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+                 avatar TEXT NOT NULL
+             );
+
+             CREATE TABLE IF NOT EXISTS favorite_tools (
+                 profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+                 tool TEXT NOT NULL,
+                 PRIMARY KEY(profile,tool)
+             );
+
+             CREATE TABLE IF NOT EXISTS calendar_events (
+                 profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+                 id TEXT NOT NULL,
+                 title TEXT NOT NULL,
+                 description TEXT NOT NULL,
+                 start TEXT NOT NULL,
+                 end TEXT NOT NULL,
+                 all_day INTEGER NOT NULL,
+                 color TEXT NOT NULL,
+                 PRIMARY KEY(profile,id)
+             );
+             CREATE INDEX IF NOT EXISTS calendar_range ON calendar_events(profile,start,end);
+
              CREATE TABLE IF NOT EXISTS items (
                  profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
                  folder TEXT NOT NULL,
@@ -197,19 +244,34 @@ impl Store {
         Ok(serde_json::from_str(&raw)?)
     }
 
+    fn active_profile(&self) -> Result<&str> {
+        self.active
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("sessionChanged"))
+    }
+
     fn snapshot(&self) -> Result<Value> {
-        let mut stmt = self
-            .db
-            .prepare("SELECT id,login FROM profiles ORDER BY normalized")?;
+        let mut stmt = self.db.prepare(
+            "SELECT id,login,avatar FROM profiles
+             LEFT JOIN profile_avatars ON profile=id ORDER BY normalized",
+        )?;
         let rows = stmt.query_map([], |row| {
             Ok(json!({
                 "id": row.get::<_, String>(0)?,
                 "login": row.get::<_, String>(1)?,
+                "avatar": row.get::<_, Option<String>>(2)?,
             }))
         })?;
 
+        let favorites = self
+            .db
+            .prepare("SELECT tool FROM favorite_tools WHERE profile=? ORDER BY tool")?
+            .query_map([&self.active], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
         Ok(json!({
             "profiles": rows.collect::<rusqlite::Result<Vec<_>>>()?,
+            "favoriteTools": favorites,
             "active": self.active,
             "settings": self.settings()?,
         }))
@@ -303,6 +365,12 @@ impl Store {
                 )?;
                 self.snapshot()
             }
+            Request::SetAvatar { avatar } => self.set_avatar(avatar),
+            Request::SetToolFavorite { tool, favorite } => self.set_tool_favorite(&tool, favorite),
+            Request::ListCalendarEvents { start, end } => self.list_events(&start, &end),
+            Request::CreateCalendarEvent { event } => self.save_event(None, event),
+            Request::UpdateCalendarEvent { id, event } => self.save_event(Some(id), event),
+            Request::DeleteCalendarEvent { id } => self.delete_event(&id),
             request => {
                 let profile = self
                     .active

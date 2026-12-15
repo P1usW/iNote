@@ -11,6 +11,7 @@ import { activeDocument } from '@/features/editors/useDocument'
 import { busy, dismissFeedback, error, report } from '@/ui/feedback'
 import { prompt } from '@/ui/pageActions'
 import { homeRoute } from './navigation'
+import { tools } from '@/features/tools/registry'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -45,6 +46,16 @@ export const router = createRouter({
           name: 'settings',
           component: () => import('@/features/settings/SettingsPage.vue'),
         },
+        {
+          path: 'profiles/:profile',
+          name: 'profile',
+          component: () => import('@/features/profiles/ProfilePage.vue'),
+        },
+        ...tools.map((tool) => ({
+          path: 'profiles/:profile/tools/' + tool.id,
+          name: tool.id,
+          component: tool.page,
+        })),
         {
           path: 'profiles/:profile/folders/:folder',
           name: 'folder',
@@ -103,9 +114,17 @@ router.beforeEach(async (to) => {
     return home.name === to.name || home
   }
 
+  if (to.params.profile !== active.value) {
+    return homeRoute()
+  }
+
+  if (to.name === 'profile' || tools.some((tool) => tool.id === to.name)) {
+    return true
+  }
+
   const folder = folders.value.find((f) => f.name === to.params.folder)
 
-  if (to.params.profile !== active.value || !folder) {
+  if (!folder) {
     return homeRoute()
   }
 

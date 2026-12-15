@@ -4,6 +4,7 @@ mod archive;
 mod board;
 mod files;
 mod store;
+mod window_state;
 
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -54,8 +55,8 @@ async fn workspace(
     .map_err(|e| e.to_string())
 }
 
-fn main() {
-    tauri::Builder::default()
+fn main() -> anyhow::Result<()> {
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -65,13 +66,13 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
-            app.manage(Arc::new(Mutex::new(Store::open(
-                app.path().app_local_data_dir()?,
-            )?)));
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![workspace])
-        .run(tauri::generate_context!())
-        .expect("iNote startup failed");
+        .build(tauri::generate_context!())?;
+
+    let directory = app.path().app_local_data_dir()?;
+    let window_path = directory.join("window.json");
+    app.manage(Arc::new(Mutex::new(Store::open(directory)?)));
+
+    app.run(window_state::track(window_path));
+    Ok(())
 }

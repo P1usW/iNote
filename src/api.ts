@@ -3,7 +3,19 @@ import { invoke } from '@tauri-apps/api/core'
 export interface Profile {
   id: string
   login: string
+  avatar: string | null
 }
+export type ToolId = 'calendar'
+export interface CalendarEvent {
+  id: string
+  title: string
+  description: string
+  start: string
+  end: string
+  allDay: boolean
+  color: string
+}
+export type EventInput = Omit<CalendarEvent, 'id'>
 export interface Settings {
   theme: 'light' | 'dark'
   language: 'ru' | 'en'
@@ -14,6 +26,7 @@ export interface Settings {
 }
 export interface Snapshot {
   profiles: Profile[]
+  favoriteTools: ToolId[]
   active: string | null
   settings: Settings
 }
@@ -47,6 +60,8 @@ type SessionAction =
   | { op: 'login'; login: string }
   | { op: 'settings'; settings: Settings }
   | { op: 'deleteProfile'; id: string }
+  | { op: 'setAvatar'; avatar: string | null }
+  | { op: 'setToolFavorite'; tool: ToolId; favorite: boolean }
 type FileAction =
   | ({ op: 'reveal' } & WorkspaceItem)
   | { op: 'setFolderPinned'; folder: string; pinned: boolean }
@@ -58,6 +73,20 @@ type FileAction =
   | { op: 'save'; folder: string; name: string; content: string }
 
 export function api(profile: string | null, request: SessionAction): Promise<Snapshot>
+export function api(
+  profile: string,
+  request: { op: 'listCalendarEvents'; start: string; end: string },
+): Promise<CalendarEvent[]>
+export function api(
+  profile: string,
+  request:
+    | { op: 'createCalendarEvent'; event: EventInput }
+    | { op: 'updateCalendarEvent'; id: string; event: EventInput },
+): Promise<string>
+export function api(
+  profile: string,
+  request: { op: 'deleteCalendarEvent'; id: string },
+): Promise<void>
 export function api(profile: string | null, request: { op: 'list' }): Promise<Folder[]>
 export function api(
   profile: string | null,

@@ -278,19 +278,27 @@ h2 {
 }
 .profile-chip {
   gap: 10px;
+  text-align: left;
   margin: 25px 0 27px;
   padding: 10px 8px;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--background);
 }
-.profile-chip div {
+.profile-chip > span {
   min-width: 0;
+}
+.tool-nav {
+  margin-bottom: 20px;
+  overflow: auto;
+  flex-shrink: 0;
+  max-height: 28%;
 }
 .profile-chip strong,
 .profile-chip small {
   display: block;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 .profile-chip small {
@@ -316,6 +324,7 @@ h2 {
   min-width: 0;
 }
 .folder-row .item-link,
+.tool-nav button,
 .side-bottom button {
   width: 100%;
   display: flex;
@@ -328,6 +337,8 @@ h2 {
 }
 .folder-row:hover,
 .folder-row.current,
+.tool-nav button:hover,
+.profile-chip:hover,
 .side-bottom button:hover,
 .sidebar button.current {
   background: var(--sidebar-accent);
@@ -966,6 +977,13 @@ h2 {
 @media (max-width: 850px) {
   .shell {
     grid-template-columns: 195px minmax(0, 1fr);
+  }
+  .profile-chip {
+    gap: 7px;
+    padding-inline: 5px;
+  }
+  .profile-chip > svg {
+    display: none;
   }
   .login-cover {
     padding: 28px;

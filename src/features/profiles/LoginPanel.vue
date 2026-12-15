@@ -5,6 +5,7 @@ import { ArrowRight, Download, Trash2, HardDrive, Settings2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Profile } from '@/api'
+import ProfileAvatar from './ProfileAvatar.vue'
 import { appVersion, availableVersion } from '@/features/settings/updates'
 import mark from '@/assets/mark.svg'
 
@@ -87,7 +88,7 @@ const { t } = useI18n()
           <h2>{{ t('savedProfiles') }}</h2>
           <div v-for="p in profiles" :key="p.id" class="recent-row">
             <button class="user-link" data-sound="login" @click="emit('login', p.login)">
-              <span class="avatar">{{ p.login.slice(0, 1).toUpperCase() }}</span>
+              <ProfileAvatar :profile="p" />
               {{ p.login }}
             </button>
             <Button
