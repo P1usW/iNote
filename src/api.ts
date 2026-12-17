@@ -1,11 +1,28 @@
 import { invoke } from '@tauri-apps/api/core'
+import type { Item, RecordKind } from './features/tools/records'
 
 export interface Profile {
   id: string
   login: string
   avatar: string | null
 }
-export type ToolId = 'calendar'
+export type ToolId =
+  | 'converter'
+  | 'timer'
+  | 'password'
+  | 'qr'
+  | 'json'
+  | 'regex'
+  | 'codec'
+  | 'jwt'
+  | 'http'
+  | 'generator'
+  | 'plot'
+  | 'calendar'
+  | 'diary'
+  | 'finance'
+  | 'contacts'
+  | 'cards'
 export interface CalendarEvent {
   id: string
   title: string
@@ -89,6 +106,18 @@ type FileAction =
   | { op: 'renameDocument'; folder: string; name: string; to: string }
   | { op: 'save'; folder: string; name: string; content: string }
 
+export function api<T extends Item>(
+  profile: string,
+  request: { op: 'listRecords'; kind: RecordKind },
+): Promise<T[]>
+export function api<T extends Item>(
+  profile: string,
+  request: { op: 'saveRecord'; kind: RecordKind; row: T },
+): Promise<void>
+export function api(
+  profile: string,
+  request: { op: 'deleteRecord'; kind: RecordKind; id: string },
+): Promise<void>
 export function api(profile: string | null, request: SessionAction): Promise<Snapshot>
 export function api(
   profile: string,

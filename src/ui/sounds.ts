@@ -76,7 +76,11 @@ function stopAudio() {
 function uiTarget(event: Event) {
   const target = event.target
 
-  return target instanceof Element && target.closest('[data-ui-sounds]') ? target : null
+  return target instanceof Element &&
+    !target.closest('[data-quiet]') &&
+    target.closest('[data-ui-sounds]')
+    ? target
+    : null
 }
 
 function click(event: MouseEvent) {

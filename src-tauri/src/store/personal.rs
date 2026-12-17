@@ -75,7 +75,28 @@ impl Store {
 
     pub(super) fn set_tool_favorite(&self, tool: &str, favorite: bool) -> Result<Value> {
         let profile = self.active_profile()?;
-        ensure!(tool == "calendar", "unknownTool");
+        ensure!(
+            matches!(
+                tool,
+                "converter"
+                    | "timer"
+                    | "password"
+                    | "qr"
+                    | "json"
+                    | "regex"
+                    | "codec"
+                    | "jwt"
+                    | "http"
+                    | "generator"
+                    | "plot"
+                    | "calendar"
+                    | "diary"
+                    | "finance"
+                    | "contacts"
+                    | "cards"
+            ),
+            "unknownTool"
+        );
 
         let sql = if favorite {
             "INSERT OR IGNORE INTO favorite_tools(profile,tool) VALUES(?,?)"

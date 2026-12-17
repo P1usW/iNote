@@ -7,6 +7,7 @@ import AppFeedback from './ui/AppFeedback.vue'
 import StartupPage from './ui/StartupPage.vue'
 import { useDesktopWindow } from './ui/useDesktopWindow'
 import { useUiSounds } from './ui/sounds'
+import ClockWidget from './features/tools/ClockWidget.vue'
 
 useDesktopWindow()
 useAppUpdates()
@@ -23,6 +24,7 @@ useUiSounds()
       <component :is="Component" v-if="Component" />
       <StartupPage v-else />
     </RouterView>
+    <ClockWidget />
   </div>
   <AppFeedback />
 </template>

@@ -4,7 +4,15 @@ English · [Русский](README.ru.md)
 
 iNote is a desktop app for Markdown notes, diagrams, sequence diagrams, task boards and personal calendars. Organize documents into folders, keep them in local profiles, and use ZIP archives to import or export folders and documents.
 
-Click your name in the sidebar to change your photo or open **Calendar**. Star the calendar to add it to the sidebar. Switch between month and week views, click a date or time to add an event, or open a card to edit it. Each profile keeps its own photo, favorites and events. They stay on this device when you export a ZIP or clear your files. Deleting a profile also deletes its personal data.
+Click your name in the sidebar to change your photo or search the tool catalog. Star a tool to move it to **Favorites** and show it in the sidebar. Remove the star to return the tool to its original category.
+
+- **Universal** includes a unit converter, timer and stopwatch, password generator and QR code generator. Each clock has an optional widget in the lower right corner. Click the widget to reopen that clock. Signing out or closing iNote resets both clocks. The timer melody has its own sound control.
+- **Development and engineering** includes the JSON viewer, regex tester, encoder and decoder, JWT viewer, HTTP client, test data generator and function plotter. For plots, use explicit multiplication such as `2*sin(x)`. Drag to pan and scroll to zoom. The JWT viewer decodes tokens without verifying signatures.
+- **Life and work** includes the calendar, diary, finances, contacts and language flashcards. In the calendar, switch between week and month views and click a date or time to add an event. Click a birthday to open its contact. The diary automatically saves one Markdown entry per day. Set your currency before entering your first transaction. Create a flashcard set with two languages, add word pairs and choose a direction. Press Space to reveal the translation, Left to repeat or Right to mark a word as known.
+
+In the **HTTP client**, create a collection to save request templates. Set up an environment and reference variables such as `{{baseUrl}}/users`. Click Send or press Enter in the URL field to send a request. Responses are limited to 10 MiB. Use authentication inputs or variables marked Secret for credentials. Their values stay in memory until you leave the tool or sign out. Saved templates include literal URLs and request bodies. Ordinary variables are also saved.
+
+**Personal profile data** stays on this device and is excluded from document ZIP exports. Clearing files keeps this data. Deleting the profile permanently removes it.
 
 Use **+** in the sidebar for a top-level folder or **Create → Folder** inside any folder. Navigate with the sidebar tree or the path at the top. Choose **Move to…** from a file or folder menu to select a destination.
 
@@ -89,6 +97,7 @@ GitHub Actions builds Windows and Linux packages, verifies every signature and a
 | --- | --- |
 | `npm run tauri info` | Show the detected toolchain, WebView2 runtime, and Tauri package versions. |
 | `npm run build` | Check Vue types and build the frontend into `dist/`. |
+| `npm run test:tools` | Check personal tools, conversions and calculations. |
 | `cargo test --locked --manifest-path src-tauri/Cargo.toml` | Run the Rust tests. |
 | `npm run lint` | Run ESLint and Clippy. |
 | `npm run format:check` | Check formatting with Prettier and rustfmt. |

@@ -12,6 +12,7 @@ import { busy, dismissFeedback, error, report } from '@/ui/feedback'
 import { prompt } from '@/ui/pageActions'
 import { homeRoute } from './navigation'
 import { tools } from '@/features/tools/registry'
+import { flushDraft } from '@/features/tools/drafts'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -144,6 +145,8 @@ router.beforeResolve(async (to, from) => {
   pendingRoute.value = to
 
   try {
+    await flushDraft()
+
     if (to.path === from.path && from.matched.length) {
       if (
         to.name === 'document' &&

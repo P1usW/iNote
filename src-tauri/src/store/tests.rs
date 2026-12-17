@@ -45,7 +45,10 @@ fn existing_profiles_gain_empty_personal_data_without_losing_files() -> Result<(
 
     // Reproduce the previous schema in this temporary database.
     store.db.execute_batch(
-        "DROP TABLE calendar_events;
+        "DROP TABLE language_cards;
+         DROP TABLE language_decks;
+         DROP TABLE diary_entries;
+         DROP TABLE calendar_events;
          DROP TABLE favorite_tools;
          DROP TABLE profile_avatars;
          ALTER TABLE items DROP COLUMN preferences;",
@@ -54,6 +57,8 @@ fn existing_profiles_gain_empty_personal_data_without_losing_files() -> Result<(
 
     let mut store = Store::open(path)?;
     assert_eq!(login(&mut store, "Existing"), id);
+    assert_eq!(store.list_records("diary_entries")?, json!([]));
+    assert_eq!(store.list_records("language_cards")?, json!([]));
     let list = call(&mut store, json!({"op":"list"}))?;
     assert_eq!(
         list[0]["preferences"],
@@ -140,6 +145,169 @@ fn personal_data_survives_restart_clear_and_zip_but_follows_its_owner() -> Resul
         assert_eq!(count, 0);
     }
 
+    Ok(())
+}
+
+#[test]
+fn tools_belong_to_profile_and_do_not_leak_into_archives() -> Result<()> {
+    let temp = tempdir()?;
+    let root = temp.path().join("tools");
+    let mut store = Store::open(root.clone())?;
+    let alice = login(&mut store, "Alice");
+    populate(&mut store);
+
+    for (kind, row) in [
+        (
+            "diary_entries",
+            json!({"id":"2024-02-29","body":"# Test","mood":1}),
+        ),
+        (
+            "contacts",
+            json!({"id":"person","name":"Ivan","birthday":"2024-02-29"}),
+        ),
+        (
+            "language_decks",
+            json!({"id":"deck","name":"My words","from":"ru","to":"en"}),
+        ),
+        (
+            "language_cards",
+            json!({"id":"word","parent":"deck","front":"один","back":"one"}),
+        ),
+        (
+            "finance_transactions",
+            json!({"id":"tx","date":"2026-01-05","cents":-21,"category":"food"}),
+        ),
+        ("http_environments", json!({"id":"dev","name":"dev"})),
+        (
+            "http_variables",
+            json!({"id":"var","parent":"dev","name":"token","value":"","secret":true}),
+        ),
+        ("http_collections", json!({"id":"api","name":"api"})),
+        (
+            "http_requests",
+            json!({"id":"get","parent":"api","name":"list","url":"{{baseUrl}}","params":[],"fields":[],"headers":[]}),
+        ),
+    ] {
+        call(&mut store, json!({"op":"saveRecord","kind":kind,"row":row}))?;
+        assert_eq!(store.list_records(kind)?, json!([row]));
+    }
+
+    assert!(store
+        .save_record(
+            "http_variables",
+            json!({"id":"var","name":"token","parent":"dev","secret":true,"value":"secret"})
+        )
+        .is_err());
+    let unsafe_request = json!({
+        "id":"get","parent":"api","name":"list",
+        "headers":[{"name":"Authorization","value":"secret","secret":false}],
+        "params":[],"fields":[]
+    });
+    assert!(store.save_record("http_requests", unsafe_request).is_err());
+    assert!(store
+        .save_record(
+            "finance_settings",
+            json!({
+                "id":"settings","currency":"USD","opening":0
+            })
+        )
+        .is_err());
+    store.save_record(
+        "finance_settings",
+        json!({
+            "id":"settings","currency":"RUB","opening":100
+        }),
+    )?;
+    assert!(store.delete_record("finance_settings", "settings").is_err());
+
+    assert!(store
+        .save_record(
+            "diary_entries",
+            json!({"id":"2026-02-29","body":"oops","mood":1})
+        )
+        .is_err());
+    assert!(store.list_records("profiles").is_err());
+    assert!(store
+        .save_record(
+            "finance_transactions",
+            json!({"id":"tx","date":"2026-01-05","cents":1.1,"category":"salary"})
+        )
+        .is_err());
+    for tool in [
+        "converter",
+        "timer",
+        "password",
+        "qr",
+        "json",
+        "regex",
+        "codec",
+        "jwt",
+        "http",
+        "generator",
+        "plot",
+        "calendar",
+        "diary",
+        "finance",
+        "contacts",
+        "cards",
+    ] {
+        call(
+            &mut store,
+            json!({"op":"setToolFavorite","tool":tool,"favorite":true}),
+        )?;
+    }
+
+    let zip = temp.path().join("files.zip");
+    store.run(Some(&alice), Request::ExportZip, Some(&zip))?;
+    call(&mut store, json!({"op":"clear"}))?;
+    drop(store);
+
+    let mut store = Store::open(root)?;
+    let bob = login(&mut store, "Bob");
+    store.run(Some(&bob), Request::ImportZip, Some(&zip))?;
+    assert_eq!(store.list_records("diary_entries")?, json!([]));
+    assert!(store.delete_record("contacts", "person").is_err());
+    assert!(store
+        .save_record(
+            "language_cards",
+            json!({"id":"c","parent":"deck","front":"x","back":"y"})
+        )
+        .is_err());
+    assert!(store
+        .run(
+            Some(&alice),
+            Request::ListRecords {
+                kind: "contacts".into()
+            },
+            None
+        )
+        .is_err());
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "Alice");
+    assert_eq!(
+        store.snapshot()?["favoriteTools"].as_array().unwrap().len(),
+        16
+    );
+    assert_eq!(store.list_records("diary_entries")?[0]["body"], "# Test");
+    store.delete_record("language_decks", "deck")?;
+    assert_eq!(store.list_records("language_cards")?, json!([]));
+    call(&mut store, json!({"op":"logout"}))?;
+    call(&mut store, json!({"op":"deleteProfile","id":alice}))?;
+    for table in [
+        "contacts",
+        "finance_transactions",
+        "diary_entries",
+        "http_variables",
+        "http_requests",
+    ] {
+        assert_eq!(
+            store
+                .db
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r
+                    .get::<_, usize>(0))?,
+            0
+        );
+    }
     Ok(())
 }
 

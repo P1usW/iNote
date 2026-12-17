@@ -3,6 +3,7 @@
 mod archive;
 mod board;
 mod files;
+mod http;
 mod store;
 mod window_state;
 
@@ -55,6 +56,40 @@ async fn workspace(
     .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn save_export(app: tauri::AppHandle, name: String, base64: String) -> Result<(), String> {
+    use base64::{prelude::BASE64_STANDARD, Engine};
+    use std::io::Write;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, ext) = name.rsplit_once('.').ok_or("invalidPath")?;
+        if !matches!(ext, "png" | "svg" | "json" | "csv")
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c))
+        {
+            return Err("invalidPath".to_string());
+        }
+        if let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter(ext, &[ext])
+            .set_file_name(&name)
+            .blocking_save_file()
+        {
+            let data = BASE64_STANDARD.decode(base64).map_err(|_| "invalidPath")?;
+            let path = file.into_path().map_err(|_| "invalidPath")?;
+            let mut temp = tempfile::NamedTempFile::new_in(path.parent().ok_or("invalidPath")?)
+                .map_err(|_| "storage")?;
+            temp.write_all(&data).map_err(|_| "storage")?;
+            temp.persist(path).map_err(|_| "storage")?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "storage")?
+}
+
 fn main() -> anyhow::Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -66,7 +101,13 @@ fn main() -> anyhow::Result<()> {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![workspace])
+        .manage(http::Pending::default())
+        .invoke_handler(tauri::generate_handler![
+            workspace,
+            save_export,
+            http::send_http,
+            http::cancel_http
+        ])
         .build(tauri::generate_context!())?;
 
     let directory = app.path().app_local_data_dir()?;

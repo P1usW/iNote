@@ -1,0 +1,173 @@
+.kit {
+  width: min(100%, 1250px);
+  margin: 0 auto;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 44px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+}
+.kit > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.kit h1 {
+  font-size: clamp(25px, 3vw, 36px);
+  margin-right: auto;
+}
+.kit :where(.line, .stack, .panel, .columns, .fields) {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.kit .line {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.kit .stack,
+.kit .panel {
+  flex-direction: column;
+}
+.kit .panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 2px 6px #00000005;
+}
+.kit .columns,
+.kit .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.kit .fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.kit .aside-grid {
+  grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
+}
+.kit :where(.columns, .fields) > * {
+  min-width: 0;
+}
+.kit :where(.panel, .line, .stack, .fields) > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.kit label:has(> input:is([type='checkbox'], [type='radio'])) {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+  color: var(--foreground);
+}
+.kit
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range']),
+    textarea,
+    select,
+    .output
+  ) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 400;
+}
+.kit input[type='color'] {
+  height: 38px;
+  min-width: 50px;
+  padding: 4px;
+}
+.kit :where(textarea, .output) {
+  width: 100%;
+  resize: vertical;
+  min-height: 115px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 60vh;
+}
+.kit :where(textarea.code, .code) {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  tab-size: 2;
+}
+.kit :where(input, textarea):focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.kit button:not([data-slot]):not(.bare) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.kit button:not([data-slot]):not(.bare):hover {
+  background: var(--muted);
+}
+.kit button.primary:not([data-slot]):not(.bare),
+.kit button[aria-pressed='true']:not([data-slot]):not(.bare) {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+.kit button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.kit .grow {
+  flex: 1;
+  min-width: 90px;
+}
+.kit .bad {
+  color: var(--destructive);
+  overflow-wrap: anywhere;
+}
+.kit :where(small, .hint) {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.kit .row {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.kit .number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.kit .wrap {
+  overflow-wrap: anywhere;
+}
+@container (max-width:700px) {
+  .kit .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kit .panel {
+    padding: 14px;
+  }
+}

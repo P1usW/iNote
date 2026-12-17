@@ -36,7 +36,7 @@ const time = computed(() => {
     <span v-if="mode === 'month' && !event.allDay" class="event-clock">
       {{ time.slice(0, 5) }}
     </span>
-    <strong>{{ event.title }}</strong>
+    <strong>{{ event.id.startsWith('birthday-') ? '🎂 ' : '' }}{{ event.title }}</strong>
     <span
       v-if="mode === 'list' || (mode === 'week' && !event.allDay)"
       class="event-clock"

@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { personalRoute } from '@/navigation'
+import { birthdays, type Contact } from '../lifeModel'
+import { useRecords } from '../records'
 import { useI18n } from 'vue-i18n'
 import { getLocalTimeZone, parseDate, today } from '@internationalized/date'
 import { useIntervalFn } from '@vueuse/core'
@@ -20,6 +24,8 @@ import CalendarWeek from './CalendarWeek.vue'
 import EventDialog from './EventDialog.vue'
 
 const { t, locale } = useI18n()
+const router = useRouter()
+const { rows: contacts } = useRecords<Contact>('contacts')
 const localToday = () => today(getLocalTimeZone())
 const todayDate = ref(localToday().toString())
 const anchor = shallowRef(localToday())
@@ -49,7 +55,10 @@ const heading = computed(() => {
 })
 const days = computed<CalendarDay[]>(() => {
   const { dates } = range.value
-  const byDay = eventsByDay(dates, events.value)
+  const byDay = eventsByDay(dates, [
+    ...events.value,
+    ...birthdays(contacts.value, dates, t('kit.birthday')),
+  ])
   const weekday = new Intl.DateTimeFormat(locale.value, {
     weekday: 'short',
     timeZone: 'UTC',
@@ -127,6 +136,13 @@ function create(date: string, hour?: number, allDay?: boolean) {
 }
 
 function edit(event: CalendarEvent) {
+  if (event.id.startsWith('birthday-')) {
+    return router.push({
+      ...personalRoute('contacts'),
+      query: { contact: event.id.slice(9) },
+    })
+  }
+
   dismissFeedback()
   draft.value = event
 }

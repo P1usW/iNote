@@ -1,5 +1,6 @@
 mod catalog;
 mod personal;
+mod records;
 
 use crate::{archive, files};
 use anyhow::{bail, ensure, Result};
@@ -48,6 +49,17 @@ impl Default for Settings {
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
     Bootstrap,
+    ListRecords {
+        kind: String,
+    },
+    SaveRecord {
+        kind: String,
+        row: Value,
+    },
+    DeleteRecord {
+        kind: String,
+        id: String,
+    },
     Login {
         login: String,
     },
@@ -204,6 +216,7 @@ impl Store {
              );",
         )?;
 
+        records::init(&db)?;
         let has_preferences: bool = db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='preferences')",
             [],
@@ -264,7 +277,7 @@ impl Store {
         Ok(serde_json::from_str(&raw)?)
     }
 
-    fn active_profile(&self) -> Result<&str> {
+    pub(crate) fn active_profile(&self) -> Result<&str> {
         self.active
             .as_deref()
             .ok_or_else(|| anyhow::anyhow!("sessionChanged"))
@@ -310,6 +323,9 @@ impl Store {
 
         match req {
             Request::Bootstrap => self.snapshot(),
+            Request::ListRecords { kind } => self.list_records(&kind),
+            Request::SaveRecord { kind, row } => self.save_record(&kind, row),
+            Request::DeleteRecord { kind, id } => self.delete_record(&kind, &id),
             Request::Login { login } => {
                 ensure!(self.active.is_none(), "sessionChanged");
                 let login = login.trim();

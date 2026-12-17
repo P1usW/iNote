@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { Camera, Star, Trash2 } from '@lucide/vue'
 import { api, type ToolId } from '@/api'
 import { Button } from '@/components/ui/button'
-import { favoriteTools, tools } from '@/features/tools/registry'
+import { categories, favoriteTools, tools } from '@/features/tools/registry'
 import { personalRoute } from '@/navigation'
 import { run } from '@/ui/feedback'
 import { active, applySnapshot, user } from './session'
@@ -14,14 +14,28 @@ import ProfileAvatar from './ProfileAvatar.vue'
 const { t } = useI18n()
 const router = useRouter()
 const picker = ref<HTMLInputElement>()
-const groups = computed(() => [
-  { title: 'favorites', favorite: true, items: favoriteTools.value },
-  {
-    title: 'tools',
-    favorite: false,
-    items: tools.filter((tool) => !favoriteTools.value.includes(tool)),
-  },
-])
+const search = ref('')
+const groups = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  const visible = tools.filter((tool) =>
+    [tool.id, tool.keywords, t(tool.label)].join(' ').toLowerCase().includes(query),
+  )
+
+  return [
+    {
+      title: 'favorites',
+      favorite: true,
+      items: visible.filter((tool) => favoriteTools.value.includes(tool)),
+    },
+    ...categories.map((category) => ({
+      title: 'kit.' + category,
+      favorite: false,
+      items: visible.filter(
+        (tool) => tool.category === category && !favoriteTools.value.includes(tool),
+      ),
+    })),
+  ].filter((group) => group.items.length)
+})
 
 function favorite(tool: ToolId, value: boolean) {
   return run(async () => {
@@ -93,74 +107,89 @@ function choosePhoto() {
 </script>
 
 <template>
-  <section v-if="user" class="page profile-page">
-    <header>
-      <ProfileAvatar :profile="user" class="photo" />
-      <div class="min-w-0">
-        <h1>{{ user.login }}</h1>
-        <div class="actions mt-3">
-          <input
-            ref="picker"
-            hidden
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            @change="choosePhoto"
-          />
-          <Button size="sm" variant="outline" @click="picker?.click()">
-            <Camera />
-            {{ t(user.avatar ? 'changePhoto' : 'addPhoto') }}
-          </Button>
-          <Button
-            v-if="user.avatar"
-            size="icon-sm"
-            variant="ghost"
-            :aria-label="t('removePhoto')"
-            :title="t('removePhoto')"
-            data-sound="remove"
-            @click="updatePhoto(null)"
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      </div>
-    </header>
-    <template v-for="group in groups" :key="group.title">
-      <section v-if="group.items.length" class="tool-section">
-        <h2>{{ t(group.title) }}</h2>
-        <div class="tool-grid">
-          <div v-for="tool in group.items" :key="tool.id" class="tool-tile">
-            <button
-              class="tool-open"
-              data-sound="open"
-              @click="router.push(personalRoute(tool.id))"
-            >
-              <span><component :is="tool.icon" /></span>
-              {{ t(tool.label) }}
-            </button>
+  <section v-if="user" class="profile-page min-h-0 flex-1 overflow-y-auto">
+    <div class="page">
+      <header>
+        <ProfileAvatar :profile="user" class="photo" />
+        <div class="min-w-0">
+          <h1>{{ user.login }}</h1>
+          <div class="actions mt-3">
+            <input
+              ref="picker"
+              hidden
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              @change="choosePhoto"
+            />
+            <Button size="sm" variant="outline" @click="picker?.click()">
+              <Camera />
+              {{ t(user.avatar ? 'changePhoto' : 'addPhoto') }}
+            </Button>
             <Button
-              class="tool-star"
+              v-if="user.avatar"
               size="icon-sm"
               variant="ghost"
-              :aria-pressed="group.favorite"
-              :aria-label="
-                t(group.favorite ? 'removeFavorite' : 'addFavorite', {
-                  name: t(tool.label),
-                })
-              "
-              :title="
-                t(group.favorite ? 'removeFavorite' : 'addFavorite', {
-                  name: t(tool.label),
-                })
-              "
-              data-sound="pin"
-              @click="favorite(tool.id, !group.favorite)"
+              :aria-label="t('removePhoto')"
+              :title="t('removePhoto')"
+              data-sound="remove"
+              @click="updatePhoto(null)"
             >
-              <Star :fill="group.favorite ? 'currentColor' : 'none'" />
+              <Trash2 />
             </Button>
           </div>
         </div>
-      </section>
-    </template>
+      </header>
+      <input
+        v-model="search"
+        type="search"
+        class="mt-6 w-full rounded-lg border bg-background px-4 py-2"
+        :aria-label="t('kit.search')"
+        :placeholder="t('kit.search') + '…'"
+      />
+      <p v-if="!groups.length" class="muted mt-6">{{ t('kit.empty') }}</p>
+      <template v-for="group in groups" :key="group.title">
+        <section v-if="group.items.length" class="tool-section">
+          <h2>{{ t(group.title) }}</h2>
+          <div class="tool-grid">
+            <div
+              v-for="tool in group.items"
+              :key="tool.id"
+              class="tool-tile"
+              :class="tool.category"
+            >
+              <button
+                class="tool-open"
+                data-sound="open"
+                @click="router.push(personalRoute(tool.id))"
+              >
+                <span><component :is="tool.icon" /></span>
+                {{ t(tool.label) }}
+              </button>
+              <Button
+                class="tool-star"
+                size="icon-sm"
+                variant="ghost"
+                :aria-pressed="group.favorite"
+                :aria-label="
+                  t(group.favorite ? 'removeFavorite' : 'addFavorite', {
+                    name: t(tool.label),
+                  })
+                "
+                :title="
+                  t(group.favorite ? 'removeFavorite' : 'addFavorite', {
+                    name: t(tool.label),
+                  })
+                "
+                data-sound="pin"
+                @click="favorite(tool.id, !group.favorite)"
+              >
+                <Star :fill="group.favorite ? 'currentColor' : 'none'" />
+              </Button>
+            </div>
+          </div>
+        </section>
+      </template>
+    </div>
   </section>
 </template>
 
@@ -229,6 +258,14 @@ function choosePhoto() {
   width: 28px;
   height: 28px;
   stroke-width: 1.7;
+}
+.engineering .tool-open span {
+  background: color-mix(in srgb, #668bed 16%, var(--card));
+  color: light-dark(#3053a2, #b0c9ff);
+}
+.life .tool-open span {
+  background: color-mix(in srgb, #ef9951 17%, var(--card));
+  color: light-dark(#9e511c, #ffc898);
 }
 .tool-star {
   position: absolute;

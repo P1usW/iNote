@@ -1,6 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { activeDocument } from '@/features/editors/useDocument'
+import { flushDraft } from '@/features/tools/drafts'
 import { report, run, waitForAction } from './feedback'
 
 export function useDesktopWindow() {
@@ -13,7 +14,7 @@ export function useDesktopWindow() {
     ) {
       event.preventDefault()
 
-      return activeDocument.flush().catch(report)
+      return activeDocument.flush().then(flushDraft).catch(report)
     }
   }
 
@@ -33,6 +34,7 @@ export function useDesktopWindow() {
         await run(async () => {
           await nextTick()
           await activeDocument.flush()
+          await flushDraft()
           await getCurrentWindow().destroy()
         })
       })
