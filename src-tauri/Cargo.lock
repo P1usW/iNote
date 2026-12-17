@@ -1821,7 +1821,7 @@ dependencies = [
 
 [[package]]
 name = "inote"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
