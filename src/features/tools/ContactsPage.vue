@@ -70,32 +70,43 @@ function erase() {
       <form class="panel" @submit.prevent="run(() => save(contact))">
         <h2 class="wrap">{{ fullName(contact) || l('new') }}</h2>
         <div class="fields">
-          <div class="stack" v-for="(label, key) in fields" :key="key">
-            <label>
-              {{ l(label) }}
-              <small v-if="key === 'phone' || key === 'email'">
-                {{ l('phoneHint') }}
-              </small>
-              <div class="line">
-                <textarea v-if="key === 'notes'" v-model="contact[key]" />
-                <input
-                  v-else
-                  class="grow"
-                  :type="key === 'birthday' ? 'date' : 'text'"
-                  v-model="contact[key]"
-                  :required="key === 'name'"
-                />
-                <button
-                  type="button"
-                  class="bare"
-                  v-if="contact[key]"
-                  @click.prevent="copy(contact[key])"
-                  :aria-label="l('copy')"
-                >
-                  <Copy class="size-4" />
-                </button>
-              </div>
-            </label>
+          <div
+            class="tool-field"
+            v-for="(label, key) in fields"
+            :key="key"
+            :class="{ 'col-span-full': key === 'notes' }"
+          >
+            <label :for="'contact-' + key">{{ l(label) }}</label>
+            <div class="flex items-center gap-2">
+              <textarea
+                v-if="key === 'notes'"
+                :id="'contact-' + key"
+                v-model="contact[key]"
+              />
+              <input
+                v-else
+                :id="'contact-' + key"
+                class="flex-1"
+                :aria-describedby="
+                  key === 'phone' || key === 'email' ? 'hint-' + key : undefined
+                "
+                :type="key === 'birthday' ? 'date' : 'text'"
+                v-model="contact[key]"
+                :required="key === 'name'"
+              />
+              <button
+                type="button"
+                class="bare"
+                v-if="contact[key]"
+                @click="copy(contact[key])"
+                :aria-label="l('copy') + ' · ' + l(label)"
+              >
+                <Copy class="size-4" />
+              </button>
+            </div>
+            <small v-if="key === 'phone' || key === 'email'" :id="'hint-' + key">
+              {{ l('phoneHint') }}
+            </small>
           </div>
         </div>
         <div class="line">

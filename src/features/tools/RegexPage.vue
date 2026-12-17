@@ -79,10 +79,10 @@ const parts = computed(
         {{ l('source') }}
         <textarea v-model="text" class="code" rows="8" />
       </label>
-      <div class="stack">
-        <b>{{ l('matches') }} · {{ result?.found.length || 0 }}</b>
+      <div class="tool-field self-stretch">
+        <span>{{ l('matches') }} · {{ result?.found.length || 0 }}</span>
         <p v-if="error" class="bad">{{ l(error) }}</p>
-        <div v-else class="output code">
+        <div v-else class="output code flex-auto">
           <template v-for="(p, i) in parts" :key="i">
             {{ p.before }}
             <mark>{{ text.slice(p.start, p.end) || '∅' }}</mark>

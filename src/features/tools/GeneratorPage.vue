@@ -50,7 +50,7 @@ watch([fields, count, language, format], clear, { deep: true })
       >
         + {{ l('field') }}
       </button>
-      <div class="line">
+      <div class="line form-line">
         <label>
           {{ l('amount') }}
           <input type="number" min="1" max="10000" v-model="count" />

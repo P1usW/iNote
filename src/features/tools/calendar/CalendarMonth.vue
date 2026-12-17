@@ -37,45 +37,46 @@ function create(date: string) {
 </script>
 
 <template>
-  <div
-    ref="grid"
-    class="month-grid"
-    :style="{ gridTemplateRows: '32px repeat(' + rows + ', minmax(80px, 1fr))' }"
-  >
-    <div v-for="day in days.slice(0, 7)" :key="day.weekday" class="weekday">
-      {{ day.weekday }}
-    </div>
+  <div ref="grid" class="calendar-scroll">
     <div
-      v-for="day in days"
-      :key="day.date"
-      class="day-cell"
-      :class="{ outside: !day.inMonth }"
+      class="month-grid"
+      :style="{ gridTemplateRows: '32px repeat(' + rows + ', minmax(80px, 1fr))' }"
     >
-      <button
-        class="day-add"
-        :aria-label="t('calendar.addAt', { date: day.label })"
-        data-sound="dialog"
-        @click="create(day.date)"
+      <div v-for="day in days.slice(0, 7)" :key="day.weekday" class="weekday">
+        {{ day.weekday }}
+      </div>
+      <div
+        v-for="day in days"
+        :key="day.date"
+        class="day-cell"
+        :class="{ outside: !day.inMonth }"
       >
-        <span :aria-current="day.isToday ? 'date' : undefined">{{ day.number }}</span>
-        <Plus />
-      </button>
-      <EventCard
-        v-for="event in day.events.slice(0, shown(day))"
-        :key="event.id"
-        :event="event"
-        :date="day.date"
-        mode="month"
-        @click="edit(event)"
-      />
-      <button
-        v-if="day.events.length > shown(day)"
-        class="more-events"
-        data-sound="dialog"
-        @click="selected = day.date"
-      >
-        {{ t('calendar.more', { count: day.events.length - shown(day) }) }}
-      </button>
+        <button
+          class="day-add"
+          :aria-label="t('calendar.addAt', { date: day.label })"
+          data-sound="dialog"
+          @click="create(day.date)"
+        >
+          <span :aria-current="day.isToday ? 'date' : undefined">{{ day.number }}</span>
+          <Plus />
+        </button>
+        <EventCard
+          v-for="event in day.events.slice(0, shown(day))"
+          :key="event.id"
+          :event="event"
+          :date="day.date"
+          mode="month"
+          @click="edit(event)"
+        />
+        <button
+          v-if="day.events.length > shown(day)"
+          class="more-events"
+          data-sound="dialog"
+          @click="selected = day.date"
+        >
+          {{ t('calendar.more', { count: day.events.length - shown(day) }) }}
+        </button>
+      </div>
     </div>
   </div>
   <Dialog :open="!!agenda" @update:open="selected = ''">
@@ -106,9 +107,8 @@ function create(date: string) {
 
 <style scoped>
 .month-grid {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+  min-height: 100%;
+  overflow: clip;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   border: 1px solid var(--border);

@@ -61,7 +61,7 @@ function swap() {
               inputmode="decimal"
               :aria-label="pair[i]"
               class="number"
-              style="font-size: clamp(18px, 3vw, 32px)"
+              style="height: auto; font-size: clamp(18px, 3vw, 32px)"
               @input="update(i)"
             />
             <button :disabled="!values[i]" @click="copy(values[i])">

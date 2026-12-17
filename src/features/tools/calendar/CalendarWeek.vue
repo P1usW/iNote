@@ -42,7 +42,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="grid" class="week-scroll">
+  <div ref="grid" class="week-scroll calendar-scroll">
     <div class="week-grid" :style="gridStyle">
       <div class="week-head">
         <div />
@@ -114,12 +114,10 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.week-scroll {
-  overflow: auto;
+.week-grid {
+  overflow: clip;
   border-radius: 12px;
   border: 1px solid var(--border);
-  flex: 1;
-  min-height: 0;
 }
 .week-grid,
 .week-head {

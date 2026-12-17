@@ -7,6 +7,7 @@ import { useRecords } from './records'
 import { csv } from './devModel'
 import { totals, cents, localDate, type Transaction } from './lifeModel'
 import ToolPage from './ToolPage.vue'
+import CategoryIconPicker from './CategoryIconPicker.vue'
 
 interface Category {
   id: string
@@ -219,7 +220,7 @@ function exportRows() {
       </div>
       <details class="panel">
         <summary class="cursor-pointer">{{ l('settings') }}</summary>
-        <form class="line py-4" @submit.prevent="configure">
+        <form class="line form-line py-4" @submit.prevent="configure">
           <label>
             {{ l('opening') }}
             <input v-model="opening" inputmode="decimal" />
@@ -237,10 +238,19 @@ function exportRows() {
           </label>
           <button :disabled="cents(opening) === null">{{ l('save') }}</button>
         </form>
-        <form class="line" @submit.prevent="addCategory">
-          <input :placeholder="l('category')" required v-model.trim="cat.name" />
-          <input class="w-16" :aria-label="l('icon')" maxlength="5" v-model="cat.icon" />
-          <input type="color" :aria-label="l('color')" v-model="cat.color" />
+        <form class="line form-line" @submit.prevent="addCategory">
+          <label>
+            {{ l('category') }}
+            <input :placeholder="l('name')" required v-model.trim="cat.name" />
+          </label>
+          <div class="tool-field">
+            <span>{{ l('icon') }}</span>
+            <CategoryIconPicker v-model="cat.icon" />
+          </div>
+          <label>
+            {{ l('color') }}
+            <input type="color" v-model="cat.color" />
+          </label>
           <button :disabled="!cat.name">{{ l('add') }}</button>
         </form>
         <div v-for="c in custom.rows.value" :key="c.id" class="line row">

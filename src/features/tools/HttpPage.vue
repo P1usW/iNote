@@ -458,7 +458,7 @@ function duplicate() {
               :files="draft.mode === 'multipart'"
             />
           </template>
-          <div class="line">
+          <div class="line form-line">
             <label>
               {{ l('limit') }}
               <input type="number" v-model="draft.timeout" min="1" max="600" />

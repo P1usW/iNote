@@ -1,17 +1,14 @@
 .kit {
+  --control-height: 38px;
   width: min(100%, 1250px);
   margin: 0 auto;
-  overflow: auto;
   padding: clamp(16px, 3vw, 44px);
   display: flex;
   flex-direction: column;
   gap: 20px;
-  flex: 1;
-  min-height: 0;
   container-type: inline-size;
 }
 .kit > * {
-  flex-shrink: 0;
   min-width: 0;
 }
 .kit h1 {
@@ -26,6 +23,9 @@
 .kit .line {
   align-items: center;
   flex-wrap: wrap;
+}
+.kit .line.form-line {
+  align-items: flex-end;
 }
 .kit .stack,
 .kit .panel {
@@ -48,13 +48,18 @@
 .kit .fields {
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
 }
+.kit .fields > label {
+  align-self: end;
+}
 .kit .aside-grid {
   grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
 }
 .kit :where(.columns, .fields) > * {
   min-width: 0;
 }
-.kit :where(.panel, .line, .stack, .fields) > label {
+.kit .tool-field,
+.kit > label,
+.kit :where(.panel, .line, .stack, .fields, .columns) > label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -68,6 +73,40 @@
   align-items: center;
   cursor: pointer;
   color: var(--foreground);
+}
+@media not (forced-colors: active) {
+  .kit input[type='checkbox']:not([data-quiet] *) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--input);
+    border-radius: 5px;
+    background: var(--background);
+    cursor: pointer;
+    box-shadow: 0 1px 2px #0000000d;
+  }
+  .kit input[type='checkbox']:enabled:hover:not([data-quiet] *) {
+    border-color: var(--ring);
+  }
+  .kit input[type='checkbox']:checked:not([data-quiet] *) {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .kit input[type='checkbox']:checked:not([data-quiet] *)::before {
+    content: '';
+    width: 6px;
+    height: 10px;
+    border: solid var(--primary-foreground);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  .kit input[type='checkbox']:disabled:not([data-quiet] *) {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 .kit
   :where(
@@ -86,8 +125,10 @@
   font-size: 14px;
   font-weight: 400;
 }
+.kit :where(input:not([type='checkbox'], [type='radio']), select) {
+  height: var(--control-height);
+}
 .kit input[type='color'] {
-  height: 38px;
   min-width: 50px;
   padding: 4px;
 }
@@ -106,7 +147,7 @@
   font-size: 13px;
   tab-size: 2;
 }
-.kit :where(input, textarea):focus {
+.kit :where(input, textarea, select):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
@@ -115,7 +156,7 @@
   justify-content: center;
   align-items: center;
   gap: 7px;
-  min-height: 35px;
+  min-height: var(--control-height);
   padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid var(--border);

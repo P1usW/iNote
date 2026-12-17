@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { alphabet, password } from './universal'
 import { useKit } from './kit'
 import ToolPage from './ToolPage.vue'
+import ToolRange from './ToolRange.vue'
 
 const { l, copy } = useKit()
 const chars = ref(Object.values(alphabet))
@@ -40,17 +41,16 @@ watch([size, count, chars, excluded, similar], generate, { immediate: true, deep
 <template>
   <ToolPage>
     <div class="panel">
-      <div class="line">
+      <div class="line form-line">
         <label>
           {{ l('length') }}
           <input type="number" v-model="size" min="4" max="256" />
         </label>
-        <input
+        <ToolRange
           class="grow"
-          type="range"
-          min="4"
-          max="256"
-          v-model.number="size"
+          :min="4"
+          :max="256"
+          v-model="size"
           :aria-label="l('length')"
         />
         <label>

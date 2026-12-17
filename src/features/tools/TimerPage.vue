@@ -18,6 +18,7 @@ import {
 import { displayTime } from './clockModel'
 import { useKit } from './kit'
 import ToolPage from './ToolPage.vue'
+import ToolRange from './ToolRange.vue'
 
 const { l } = useKit()
 const route = useRoute()
@@ -84,7 +85,7 @@ function change() {
       </div>
       <div class="stack">
         <div v-if="timer" class="panel">
-          <div class="line">
+          <div class="line form-line">
             <label
               class="flex-1"
               v-for="(key, i) in ['hours', 'minutes', 'seconds']"
@@ -115,16 +116,10 @@ function change() {
             <input type="checkbox" v-model="prefs.sound" />
             {{ l('sound') }}
           </label>
-          <div v-if="prefs.sound" class="line">
+          <div v-if="prefs.sound" class="line form-line">
             <label class="grow">
               {{ l('loudness') }}
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step=".05"
-                v-model.number="prefs.volume"
-              />
+              <ToolRange :min="0" :max="1" :step="0.05" v-model="prefs.volume" />
             </label>
             <button @click="playMelody">{{ l('test') }}</button>
           </div>

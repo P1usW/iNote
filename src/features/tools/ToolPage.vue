@@ -11,12 +11,14 @@ const tool = computed(() => tools.find((item) => item.id === route.name))
 </script>
 
 <template>
-  <section class="kit">
-    <header v-if="tool" class="line">
-      <component :is="tool.icon" class="size-7 text-muted-foreground" />
-      <h1>{{ t(tool.label) }}</h1>
-      <slot name="actions" />
-    </header>
-    <slot />
+  <section class="tool-scroll min-h-0 flex-1 overflow-y-auto">
+    <div class="kit">
+      <header v-if="tool" class="line">
+        <component :is="tool.icon" class="size-7 text-muted-foreground" />
+        <h1>{{ t(tool.label) }}</h1>
+        <slot name="actions" />
+      </header>
+      <slot />
+    </div>
   </section>
 </template>

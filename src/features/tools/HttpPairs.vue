@@ -24,10 +24,13 @@ function file(p: Pair, event: Event) {
         v-model="row.value"
         :placeholder="l('value')"
       />
-      <label v-if="files">
-        {{ l('file') }}
-        <input type="file" class="w-48" @change="file(row, $event)" />
-      </label>
+      <input
+        v-if="files"
+        type="file"
+        class="w-48"
+        :aria-label="l('file')"
+        @change="file(row, $event)"
+      />
       <label>
         <input
           type="checkbox"

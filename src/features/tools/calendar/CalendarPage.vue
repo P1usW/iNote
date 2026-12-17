@@ -227,12 +227,23 @@ function refresh(start?: string) {
 
 <style scoped>
 .calendar-page {
+  --calendar-inset: clamp(14px, 2.4vw, 36px);
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  padding: clamp(14px, 2.4vw, 36px);
+  padding-top: var(--calendar-inset);
   gap: 18px;
+}
+.calendar-page header,
+.calendar-toolbar {
+  margin-inline: var(--calendar-inset);
+}
+.calendar-page :deep(.calendar-scroll) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--calendar-inset) var(--calendar-inset);
 }
 .calendar-page header,
 .calendar-toolbar,
