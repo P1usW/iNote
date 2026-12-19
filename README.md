@@ -51,7 +51,7 @@ The Windows x64 installer was built with the following toolchain. The versions i
 
 `npm ci` installs the project-local Tauri CLI 2.13.0, Vue 3.5.47, Vite 7.3.8, and TypeScript 5.9.3 from [package-lock.json](package-lock.json). Cargo uses [Cargo.lock](src-tauri/Cargo.lock) for the Rust dependencies, including Tauri 2.13.0. SQLite is bundled.
 
-For development on macOS or Linux, install the native dependencies for your platform. On Linux, `npm run tauri build` produces an AppImage and a Debian package under `src-tauri/target/release/bundle/`. Linux x86-64 release builds run on Ubuntu 22.04. [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/)
+For development on macOS or Linux, install the native dependencies for your platform. On Linux, `npm run tauri build` produces an AppImage and a Debian package under `src-tauri/target/release/bundle/`. Linux x86-64 release builds run on Ubuntu 22.04. The AppImage bundles GStreamer plugins from the build machine, so the GStreamer `base` and `good` plugin packages must be installed there for sound to work, and the build also needs `patchelf`. [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ## Run from source
 

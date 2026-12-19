@@ -51,7 +51,7 @@ iNote — настольное приложение для Markdown-замето
 
 Команда `npm ci` устанавливает в проект Tauri CLI 2.13.0, Vue 3.5.47, Vite 7.3.8 и TypeScript 5.9.3 по [package-lock.json](package-lock.json). Cargo берёт версии Rust-зависимостей из [Cargo.lock](src-tauri/Cargo.lock), в том числе Tauri 2.13.0. SQLite входит в сборку.
 
-Для разработки в macOS или Linux установите системные зависимости своей платформы. В Linux команда `npm run tauri build` создаёт AppImage и пакет Debian в `src-tauri/target/release/bundle/`. Релизные пакеты Linux x86-64 собираются на Ubuntu 22.04. [Системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/)
+Для разработки в macOS или Linux установите системные зависимости своей платформы. В Linux команда `npm run tauri build` создаёт AppImage и пакет Debian в `src-tauri/target/release/bundle/`. Релизные пакеты Linux x86-64 собираются на Ubuntu 22.04. AppImage включает плагины GStreamer со сборочной машины, поэтому для звука в ней должны быть установлены пакеты GStreamer `base` и `good`, а для сборки — `patchelf`. [Системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/)
 
 ## Запуск из исходного кода
 
