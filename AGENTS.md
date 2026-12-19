@@ -11,6 +11,7 @@ iNote хранит локальные Markdown-заметки, схемы, ди�
 - `npm run test:calendar` проверяет расчёт периодов, сортировку и размещение событий.
 - `npm run test:tools` проверяет модели личных инструментов, формулы, кодировки, суммы и повторение слов.
 - `npm run test:sequence` проверяет синтаксис примеров Mermaid в обеих локалях.
+- `npm run test:markdown` проверяет распознавание ссылки при вставке в Markdown.
 - `npm run format` применяет автоисправления ESLint, форматирует фронтенд через Prettier и Rust через rustfmt.
 - `npm run format:check` проверяет форматирование. `npm run lint` запускает ESLint и Clippy. Отдельно доступны `npm run lint:web` и `npm run lint:rust`.
 - `cargo test --manifest-path src-tauri/Cargo.toml` проверяет хранилище во временных каталогах.

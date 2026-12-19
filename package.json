@@ -16,6 +16,7 @@
     "test:calendar": "node --test tests/calendar.test.mjs",
     "test:tools": "node --test tests/tools.test.mjs",
     "test:sequence": "node --test tests/sequence.test.mjs",
+    "test:markdown": "node --test tests/markdown.test.mjs",
     "release": "node scripts/release.mjs",
     "tauri": "tauri",
     "lint": "npm run lint:web && npm run lint:rust",
