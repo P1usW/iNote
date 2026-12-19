@@ -13,7 +13,7 @@ pub const SEQUENCE: &str = ".mmd";
 pub const DIAGRAM: &str = ".inote.json";
 pub const BOARD: &str = ".todo.json";
 pub const EMPTY_GRAPH: &str =
-    r#"{"version":2,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
+    r#"{"version":3,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
 
 pub struct Folder {
     pub path: String,
@@ -52,10 +52,21 @@ pub fn valid_name(name: &str) -> Result<()> {
 
 pub fn suffix(name: &str) -> Result<&'static str> {
     valid_name(name)?;
-    [DIAGRAM, BOARD, MARKDOWN, SEQUENCE]
-        .into_iter()
-        .find(|s| name.ends_with(s) && name.len() > s.len())
-        .ok_or_else(|| anyhow::anyhow!("unknownFormat"))
+    [
+        DIAGRAM,
+        BOARD,
+        MARKDOWN,
+        SEQUENCE,
+        ".table.json",
+        ".mind.json",
+        ".canvas.json",
+        ".gantt.json",
+        ".erd.json",
+        ".slides.json",
+    ]
+    .into_iter()
+    .find(|s| name.ends_with(s) && name.len() > s.len())
+    .ok_or_else(|| anyhow::anyhow!("unknownFormat"))
 }
 
 pub fn checked(path: &Path) -> Result<()> {
@@ -178,13 +189,14 @@ pub fn validate_content(name: &str, content: &str) -> Result<()> {
     match suffix(name)? {
         MARKDOWN | SEQUENCE => return Ok(()),
         BOARD => return crate::board::validate(content),
-        _ => {}
+        DIAGRAM => {}
+        ext => return crate::documents::validate(ext, content),
     }
 
     let valid = || -> Option<()> {
         let graph: Value = serde_json::from_str(content).ok()?;
         let version = graph["version"].as_u64()?;
-        if !matches!(version, 1 | 2) {
+        if !matches!(version, 1..=3) {
             return None;
         }
 
@@ -208,18 +220,37 @@ pub fn validate_content(name: &str, content: &str) -> Result<()> {
                 "actor" | "client" | "externalService" | "worker" | "scheduler" | "apiGateway"
                 | "loadBalancer" | "cdn" | "dns" | "firewall" | "cache" | "objectStorage"
                 | "condition"
-                    if version == 2 =>
+                    if version >= 2 =>
                 {
                     endpoints.insert(id);
                 }
-                "group" if version == 2 && n.get("groupId").is_none() => {
+                "rectangle" | "circle" | "triangle" | "decision" | "terminator" | "inputOutput"
+                | "routerNode" | "switchNode" | "wifi" | "cloudNode" | "containerNode"
+                | "region" | "proxy" | "eventBus" | "microservice" | "desktop" | "mobile"
+                | "browser" | "imageNode"
+                    if version == 3 =>
+                {
+                    endpoints.insert(id);
+                    if kind == "imageNode"
+                        && (!crate::documents::image(n["src"].as_str()?)
+                            || !n["width"]
+                                .as_f64()
+                                .is_some_and(|x| (32.0..=2000.0).contains(&x)))
+                    {
+                        return None;
+                    }
+                }
+                "group" if version >= 2 && n.get("groupId").is_none() => {
                     groups.insert(id);
                 }
-                "text" if version == 2 => {}
+                "text" if version >= 2 => {}
                 _ => return None,
             }
 
-            if version == 2 {
+            if version >= 2 {
+                if n.get("link").is_some_and(|v| !v.is_string()) {
+                    return None;
+                }
                 if let Some(group) = n.get("groupId") {
                     referenced_groups.insert(group.as_str()?);
                 }
@@ -249,7 +280,7 @@ pub fn validate_content(name: &str, content: &str) -> Result<()> {
                 return None;
             }
 
-            if version == 2 {
+            if version >= 2 {
                 e["label"].as_str()?;
                 e["dashed"].as_bool()?;
                 e["bidirectional"].as_bool()?;

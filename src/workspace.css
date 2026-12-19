@@ -807,6 +807,48 @@ h2 {
 .diagram-block {
   position: relative;
 }
+.diagram-circle,
+.diagram-terminator {
+  border-radius: 50px;
+  padding: 20px;
+}
+.diagram-triangle,
+.diagram-decision,
+.diagram-inputOutput {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  isolation: isolate;
+}
+.diagram-triangle::before,
+.diagram-decision::before,
+.diagram-inputOutput::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, #449576 15%, var(--card));
+}
+.diagram-triangle::before {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.diagram-triangle {
+  padding: 62px 45px 11px;
+  width: 230px;
+}
+.diagram-decision::before {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.diagram-decision {
+  padding: 35px 48px;
+  width: 218px;
+}
+.diagram-inputOutput::before {
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+}
+.diagram-inputOutput {
+  padding: 14px 22px;
+}
 .diagram-database {
   border-radius: 50% / 12px;
   padding-top: 21px;

@@ -1,4 +1,4 @@
-mod catalog;
+pub(crate) mod catalog;
 mod personal;
 mod records;
 
@@ -49,6 +49,15 @@ impl Default for Settings {
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
     Bootstrap,
+    MarkOpened {
+        folder: String,
+        name: String,
+    },
+    TodaySummary {
+        date: String,
+        start: i64,
+        end: i64,
+    },
     ListRecords {
         kind: String,
     },
@@ -217,6 +226,22 @@ impl Store {
         )?;
 
         records::init(&db)?;
+        if !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='uid')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            db.execute_batch(
+                "BEGIN;
+          ALTER TABLE items ADD COLUMN uid TEXT;
+          ALTER TABLE items ADD COLUMN opened INTEGER;
+          UPDATE items SET uid=lower(hex(randomblob(16))) WHERE name!='';
+          CREATE UNIQUE INDEX item_uid ON items(profile,uid);
+          CREATE TRIGGER item_identity AFTER INSERT ON items WHEN NEW.name!='' AND NEW.uid IS NULL
+          BEGIN UPDATE items SET uid=lower(hex(randomblob(16))) WHERE rowid=NEW.rowid; END;
+          COMMIT;",
+            )?;
+        }
         let has_preferences: bool = db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='preferences')",
             [],
@@ -323,6 +348,7 @@ impl Store {
 
         match req {
             Request::Bootstrap => self.snapshot(),
+            Request::TodaySummary { date, start, end } => self.today_summary(&date, start, end),
             Request::ListRecords { kind } => self.list_records(&kind),
             Request::SaveRecord { kind, row } => self.save_record(&kind, row),
             Request::DeleteRecord { kind, id } => self.delete_record(&kind, &id),
@@ -424,6 +450,17 @@ impl Store {
 
                 match request {
                     Request::List => result = json!(catalog.list()?),
+                    Request::MarkOpened { folder, name } => {
+                        files::item_path(&root, &folder, Some(&name))?;
+                        let now = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)?
+                            .as_millis() as i64;
+                        tx.execute(
+                            "UPDATE items SET opened=? WHERE profile=? AND folder=? AND name=?",
+                            params![now, profile, folder, name],
+                        )?;
+                        result = json!(now);
+                    }
                     Request::Properties { folder, name } => {
                         result = catalog.properties(&folder, name.as_deref())?;
                     }
@@ -482,7 +519,7 @@ impl Store {
                                 .starts_with(self.directory.parent().unwrap().canonicalize()?),
                             "invalidPath"
                         );
-                        result = json!(archive::export_folder(&root, folder, downloads)?);
+                        result = json!(archive::export_folder(&catalog, folder, downloads)?);
                     }
                     Request::CreateFolder { parent, name } => {
                         let dir = files::directory(&root, parent.as_deref())?;
@@ -519,9 +556,9 @@ impl Store {
 
                         if matches!(request, Request::ImportZip) {
                             catalog.list()?;
-                            archive::import(&root, path)?;
+                            archive::import(&catalog, path)?;
                         } else {
-                            archive::export(&root, path)?;
+                            archive::export(&catalog, path)?;
                         }
 
                         result = json!(true);
@@ -535,7 +572,10 @@ impl Store {
                             }
                             files::DIAGRAM => files::EMPTY_GRAPH.to_owned(),
                             files::SEQUENCE => "sequenceDiagram".to_owned(),
-                            _ => String::new(),
+                            files::MARKDOWN => String::new(),
+                            _ => {
+                                crate::documents::initial(ext, &Self::read_settings(&tx)?.language)
+                            }
                         };
 
                         catalog.record_new(&folder, &name)?;

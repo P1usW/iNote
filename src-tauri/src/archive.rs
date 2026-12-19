@@ -1,5 +1,6 @@
-use crate::files;
+use crate::{files, store::catalog::Catalog};
 use anyhow::{ensure, Result};
+use std::collections::HashMap;
 use std::{
     fs,
     io::{Read, Write},
@@ -8,14 +9,14 @@ use std::{
 use tempfile::NamedTempFile;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
-pub fn export(root: &Path, path: &Path) -> Result<()> {
-    let temp = write_zip(root, None, path.parent().unwrap())?;
+pub fn export(catalog: &Catalog<'_>, path: &Path) -> Result<()> {
+    let temp = write_zip(catalog, None, path.parent().unwrap())?;
     temp.persist(path)?;
     Ok(())
 }
 
-pub fn export_folder(root: &Path, name: String, downloads: &Path) -> Result<String> {
-    let mut temp = write_zip(root, Some(&name), downloads)?;
+pub fn export_folder(catalog: &Catalog<'_>, name: String, downloads: &Path) -> Result<String> {
+    let mut temp = write_zip(catalog, Some(&name), downloads)?;
     let name = files::basename(&name);
     let mut index = 1;
     loop {
@@ -35,7 +36,36 @@ pub fn export_folder(root: &Path, name: String, downloads: &Path) -> Result<Stri
     }
 }
 
-fn write_zip(root: &Path, start: Option<&str>, destination: &Path) -> Result<NamedTempFile> {
+fn linked(name: &str) -> bool {
+    name.ends_with(files::DIAGRAM) || name.ends_with(".canvas.json")
+}
+
+// Portable references are paths inside this archive only. Never resolve them on disk.
+fn rewrite(content: &str, refs: &HashMap<String, String>) -> Result<String> {
+    if !content.contains("\"link\"") {
+        return Ok(content.to_owned());
+    }
+    let mut value: serde_json::Value = serde_json::from_str(content)?;
+    for key in ["nodes", "objects"] {
+        if let Some(nodes) = value.get_mut(key).and_then(serde_json::Value::as_array_mut) {
+            for n in nodes {
+                if let Some(link) = n["link"].as_str().filter(|s| !s.is_empty()) {
+                    n["link"] = serde_json::Value::String(
+                        refs.get(link).cloned().unwrap_or_else(|| "missing".into()),
+                    );
+                }
+            }
+        }
+    }
+    Ok(value.to_string())
+}
+
+fn write_zip(
+    catalog: &Catalog<'_>,
+    start: Option<&str>,
+    destination: &Path,
+) -> Result<NamedTempFile> {
+    let root = catalog.root;
     let mut temp = NamedTempFile::new_in(destination)?;
 
     {
@@ -44,11 +74,27 @@ fn write_zip(root: &Path, start: Option<&str>, destination: &Path) -> Result<Nam
 
         let offset = start.and_then(files::parent).map_or(0, |p| p.len() + 1);
 
-        for folder in files::tree(root, start)? {
+        let tree = files::tree(root, start)?;
+        let mut refs = HashMap::new();
+        for folder in &tree {
+            for name in &folder.documents {
+                catalog.metadata(&folder.path, name)?;
+                refs.insert(
+                    catalog.identity(&folder.path, name)?.0,
+                    format!("zip:{}/{}", &folder.path[offset..], name),
+                );
+            }
+        }
+        for folder in tree {
             let relative = &folder.path[offset..];
             zip.add_directory(format!("{relative}/"), opts)?;
             for name in folder.documents {
                 zip.start_file(format!("{relative}/{name}"), opts)?;
+                if linked(&name) {
+                    let text = fs::read_to_string(root.join(&folder.path).join(&name))?;
+                    zip.write_all(rewrite(&text, &refs)?.as_bytes())?;
+                    continue;
+                }
                 std::io::copy(
                     &mut fs::File::open(root.join(&folder.path).join(name))?,
                     &mut zip,
@@ -63,7 +109,10 @@ fn write_zip(root: &Path, start: Option<&str>, destination: &Path) -> Result<Nam
     Ok(temp)
 }
 
-pub fn import(root: &Path, path: &Path) -> Result<()> {
+pub fn import(catalog: &Catalog<'_>, path: &Path) -> Result<()> {
+    let root = catalog.root;
+    let mut refs = HashMap::new();
+    let mut pending = Vec::new();
     let mut zip = ZipArchive::new(fs::File::open(path)?)?;
     ensure!(zip.len() <= 20000, "archiveSize");
 
@@ -79,7 +128,7 @@ pub fn import(root: &Path, path: &Path) -> Result<()> {
             "invalidArchive"
         );
 
-        let raw = entry.name();
+        let raw = entry.name().to_owned();
         ensure!(!raw.contains("//") && !raw.contains('\\'), "invalidArchive");
         let (folders, document) = if entry.is_dir() {
             (raw.trim_end_matches('/'), None)
@@ -120,11 +169,24 @@ pub fn import(root: &Path, path: &Path) -> Result<()> {
             index += 1;
         }
 
+        let target = output.file_name().unwrap().to_str().unwrap();
+        catalog.record_new(folders, target)?;
+        refs.insert(
+            format!("zip:{folders}/{name}"),
+            catalog.identity(folders, target)?.0,
+        );
+        if linked(&name) {
+            pending.push(output.clone());
+        }
         let mut out = fs::File::create_new(output)?;
         out.write_all(content.as_bytes())?;
         out.sync_all()?;
     }
 
+    for path in pending {
+        let text = rewrite(&fs::read_to_string(&path)?, &refs)?;
+        files::write(&path, &text, false)?;
+    }
     files::replace(root, staged)
 }
 

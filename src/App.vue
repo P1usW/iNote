@@ -8,6 +8,7 @@ import StartupPage from './ui/StartupPage.vue'
 import { useDesktopWindow } from './ui/useDesktopWindow'
 import { useUiSounds } from './ui/sounds'
 import ClockWidget from './features/tools/ClockWidget.vue'
+import PersonalWidgets from './features/tools/PersonalWidgets.vue'
 
 useDesktopWindow()
 useAppUpdates()
@@ -25,6 +26,7 @@ useUiSounds()
       <StartupPage v-else />
     </RouterView>
     <ClockWidget />
+    <PersonalWidgets />
   </div>
   <AppFeedback />
 </template>

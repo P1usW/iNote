@@ -3,7 +3,14 @@
   min-height: 0;
   flex-direction: column;
 }
+.board-filters {
+  max-height: 24vh;
+  overflow: auto;
+}
 .board-tab-list {
+  max-width: calc(100% - 32px);
+  overflow-x: auto;
+  justify-content: flex-start;
   align-self: flex-start;
   margin: 0 26px 8px;
 }

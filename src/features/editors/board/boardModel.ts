@@ -1,4 +1,5 @@
 import { computed, reactive } from 'vue'
+import { canBlock, type Task, overdue } from '../studio/planModel'
 
 export const taskTypes = ['task', 'bug', 'feature', 'improvement', 'story'] as const
 export const priorities = ['low', 'normal', 'high', 'critical'] as const
@@ -23,7 +24,8 @@ export interface Activity {
   at: number
   value: string
 }
-export interface Card {
+export interface Card extends Task {
+  tags: string[]
   number: number
   title: string
   description: string
@@ -43,7 +45,8 @@ export interface Link {
   target: number
 }
 interface Board {
-  version: 2
+  version: 3
+  tags: { id: string; name: string; color: string }[]
   backlog: Card[]
   nextNumber: number
   columns: Column[]
@@ -51,11 +54,54 @@ interface Board {
 }
 
 export function useBoard(initial: string, author: string) {
-  const parsed: Board | (Omit<Board, 'version' | 'backlog'> & { version: 1 }) =
-    JSON.parse(initial)
-  const board = reactive<Board>(
-    parsed.version === 1 ? { ...parsed, version: 2, backlog: [] } : parsed,
-  )
+  const parsed: Board = JSON.parse(initial)
+  const board = reactive<Board>({
+    ...parsed,
+    version: 3,
+    tags: parsed.tags ?? [],
+    backlog: parsed.backlog ?? [],
+  })
+
+  for (const card of [...board.backlog, ...board.columns.flatMap((c) => c.cards)]) {
+    card.tags ??= []
+    card.parent ??= 0
+  }
+
+  const filters = reactive({
+    search: '',
+    kind: '',
+    priority: '',
+    tag: '',
+    from: '',
+    to: '',
+    late: false,
+    sort: '',
+  })
+
+  function visible(cards: Card[]) {
+    const f = filters
+    const list = cards.filter(
+      (c) =>
+        (!f.search || c.title.toLowerCase().includes(f.search.toLowerCase())) &&
+        (!f.kind || c.kind === f.kind) &&
+        (!f.priority || c.priority === f.priority) &&
+        (!f.tag || c.tags.includes(f.tag)) &&
+        (!f.late || overdue(c)) &&
+        (!f.from || (c.due ?? '') >= f.from) &&
+        (!f.to || (!!c.due && c.due <= f.to)),
+    )
+
+    if (f.sort === 'priority') {
+      list.sort((a, b) => priorities.indexOf(b.priority) - priorities.indexOf(a.priority))
+    }
+
+    if (f.sort === 'due') {
+      list.sort((a, b) => (a.due || 'z').localeCompare(b.due || 'z'))
+    }
+
+    return list
+  }
+
   const byNumber = computed(() => {
     const index = new Map<number, { card: Card; column: Column | null }>()
 
@@ -108,6 +154,8 @@ export function useBoard(initial: string, author: string) {
   function addCard(column: Column | null, fields: NewCard) {
     const card: Card = {
       number: board.nextNumber++,
+      tags: [],
+      parent: 0,
       ...fields,
       activity: [],
     }
@@ -181,6 +229,7 @@ export function useBoard(initial: string, author: string) {
   function connect(card: Card, other: Card, kind: Relation) {
     if (
       card.number === other.number ||
+      (kind === 'blocks' && !canBlock(board.links, card.number, other.number)) ||
       board.links.some(
         (link) =>
           (link.source === card.number && link.target === other.number) ||
@@ -208,6 +257,8 @@ export function useBoard(initial: string, author: string) {
   return {
     board,
     byNumber,
+    filters,
+    visible,
     record,
     addColumn,
     reorderColumn,

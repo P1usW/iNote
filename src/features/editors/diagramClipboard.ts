@@ -16,7 +16,12 @@ import {
 
 type Fragment = { nodes: Block[]; edges: Wire[] }
 const prefix = 'iNote/diagram-selection/1\n'
-const kinds = new Set<string>([...Object.values(palette).flat(), 'text', 'group'])
+const kinds = new Set<string>([
+  ...Object.values(palette).flat(),
+  'text',
+  'group',
+  'imageNode',
+])
 let localCopy = ''
 let localOnly = false
 let pendingWrite = Promise.resolve()
@@ -90,6 +95,13 @@ function isBlock(value: Block) {
     typeof value.id === 'string' &&
     value.id.length > 0 &&
     kinds.has(value.kind) &&
+    (value.link === undefined || typeof value.link === 'string') &&
+    (value.kind !== 'imageNode' ||
+      (typeof value.src === 'string' &&
+        /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value.src) &&
+        typeof value.width === 'number' &&
+        value.width >= 32 &&
+        value.width <= 2000)) &&
     (value.textStyle === undefined ||
       (value.kind === 'text' && isTextStyle(value.textStyle))) &&
     typeof value.label === 'string' &&

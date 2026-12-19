@@ -3,7 +3,7 @@ import { api, type Folder } from '@/api'
 import { active, session } from '@/features/profiles/session'
 import { indexFolders } from './folderModel'
 
-const folders = ref<Folder[]>([])
+export const folders = ref<Folder[]>([])
 
 export const folderIndex = computed(() =>
   indexFolders(folders.value, session.value.settings.language),

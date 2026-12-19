@@ -8,13 +8,33 @@ import {
 
 export const palette = {
   participants: ['actor', 'client', 'service', 'externalService', 'worker', 'scheduler'],
-  network: ['apiGateway', 'loadBalancer', 'cdn', 'dns', 'firewall'],
+  network: [
+    'apiGateway',
+    'loadBalancer',
+    'cdn',
+    'dns',
+    'firewall',
+    'switchNode',
+    'routerNode',
+    'wifi',
+  ],
+  geometry: ['rectangle', 'circle', 'triangle'],
+  flowchart: ['decision', 'terminator', 'inputOutput'],
+  infrastructure: [
+    'cloudNode',
+    'containerNode',
+    'region',
+    'proxy',
+    'eventBus',
+    'microservice',
+  ],
+  interfaces: ['desktop', 'mobile', 'browser'],
   data: ['database', 'queue', 'cache', 'objectStorage'],
   logic: ['condition'],
 } as const
 
 export type ComponentKind = (typeof palette)[keyof typeof palette][number]
-export type Kind = ComponentKind | 'text' | 'group'
+export type Kind = ComponentKind | 'text' | 'group' | 'imageNode'
 export const textFonts = {
   Inter: 'inherit',
   Arial: 'Arial, sans-serif',
@@ -33,7 +53,15 @@ export type TextStyle = {
 }
 export const defaultTextStyle: TextStyle = { font: 'Inter', size: 'M', align: 'left' }
 
-type BlockData = { kind: Kind; label: string; groupId?: string; textStyle?: TextStyle }
+type BlockData = {
+  kind: Kind
+  label: string
+  groupId?: string
+  textStyle?: TextStyle
+  src?: string
+  width?: number
+  link?: string
+}
 export type Block = BlockData & { id: string; x: number; y: number }
 export type FlowNode = Node<BlockData, 'block'>
 export type WireStyle = { dashed: boolean; bidirectional: boolean }
@@ -46,7 +74,7 @@ export type Wire = {
 export type FlowEdge = Edge<WireStyle> & { label: string; data: WireStyle }
 
 interface Diagram {
-  version: 2
+  version: 2 | 3
   nodes: Block[]
   edges: Wire[]
   viewport: Viewport
@@ -61,12 +89,23 @@ interface LegacyDiagram {
   viewport: Viewport
 }
 
-export function makeNode({ id, x, y, kind, label, groupId, textStyle }: Block): FlowNode {
+export function makeNode({
+  id,
+  x,
+  y,
+  kind,
+  label,
+  groupId,
+  textStyle,
+  src,
+  width,
+  link,
+}: Block): FlowNode {
   return {
     id,
     type: 'block',
     position: { x, y },
-    data: { kind, label, groupId, textStyle },
+    data: { kind, label, groupId, textStyle, src, width, link },
     style: kind === 'group' ? { pointerEvents: 'none' } : undefined,
     zIndex: kind === 'group' ? -1 : 0,
     connectable: kind !== 'group' && kind !== 'text',
@@ -143,7 +182,7 @@ export function serializeDiagram(
   edges: FlowEdge[],
   viewport: Viewport,
 ) {
-  const graph: Diagram = { version: 2, ...diagramElements(nodes, edges), viewport }
+  const graph: Diagram = { version: 3, ...diagramElements(nodes, edges), viewport }
 
   return JSON.stringify(graph)
 }

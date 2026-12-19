@@ -23,6 +23,10 @@ export type ToolId =
   | 'finance'
   | 'contacts'
   | 'cards'
+  | 'today'
+  | 'timeTracking'
+  | 'library'
+  | 'typing'
 export interface CalendarEvent {
   id: string
   title: string
@@ -54,6 +58,8 @@ export interface FolderPreferences {
   sort: 'name' | 'date'
 }
 export interface DocumentEntry {
+  uid: string
+  openedAt: number | null
   name: string
   createdAt: number | null
   size: number
@@ -106,6 +112,14 @@ type FileAction =
   | { op: 'renameDocument'; folder: string; name: string; to: string }
   | { op: 'save'; folder: string; name: string; content: string }
 
+export function api(
+  profile: string,
+  request: { op: 'todaySummary'; date: string; start: number; end: number },
+): Promise<import('./features/tools/activityModel').Summary>
+export function api(
+  profile: string,
+  request: { op: 'markOpened'; folder: string; name: string },
+): Promise<number>
 export function api<T extends Item>(
   profile: string,
   request: { op: 'listRecords'; kind: RecordKind },
@@ -161,6 +175,12 @@ export function openLink(url: string): Promise<void> {
 }
 
 export const documentKinds = {
+  '.table.json': { label: 'table', create: 'table' },
+  '.mind.json': { label: 'mind', create: 'mind' },
+  '.canvas.json': { label: 'canvas', create: 'canvas' },
+  '.gantt.json': { label: 'gantt', create: 'gantt' },
+  '.erd.json': { label: 'erd', create: 'erd' },
+  '.slides.json': { label: 'slides', create: 'slides' },
   '.md': { label: 'note', create: 'newNote' },
   '.inote.json': { label: 'diagram', create: 'newDiagram' },
   '.todo.json': { label: 'board', create: 'newBoard' },

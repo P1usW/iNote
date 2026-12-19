@@ -10,7 +10,8 @@ import { folderIndex, loadFolders } from '@/features/workspace/folders'
 import { activeDocument } from '@/features/editors/useDocument'
 import { busy, dismissFeedback, error, report } from '@/ui/feedback'
 import { prompt } from '@/ui/pageActions'
-import { homeRoute } from './navigation'
+import { todayPrefs, initialPrefs } from './features/tools/personal'
+import { homeRoute, personalRoute } from './navigation'
 import { tools } from '@/features/tools/registry'
 import { flushDraft } from '@/features/tools/drafts'
 
@@ -75,10 +76,11 @@ export const router = createRouter({
 })
 
 let startup: Promise<void> | undefined
+let initializedProfile: string | null = null
 
 export const pendingRoute = shallowRef<RouteLocationNormalized | null>(null)
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
   if (busy.value) {
     return false
   }
@@ -105,8 +107,35 @@ router.beforeEach(async (to) => {
     return true
   }
 
-  if (!active.value) {
+  const profile = active.value
+
+  if (!profile) {
+    initializedProfile = null
+    todayPrefs.value = initialPrefs()
+
     return to.name === 'login' || { name: 'login' }
+  }
+
+  if (initializedProfile !== profile) {
+    const prefs = await api<ReturnType<typeof initialPrefs>>(profile, {
+      op: 'listRecords',
+      kind: 'today_preferences',
+    }).catch(report)
+
+    if (active.value !== profile) {
+      return false
+    }
+
+    todayPrefs.value = prefs?.[0] ?? initialPrefs()
+    initializedProfile = profile
+
+    // Only choose a landing page at sign-in. Preserve explicit deep links.
+    if (
+      todayPrefs.value.auto &&
+      (from.name === 'login' || to.name === 'home' || to.name === 'login')
+    ) {
+      return personalRoute('today')
+    }
   }
 
   if (to.name === 'login' || to.name === 'home') {
@@ -187,6 +216,23 @@ router.afterEach((to, from, failure) => {
   activeDocument.close()
 
   if (to.name === 'document') {
+    const profile = String(to.params.profile)
+    const folder = String(to.params.folder)
+    const name = String(to.params.name)
+
+    api(profile, { op: 'markOpened', folder, name })
+      .then((at) => {
+        if (active.value === profile) {
+          const doc = folderIndex.value.byPath
+            .get(folder)
+            ?.documents.find((d) => d.name === name)
+
+          if (doc) {
+            doc.openedAt = at
+          }
+        }
+      })
+      .catch(report)
     activeDocument.activate(
       {
         profile: String(to.params.profile),

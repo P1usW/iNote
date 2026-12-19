@@ -14,7 +14,7 @@ pub fn initial(language: &str) -> String {
         .map(|(id, name)| json!({ "id": id, "name": name, "cards": [] }))
         .collect::<Vec<_>>();
 
-    json!({ "version": 2, "nextNumber": 1, "columns": columns, "backlog": [], "links": [] })
+    json!({ "version": 3, "nextNumber": 1, "columns": columns, "backlog": [], "links": [],"tags":[] })
         .to_string()
 }
 
@@ -91,10 +91,48 @@ pub fn validate(content: &str) -> Result<()> {
     let board: Board =
         serde_json::from_str(content).map_err(|_| anyhow::anyhow!("invalidBoard"))?;
     ensure!(
-        matches!((board.version, &board.backlog), (1, None) | (2, Some(_)))
-            && (1..=9_007_199_254_740_991).contains(&board.next_number),
+        matches!(
+            (board.version, &board.backlog),
+            (1, None) | (2 | 3, Some(_))
+        ) && (1..=9_007_199_254_740_991).contains(&board.next_number),
         "invalidBoard"
     );
+    if board.version == 3 {
+        let v: serde_json::Value = serde_json::from_str(content)?;
+        let mut tags = HashSet::new();
+        for tag in v["tags"]
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("invalidBoard"))?
+        {
+            ensure!(
+                tag["id"]
+                    .as_str()
+                    .is_some_and(|id| !id.is_empty() && tags.insert(id))
+                    && tag["name"].is_string()
+                    && tag["color"].is_string(),
+                "invalidBoard"
+            );
+        }
+        let cards = v["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|c| c["cards"].as_array().unwrap())
+            .chain(v["backlog"].as_array().unwrap())
+            .collect::<Vec<_>>();
+        ensure!(
+            crate::documents::hierarchy(&cards)
+                && cards
+                    .iter()
+                    .all(|c| c
+                        .get("tags")
+                        .is_none_or(|a| a.as_array().is_some_and(|items| items
+                            .iter()
+                            .all(|id| id.as_str().is_some_and(|id| tags.contains(id)))))),
+            "invalidBoard"
+        );
+    }
+
     let mut columns = HashSet::new();
     let mut numbers = HashSet::new();
 

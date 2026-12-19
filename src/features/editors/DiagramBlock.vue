@@ -7,6 +7,8 @@ import { textFonts, textSizes, type Kind, type TextStyle } from './diagramModel'
 
 defineProps<{
   kind: Kind
+  src?: string
+  width?: number
   label: string
   selected: boolean
   editing: boolean
@@ -67,6 +69,16 @@ function rename(event: Event) {
     <span v-else :class="{ 'text-placeholder': !label }">
       {{ label || t('textPlaceholder') }}
     </span>
+  </div>
+  <div
+    v-else-if="kind === 'imageNode'"
+    class="diagram-block"
+    :class="{ selected }"
+    :style="{ width: width + 'px', padding: 0 }"
+  >
+    <Handle type="target" :position="Position.Left" />
+    <img :src="src" :alt="label" draggable="false" style="width: 100%" />
+    <Handle type="source" :position="Position.Right" />
   </div>
   <div v-else class="diagram-block" :class="['diagram-' + kind, { selected }]">
     <Handle type="target" :position="Position.Left" />

@@ -8,7 +8,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { user } from '@/features/profiles/session'
 import { documentRoute } from '@/navigation'
 import { ask } from '@/ui/pageActions'
-import { useBoard, type Column, type NewCard } from './boardModel'
+import { useBoard, type Column, type NewCard, taskTypes, priorities } from './boardModel'
+import { words as w } from '@/i18n'
+import GanttView from '../studio/GanttView.vue'
+import { overdue } from '../studio/planModel'
+import BoardCalendar from './BoardCalendar.vue'
 import CreateCardDialog from './CreateCardDialog.vue'
 import CardDetail from './CardDetail.vue'
 import CardBadge from './CardBadge.vue'
@@ -20,9 +24,14 @@ const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [content: string] }>()
 const { t } = useI18n()
 const route = useRoute()
+const cryptoId = () => crypto.randomUUID()
 const router = useRouter()
 const model = useBoard(props.initial, user.value!.login)
-const { board, byNumber } = model
+const { board, byNumber, filters: f, visible } = model
+const allTasks = computed(() => Array.from(byNumber.value.values(), (x) => x.card))
+const tasks = computed(() => visible(allTasks.value))
+const filtering = ref(false)
+const filtered = computed(() => Object.values(f).some(Boolean))
 const creation = ref<{ column: Column | null } | null>(null)
 
 watch(
@@ -34,7 +43,12 @@ watch(
 const tab = computed(() => {
   const view = route.query.view
 
-  return view === 'backlog' || view === 'settings' ? view : 'board'
+  return view === 'backlog' ||
+    view === 'settings' ||
+    view === 'calendar' ||
+    view === 'gantt'
+    ? view
+    : 'board'
 })
 const selected = computed(() => byNumber.value.get(Number(route.query.card)))
 const detail = ref<InstanceType<typeof CardDetail>>()
@@ -186,8 +200,74 @@ function drop(event: DragEvent, column: Column) {
     <TabsList class="board-tab-list" :aria-label="t('board')">
       <TabsTrigger value="board">{{ t('board') }}</TabsTrigger>
       <TabsTrigger value="backlog">{{ t('todo.backlog') }}</TabsTrigger>
+      <TabsTrigger value="calendar">{{ w.calendar }}</TabsTrigger>
+      <TabsTrigger value="gantt">{{ w.gantt }}</TabsTrigger>
       <TabsTrigger value="settings">{{ t('todo.boardSettings') }}</TabsTrigger>
     </TabsList>
+    <div v-if="tab !== 'settings'" class="studio-bar text-xs board-filters">
+      <input v-model="f.search" style="width: 145px" :placeholder="w.search" />
+      <button :class="{ active: filtering || filtered }" @click="filtering = !filtering">
+        {{ w.filter }} · {{ tasks.length }} / {{ allTasks.length }}
+      </button>
+      <template v-if="filtering">
+        <select v-model="f.kind">
+          <option value="">{{ w.kind }}</option>
+          <option v-for="k in taskTypes" :key="k" :value="k">{{ t('todo.' + k) }}</option>
+        </select>
+        <select v-model="f.priority">
+          <option value="">{{ t('todo.priority') }}</option>
+          <option v-for="p in priorities" :key="p" :value="p">
+            {{ t('todo.' + p) }}
+          </option>
+        </select>
+        <select v-model="f.tag">
+          <option value="">{{ w.tags }}</option>
+          <option v-for="tag in board.tags" :key="tag.id" :value="tag.id">
+            {{ tag.name }}
+          </option>
+        </select>
+        <select v-model="f.sort">
+          <option value="">{{ w.sort }}</option>
+          <option value="priority">{{ t('todo.priority') }}</option>
+          <option value="due">{{ w.to }}</option>
+        </select>
+        <input v-model="f.from" :aria-label="w.from" type="date" />
+        –
+        <input v-model="f.to" :aria-label="w.to" type="date" />
+        <label>
+          <input v-model="f.late" type="checkbox" />
+          {{ w.overdue }}
+        </label>
+        <button
+          @click="
+            Object.assign(f, {
+              search: '',
+              kind: '',
+              priority: '',
+              tag: '',
+              from: '',
+              to: '',
+              late: false,
+              sort: '',
+            })
+          "
+        >
+          {{ w.reset }}
+        </button>
+      </template>
+    </div>
+    <TabsContent value="calendar" class="min-h-0 flex-1 overflow-auto">
+      <BoardCalendar :tasks="tasks" @open="open" />
+    </TabsContent>
+    <TabsContent value="gantt" class="min-h-0 flex-1 flex flex-col">
+      <GanttView
+        board
+        :tasks="tasks"
+        :all-tasks="allTasks"
+        :links="board.links"
+        @open="open"
+      />
+    </TabsContent>
     <TabsContent value="board" class="todo-board">
       <section
         v-for="column in board.columns"
@@ -198,7 +278,7 @@ function drop(event: DragEvent, column: Column) {
       >
         <header class="todo-column-heading">
           <h2>{{ column.name }}</h2>
-          <span class="todo-count">{{ column.cards.length }}</span>
+          <span class="todo-count">{{ visible(column.cards).length }}</span>
           <Button
             size="icon-xs"
             variant="ghost"
@@ -210,7 +290,7 @@ function drop(event: DragEvent, column: Column) {
         </header>
         <div class="todo-stack">
           <button
-            v-for="card in column.cards"
+            v-for="card in visible(column.cards)"
             :key="card.number"
             type="button"
             class="todo-card"
@@ -229,6 +309,18 @@ function drop(event: DragEvent, column: Column) {
             <span class="todo-badges">
               <CardBadge :value="card.kind" />
               <CardBadge :value="card.priority" />
+              <span
+                v-for="tag in board.tags.filter((a) => card.tags.includes(a.id))"
+                :key="tag.id"
+                :style="{ color: tag.color }"
+              >
+                ● {{ tag.name }}
+              </span>
+              <small :class="{ 'text-destructive': overdue(card) }">
+                {{ card.start }} {{ card.due ? '→ ' + card.due : '' }}
+                {{ card.done ? '✓' : card.progress ? card.progress + '%' : '' }}
+                {{ card.parent ? '↳ #' + card.parent : '' }}
+              </small>
             </span>
           </button>
           <div
@@ -258,6 +350,30 @@ function drop(event: DragEvent, column: Column) {
     </TabsContent>
     <TabsContent value="settings" class="board-list-page">
       <BoardSettings :model="model" @edit="editColumn" />
+      <h2 class="mt-5">{{ w.tags }}</h2>
+      <div v-for="tag in board.tags" :key="tag.id" class="studio-bar">
+        <input v-model="tag.color" type="color" />
+        <input v-model="tag.name" />
+        <button
+          @click="
+            () => {
+              board.tags.splice(board.tags.indexOf(tag), 1)
+              byNumber.forEach(
+                (e) => (e.card.tags = e.card.tags.filter((a) => a !== tag.id)),
+              )
+              f.tag = ''
+            }
+          "
+        >
+          {{ w.remove }}
+        </button>
+      </div>
+      <Button
+        class="mt-3"
+        @click="board.tags.push({ id: cryptoId(), color: '#419579', name: w.tags })"
+      >
+        + {{ w.add }}
+      </Button>
     </TabsContent>
     <CreateCardDialog v-if="creation" @create="createCard" @close="creation = null" />
   </Tabs>

@@ -94,6 +94,10 @@ impl Store {
                     | "finance"
                     | "contacts"
                     | "cards"
+                    | "today"
+                    | "timeTracking"
+                    | "library"
+                    | "typing"
             ),
             "unknownTool"
         );

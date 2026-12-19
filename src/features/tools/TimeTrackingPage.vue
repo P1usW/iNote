@@ -1,0 +1,346 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useIntervalFn } from '@vueuse/core'
+import { words as w } from '@/i18n'
+import { run } from '@/ui/feedback'
+import { active } from '../profiles/session'
+import { useRecords } from './records'
+import { useKit } from './kit'
+import { csv } from './devModel'
+import { paused, recovered, running } from './personal'
+import {
+  duration,
+  overlap,
+  rangeFor,
+  stamp,
+  type Interval,
+  type Project,
+} from './activityModel'
+import ToolPage from './ToolPage.vue'
+
+const { download, confirmRemove } = useKit()
+const profile = active.value
+const newId = () => crypto.randomUUID()
+const projects = useRecords<Project>('time_projects')
+const entries = useRecords<Interval>('time_entries')
+const now = ref(Date.now())
+
+useIntervalFn(() => {
+  now.value = Date.now()
+}, 1000)
+const tabs = ['counter', 'history', 'stats'] as const
+const tab = ref<(typeof tabs)[number]>('counter')
+const selected = ref('')
+const notes = ref('')
+const available = computed(() => projects.rows.value.filter((p) => !p.archived))
+const project = computed(
+  () => available.value.find((p) => p.id === selected.value) ?? available.value[0],
+)
+const find = (id: string) => projects.rows.value.find((p) => p.id === id)
+const edit = ref<Project>()
+const draft = ref<{
+  id: string
+  parent: string
+  start: string
+  end: string
+  notes: string
+}>()
+const modes = ['day', 'week', 'month', 'range'] as const
+const mode = ref<(typeof modes)[number]>('week')
+const from = ref(stamp(Date.now()).slice(0, 10))
+const to = ref(from.value)
+const range = computed(() => rangeFor(mode.value, now.value, from.value, to.value))
+const rows = computed(() =>
+  entries.rows.value
+    .map((item) => ({
+      ...item,
+      ms: overlap(item, range.value[0], range.value[1], now.value),
+    }))
+    .filter((i) => i.ms > 0)
+    .sort((a, b) => b.start - a.start),
+)
+const totals = computed(() =>
+  projects.rows.value
+    .map((p) => ({
+      ...p,
+      ms: rows.value.filter((i) => i.parent === p.id).reduce((a, b) => a + b.ms, 0),
+    }))
+    .filter((p) => p.ms)
+    .sort((a, b) => b.ms - a.ms),
+)
+const sum = computed(() => totals.value.reduce((v, i) => v + i.ms, 0))
+
+function saveProject(p: Project) {
+  return run(async () => {
+    await projects.save({ ...p, name: p.name.trim() })
+
+    if (edit.value?.id === p.id) {
+      selected.value = p.id
+      edit.value = undefined
+    }
+  })
+}
+
+function start(previous?: Interval) {
+  const parent = previous?.parent ?? project.value?.id
+
+  if (!parent || running.value) {
+    return
+  }
+
+  const item = {
+    id: crypto.randomUUID(),
+    parent,
+    notes: previous?.notes ?? notes.value,
+    start: Date.now(),
+    end: null,
+  }
+
+  return run(async () => {
+    await entries.save(item)
+
+    if (active.value === profile) {
+      running.value = item
+      paused.value = undefined
+      recovered.value = false
+    }
+  })
+}
+
+function save(item: Interval, pause = false) {
+  return run(async () => {
+    await entries.save(item)
+
+    if (active.value !== profile) {
+      return
+    }
+
+    if (item.id === running.value?.id) {
+      paused.value = pause ? item : undefined
+      running.value = undefined
+      recovered.value = false
+    }
+
+    draft.value = undefined
+  })
+}
+
+function stop(pause = false) {
+  const current = running.value!
+
+  return save({ ...current, end: Math.max(current.start + 1, Date.now()) }, pause)
+}
+
+function change(item?: Interval) {
+  draft.value = {
+    id: item?.id ?? crypto.randomUUID(),
+    parent: item?.parent ?? project.value?.id ?? '',
+    notes: item?.notes ?? '',
+    start: stamp(item?.start ?? Date.now() - 3600000),
+    end: stamp(item?.end ?? Date.now()),
+  }
+}
+
+const interval = computed(() =>
+  draft.value
+    ? {
+        ...draft.value,
+        start: Date.parse(draft.value.start),
+        end: Date.parse(draft.value.end),
+      }
+    : null,
+)
+
+function exportCsv() {
+  return download(
+    'time.csv',
+    csv([
+      [w.value.project, w.value.from, w.value.to, w.value.duration, w.value.note],
+      ...rows.value.map((i) => [
+        find(i.parent)?.name ?? '',
+        stamp(Math.max(i.start, range.value[0])),
+        stamp(Math.min(i.end ?? now.value, range.value[1])),
+        duration(i.ms),
+        i.notes,
+      ]),
+    ]),
+  )
+}
+</script>
+
+<template>
+  <ToolPage>
+    <template #actions>
+      <button :disabled="!projects.rows.value.length" @click="change()">
+        {{ w.manual }}
+      </button>
+    </template>
+    <div class="line">
+      <button v-for="k in tabs" :key="k" :aria-pressed="tab === k" @click="tab = k">
+        {{ w[k] }}
+      </button>
+    </div>
+    <form v-if="draft && interval" class="panel" @submit.prevent="save(interval)">
+      <div class="fields">
+        <label>
+          {{ w.project }}
+          <select v-model="draft.parent" required>
+            <option v-for="p in projects.rows.value" :key="p.id" :value="p.id">
+              {{ p.name }}
+            </option>
+          </select>
+        </label>
+        <label>
+          {{ w.from }}
+          <input v-model="draft.start" type="datetime-local" step="1" required />
+        </label>
+        <label>
+          {{ w.to }}
+          <input v-model="draft.end" type="datetime-local" step="1" required />
+        </label>
+        <label>
+          {{ w.note }}
+          <input v-model="draft.notes" />
+        </label>
+      </div>
+      <div class="line">
+        <button class="primary" :disabled="!(interval.end > interval.start)">
+          {{ w.save }}
+        </button>
+        <button type="button" @click="draft = undefined">{{ w.cancel }}</button>
+      </div>
+    </form>
+    <div v-if="tab === 'counter'" class="columns">
+      <section class="panel">
+        <h2>{{ w.activity }}</h2>
+        <template v-if="running">
+          <strong>{{ find(running.parent)?.name }} · {{ running.notes }}</strong>
+          <small>{{ stamp(running.start).replace('T', ' ') }}</small>
+          <div class="digits">{{ duration(now - running.start) }}</div>
+          <p v-if="recovered">{{ w.unfinished }}</p>
+          <div class="line">
+            <button v-if="recovered" @click="recovered = false">{{ w.resume }}</button>
+            <button v-else @click="stop(true)">{{ w.pause }}</button>
+            <button class="primary" @click="stop()">{{ w.stop }}</button>
+            <button @click="change(running)">{{ w.change }}</button>
+          </div>
+        </template>
+        <template v-else>
+          <div v-if="paused" class="line">
+            <strong>
+              {{ find(paused.parent)?.name }} · {{ duration(paused.end! - paused.start) }}
+            </strong>
+            <button @click="start(paused)">{{ w.resume }}</button>
+            <button @click="paused = undefined">{{ w.stop }}</button>
+          </div>
+          <div class="digits">00:00:00</div>
+          <select
+            :value="project?.id"
+            @change="selected = ($event.target as HTMLSelectElement).value"
+          >
+            <option v-for="p in available" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <input v-model="notes" :placeholder="w.details" @keydown.enter="start()" />
+          <button class="primary" :disabled="!project" @click="start()">
+            {{ w.start }}
+          </button>
+        </template>
+      </section>
+      <section class="panel">
+        <div class="line">
+          <h2 class="grow">{{ w.projects }}</h2>
+          <button
+            @click="edit = { name: '', color: '#428777', id: newId(), archived: false }"
+          >
+            + {{ w.add }}
+          </button>
+        </div>
+        <form v-if="edit" class="line" @submit.prevent="saveProject(edit)">
+          <input v-model="edit.color" type="color" />
+          <input v-model="edit.name" required class="grow" :placeholder="w.name" />
+          <button class="primary" :disabled="!edit.name.trim()">{{ w.save }}</button>
+          <button type="button" @click="edit = undefined">{{ w.cancel }}</button>
+        </form>
+        <p v-if="!projects.rows.value.length" class="hint">{{ w.empty }}</p>
+        <div v-for="p in projects.rows.value" :key="p.id" class="line">
+          <span
+            :style="{
+              background: p.color,
+              width: '12px',
+              height: '12px',
+              borderRadius: '50%',
+            }"
+          />
+          <strong class="grow" :class="{ 'opacity-50': p.archived }">{{ p.name }}</strong>
+          <button @click="edit = { ...p }">{{ w.change }}</button>
+          <button
+            :disabled="running?.parent === p.id || paused?.parent === p.id"
+            @click="saveProject({ ...p, archived: !p.archived })"
+          >
+            {{ p.archived ? w.restore : w.archive }}
+          </button>
+        </div>
+      </section>
+    </div>
+    <template v-else>
+      <div class="line">
+        <select v-model="mode">
+          <option v-for="m in modes" :key="m" :value="m">{{ w[m] }}</option>
+        </select>
+        <template v-if="mode === 'range'">
+          <input v-model="from" type="date" />
+          <input v-model="to" type="date" />
+        </template>
+        <strong class="grow">{{ w.total }} · {{ duration(sum) }}</strong>
+        <button @click="exportCsv">CSV</button>
+      </div>
+      <section class="panel">
+        <small v-if="!rows.length">{{ w.empty }}</small>
+        <template v-if="tab === 'history'">
+          <div v-for="e in rows" :key="e.id" class="line">
+            <div class="grow">
+              <strong>{{ find(e.parent)?.name }}</strong>
+              {{ e.notes }}
+              <br />
+              <small>
+                {{ stamp(e.start).replace('T', ' ') }} —
+                {{ e.end ? stamp(e.end).replace('T', ' ') : '…' }}
+              </small>
+            </div>
+            <b>{{ duration(e.ms) }}</b>
+            <button @click="change(e)">{{ w.change }}</button>
+            <button v-if="e.end" @click="confirmRemove(() => entries.remove(e.id))">
+              {{ w.remove }}
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <div v-for="p in totals" :key="p.id" class="stack">
+            <div class="line">
+              <strong class="grow">{{ p.name }}</strong>
+              {{ duration(p.ms) }} · {{ Math.round((p.ms / sum) * 100) }}%
+            </div>
+            <div
+              :style="{
+                background: p.color,
+                height: '13px',
+                borderRadius: '6px',
+                width: (p.ms / sum) * 100 + '%',
+              }"
+            />
+          </div>
+        </template>
+      </section>
+    </template>
+  </ToolPage>
+</template>
+
+<style scoped>
+.digits {
+  font-size: clamp(28px, 5vw, 62px);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0;
+}
+</style>

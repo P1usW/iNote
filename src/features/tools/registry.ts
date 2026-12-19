@@ -16,12 +16,48 @@ import {
   Wallet,
   ContactRound,
   Languages,
+  Sun,
+  Clock3,
+  Library,
+  Keyboard,
 } from '@lucide/vue'
 import type { ToolId } from '@/api'
 import { session } from '@/features/profiles/session'
 
 export const categories = ['life', 'general', 'engineering'] as const
 export const tools = [
+  {
+    id: 'today' satisfies ToolId,
+    category: 'life',
+    label: 'kit.todayTool',
+    icon: Sun,
+    keywords: 'сводка dashboard',
+    page: () => import('./TodayPage.vue'),
+  },
+  {
+    id: 'timeTracking' satisfies ToolId,
+    category: 'life',
+    label: 'kit.timeTracking',
+    icon: Clock3,
+    keywords: 'проекты работа tracker',
+    page: () => import('./TimeTrackingPage.vue'),
+  },
+  {
+    id: 'library' satisfies ToolId,
+    category: 'life',
+    label: 'kit.library',
+    icon: Library,
+    keywords: 'книги фильмы игры series books movies games',
+    page: () => import('./LibraryPage.vue'),
+  },
+  {
+    id: 'typing' satisfies ToolId,
+    category: 'general',
+    label: 'kit.typing',
+    icon: Keyboard,
+    keywords: 'скорость скорость клавиатура keyboard',
+    page: () => import('./TypingPage.vue'),
+  },
   {
     id: 'converter' satisfies ToolId,
     category: 'general',

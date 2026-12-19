@@ -2,7 +2,30 @@
 
 English · [Русский](README.ru.md)
 
-iNote is a desktop app for Markdown notes, diagrams, sequence diagrams, task boards and personal calendars. Organize documents into folders, keep them in local profiles, and use ZIP archives to import or export folders and documents.
+iNote is a local workspace with ten document types and twenty personal tools. Organize files in folders, transfer projects through ZIP archives and keep personal information in separate profiles.
+
+### Today and personal tools
+
+The **Today** page opens at sign-in, including automatic sign-in. Reopen it from your profile or add it to Favorites. Customize the visible widgets and their order. The sign-in checkbox applies to the current profile.
+
+**Time tracking** supports one running activity, manual intervals, project reports and CSV. Pausing closes the interval. Resuming starts another. After restarting, continue tracking or adjust the finish time. **My library** keeps a local catalog of books, games, movies and TV shows with covers, progress, ratings and reviews. **Typing practice** supports English and Russian, timed tests, word counts, custom text and personal statistics. Use **Add text** to practice once or save a passage for the selected language. You can select and delete saved passages. The built-in text stays available.
+
+### Documents
+
+Use **Create** in a folder to add any of these documents.
+
+| Document | Getting started |
+|---|---|
+| Table `.table.json` | Open column headers to select types and configure formulas such as `=A*B` or `SUM([Price])`. Drag or Shift-click to select ranges. Right-click a cell or header for clipboard, clear, sort, row and column actions. You can also import CSV. |
+| Mind map `.mind.json` | Select a branch, then use Tab for a child or Enter for a sibling. Export to Markdown, SVG or PNG. |
+| Whiteboard `.canvas.json` | Draw, paste images and link documents. Drag to select or Shift-click several objects. Scroll, middle-drag or use the arrow keys to pan. Shift-scroll pans horizontally and Ctrl-scroll zooms at the pointer. Use Ctrl+A/C/X/V/Z and Ctrl+Shift+Z to select all, copy, cut, paste, undo and redo. |
+| Gantt chart `.gantt.json` | Plan tasks, milestones and dependencies. Drag a bar or its end to change dates. Export to PDF or PNG. |
+| Database diagram `.erd.json` | Design tables and fields. Drag a foreign key field to the referenced field or choose the reference in the side panel. Import CREATE TABLE definitions from PostgreSQL, MySQL or SQLite and review the report before replacing the diagram. SQL is never executed. |
+| Presentation `.slides.json` | Choose a layout and add a slide. Use the arrow keys to navigate and Esc to exit the show. PDF includes every slide. PNG exports the current slide. |
+
+Boards support labels, subtasks, dates, progress, filters, a calendar and a Gantt view of the same tasks. Diagrams support more shapes, local images, document links and SVG or PNG export. Include linked files in the exported folder to keep links working after import. Editing a legacy board or diagram upgrades it to version 3, which older builds may not support.
+
+### Profile
 
 Click your name in the sidebar to change your photo or search the tool catalog. Star a tool to move it to **Favorites** and show it in the sidebar. Remove the star to return the tool to its original category.
 
