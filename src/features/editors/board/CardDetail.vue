@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import CardDescriptionEditor from './CardDescriptionEditor.vue'
 import CardLinks from './CardLinks.vue'
+import TaskFields from '../studio/TaskFields.vue'
+import { words as w } from '@/i18n'
 import {
   priorities,
   taskTypes,
@@ -25,6 +27,28 @@ const emit = defineEmits<{ open: [number: number]; back: [] }>()
 const { t, locale } = useI18n()
 const descriptionEditor = ref<InstanceType<typeof CardDescriptionEditor>>()
 const comment = ref('')
+const task = computed(() => props.card)
+const all = computed(() => Array.from(props.model.byNumber.value.values(), (x) => x.card))
+const child = ref('')
+
+function addChild() {
+  if (!child.value.trim()) {
+    return
+  }
+
+  const { model, card, column } = props
+  const n = model.board.nextNumber
+
+  model.addCard(column, {
+    title: child.value.trim(),
+    description: '',
+    kind: 'task',
+    priority: card.priority,
+  })
+  model.byNumber.value.get(n)!.card.parent = card.number
+  child.value = ''
+}
+
 const filter = ref('all')
 const timeline = computed(() =>
   props.card.activity
@@ -175,6 +199,15 @@ function changeLocation(id: string) {
             </option>
           </select>
         </label>
+        <TaskFields :task="card" :tasks="all" />
+        <label
+          v-for="tag in model.board.tags"
+          :key="tag.id"
+          :style="{ color: tag.color, display: 'flex' }"
+        >
+          <input v-model="task.tags" type="checkbox" :value="tag.id" />
+          {{ tag.name }}
+        </label>
       </aside>
       <div class="task-body">
         <section class="task-section">
@@ -186,6 +219,21 @@ function changeLocation(id: string) {
           >
             <h2>{{ t('todo.description') }}</h2>
           </CardDescriptionEditor>
+        </section>
+        <section class="task-section">
+          <h2>{{ w.child }}</h2>
+          <div
+            v-for="item in all.filter((c) => c.parent === task.number)"
+            :key="item.number"
+          >
+            <button @click="emit('open', item.number)">
+              ↳ #{{ item.number }} {{ item.title }} · {{ item.progress ?? 0 }}%
+            </button>
+          </div>
+          <form class="studio-bar" @submit.prevent="addChild">
+            <input v-model="child" :placeholder="w.child" />
+            <button>+ {{ w.add }}</button>
+          </form>
         </section>
         <CardLinks :card="card" :model="model" @open="emit('open', $event)" />
         <section class="task-section">

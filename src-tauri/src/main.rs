@@ -2,6 +2,7 @@
 
 mod archive;
 mod board;
+mod documents;
 mod files;
 mod http;
 mod store;
@@ -63,7 +64,7 @@ async fn save_export(app: tauri::AppHandle, name: String, base64: String) -> Res
 
     tauri::async_runtime::spawn_blocking(move || {
         let (_, ext) = name.rsplit_once('.').ok_or("invalidPath")?;
-        if !matches!(ext, "png" | "svg" | "json" | "csv")
+        if !matches!(ext, "png" | "svg" | "json" | "csv" | "pdf" | "md" | "sql")
             || !name
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c))

@@ -52,6 +52,8 @@ pub struct Folder {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Document {
+    uid: String,
+    opened_at: Option<i64>,
     name: String,
     created_at: Option<i64>,
     size: u64,
@@ -114,6 +116,14 @@ impl Catalog<'_> {
         })
     }
 
+    pub fn identity(&self, folder: &str, name: &str) -> Result<(String, Option<i64>)> {
+        Ok(self
+            .db
+            .prepare_cached("SELECT uid,opened FROM items WHERE profile=? AND folder=? AND name=?")?
+            .query_row(params![self.profile, folder, name], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?)
+    }
     pub fn list(&self) -> Result<Vec<Folder>> {
         let mut folders = Vec::new();
 
@@ -131,7 +141,10 @@ impl Catalog<'_> {
             for name in folder.documents {
                 let created_at = self.metadata(&path, &name)?.created;
                 let size = fs::metadata(self.root.join(&path).join(&name))?.len();
+                let (uid, opened_at) = self.identity(&path, &name)?;
                 documents.push(Document {
+                    uid,
+                    opened_at,
                     name,
                     created_at,
                     size,

@@ -9,6 +9,11 @@ import {
   type XYPosition,
 } from '@xyflow/vue'
 import { useEventListener } from '@vueuse/core'
+import { words as w } from '@/i18n'
+import { files, openLinked } from './studio/studio'
+import { imageData } from './studio/media'
+import { report } from '@/ui/feedback'
+import DiagramExport from './DiagramExport.vue'
 import '@xyflow/vue/style.css'
 import {
   DropdownMenuRoot,
@@ -132,9 +137,71 @@ const toolbar = computed(() => [
   },
 ])
 
+const first = serializeDiagram(nodes.value, edges.value, viewport.value)
+
 function read() {
-  return serializeDiagram(nodes.value, edges.value, viewport.value)
+  const content = serializeDiagram(nodes.value, edges.value, viewport.value)
+
+  return first === content ? props.initial : content
 }
+
+const picker = ref<HTMLInputElement>()
+const chosen = computed(() =>
+  selectedNodes.value.length === 1 ? selectedNodes.value[0] : undefined,
+)
+
+function patch(data: { link?: string; width?: number }) {
+  const node = chosen.value
+
+  if (!node) {
+    return
+  }
+
+  history.record('properties' + node.id)
+  nodes.value = nodes.value.map((n) =>
+    n === node ? { ...n, data: { ...n.data, ...data } } : n,
+  )
+}
+
+async function picture(file?: File) {
+  if (!file) {
+    return
+  }
+
+  try {
+    const src = await imageData(file)
+
+    if (canvas.value) {
+      await add('imageNode', src)
+    }
+  } catch (e) {
+    report(e)
+  }
+}
+
+function choosePicture(e: Event) {
+  const el = e.target as HTMLInputElement
+  const file = el.files?.[0]
+
+  el.value = ''
+
+  return picture(file)
+}
+
+useEventListener(window, 'paste', (e) => {
+  if ((e.target as Element)?.closest?.('input,textarea,select,[contenteditable=true]')) {
+    return
+  }
+
+  e.preventDefault()
+  const file = e.clipboardData?.files[0]
+
+  if (file) {
+    return picture(file)
+  }
+
+  return paste()
+})
 
 defineExpose({ read })
 watch(read, (content) => emit('change', content), { flush: 'post' })
@@ -188,7 +255,7 @@ function styleText(textStyle: TextStyle) {
   )
 }
 
-function add(kind: Kind) {
+function add(kind: Kind, src?: string) {
   const rect = canvas.value!.getBoundingClientRect()
   const position = flow.screenToFlowPosition({
     x: rect.left + 42,
@@ -221,6 +288,8 @@ function add(kind: Kind) {
     kind,
     ...position,
     label: kind === 'text' ? '' : t(kind),
+    src,
+    width: src ? 240 : undefined,
   })
 
   history.record()
@@ -443,8 +512,6 @@ useEventListener(
       hasSelection.value
     ) {
       action = copy
-    } else if (command && !event.shiftKey && event.code === 'KeyV') {
-      action = paste
     } else if (command && event.code === 'KeyZ') {
       action = event.shiftKey ? history.redo : history.undo
     } else if (
@@ -477,6 +544,15 @@ useEventListener(
   >
     <div class="editor-tools">
       <DiagramPalette @add="add" />
+      <input
+        ref="picker"
+        hidden
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        @change="choosePicture"
+      />
+      <Button size="sm" variant="outline" @click="picker?.click()">{{ w.image }}</Button>
+      <DiagramExport :nodes="nodes" :edges="edges" />
       <Button size="sm" variant="outline" @click="add('text')">
         <Type />
         {{ t('text') }}
@@ -532,6 +608,29 @@ useEventListener(
       >
         <Maximize />
       </Button>
+    </div>
+    <div v-if="chosen" class="studio-bar text-xs">
+      <label v-if="chosen.data.kind === 'imageNode'">
+        {{ w.width }}
+        <input
+          type="range"
+          min="32"
+          max="2000"
+          :value="chosen.data.width"
+          @input="patch({ width: Number(($event.target as HTMLInputElement).value) })"
+        />
+      </label>
+      <select
+        :value="chosen.data.link || ''"
+        style="max-width: 320px"
+        @change="patch({ link: ($event.target as HTMLSelectElement).value })"
+      >
+        <option value="">{{ w.link }}</option>
+        <option v-for="f in files" :key="f.uid" :value="f.uid">{{ f.title }}</option>
+      </select>
+      <button v-if="chosen.data.link" @click="openLinked(chosen.data.link)">
+        {{ files.some((f) => f.uid === chosen?.data.link) ? w.open : w.missing }}
+      </button>
     </div>
     <div v-if="selectedEdge" class="diagram-edge-tools">
       <label>
@@ -598,6 +697,8 @@ useEventListener(
           <template #node-block="{ id, data, selected, width }">
             <DiagramBlock
               :kind="data.kind"
+              :src="data.src"
+              :width="data.width"
               :label="data.label"
               :text-style="data.textStyle"
               :selected="selected"

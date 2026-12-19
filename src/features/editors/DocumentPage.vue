@@ -15,6 +15,12 @@ const DiagramEditor = defineAsyncComponent(() => import('./DiagramEditor.vue'))
 const BoardEditor = defineAsyncComponent(() => import('./board/BoardEditor.vue'))
 const SequenceEditor = defineAsyncComponent(() => import('./sequence/SequenceEditor.vue'))
 const editors = {
+  '.table.json': defineAsyncComponent(() => import('./studio/TableEditor.vue')),
+  '.mind.json': defineAsyncComponent(() => import('./studio/MindEditor.vue')),
+  '.canvas.json': defineAsyncComponent(() => import('./studio/CanvasEditor.vue')),
+  '.gantt.json': defineAsyncComponent(() => import('./studio/GanttEditor.vue')),
+  '.erd.json': defineAsyncComponent(() => import('./studio/ErdEditor.vue')),
+  '.slides.json': defineAsyncComponent(() => import('./studio/SlidesEditor.vue')),
   '.md': MarkdownEditor,
   '.inote.json': DiagramEditor,
   '.todo.json': BoardEditor,

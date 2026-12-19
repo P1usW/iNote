@@ -1,11 +1,18 @@
 use super::Store;
 use anyhow::{ensure, Result};
 use rusqlite::{params, Connection};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 // SQL identifiers are taken exclusively from this list, never from user data.
 const TABLES: &[(&str, Option<&str>)] = &[
     ("timer_preferences", None),
+    ("today_preferences", None),
+    ("time_projects", None),
+    ("time_entries", Some("time_projects")),
+    ("library_items", None),
+    ("typing_results", None),
+    ("typing_texts", None),
+    ("typing_preferences", None),
     ("diary_entries", None),
     ("contacts", None),
     ("finance_settings", None),
@@ -60,6 +67,82 @@ fn validate(kind: &str, row: &Value) -> Result<()> {
     };
 
     let valid = match kind {
+        "today_preferences" => {
+            text("id") == "prefs"
+                && row["auto"].is_boolean()
+                && row["order"].as_array().is_some_and(|a| a.len() == 9)
+                && ["order", "enabled"].iter().all(|k| {
+                    row[k].as_array().is_some_and(|a| {
+                        let mut seen = std::collections::HashSet::new();
+                        a.iter().all(|v| {
+                            matches!(
+                                v.as_str(),
+                                Some(
+                                    "calendar"
+                                        | "timeTracking"
+                                        | "timer"
+                                        | "recent"
+                                        | "diary"
+                                        | "finance"
+                                        | "library"
+                                        | "cards"
+                                        | "typing"
+                                )
+                            ) && seen.insert(v)
+                        })
+                    })
+                })
+        }
+        "time_projects" => {
+            !text("name").is_empty()
+                && row["archived"].is_boolean()
+                && crate::documents::color(text("color"))
+        }
+        "time_entries" => {
+            row["start"].as_i64().is_some_and(|s| {
+                s >= 0 && (row["end"].is_null() || row["end"].as_i64().is_some_and(|e| e > s))
+            }) && row["notes"].is_string()
+        }
+        "library_items" => {
+            !text("name").is_empty()
+                && matches!(text("kind"), "book" | "film" | "series" | "game")
+                && matches!(
+                    text("status"),
+                    "planned" | "current" | "paused" | "finished" | "dropped"
+                )
+                && row["rating"].as_u64().is_some_and(|n| n <= 10)
+                && ["progress", "total", "season"]
+                    .iter()
+                    .all(|k| row[k].as_u64().is_some())
+                && (text("cover").is_empty()
+                    || text("cover").starts_with("data:image/jpeg;base64,"))
+        }
+        "typing_texts" => {
+            !text("name").is_empty()
+                && !text("body").is_empty()
+                && matches!(text("lang"), "ru" | "en")
+        }
+        "typing_preferences" => {
+            text("id") == "prefs"
+                && matches!(text("lang"), "ru" | "en")
+                && matches!(text("mode"), "duration" | "words" | "custom")
+                && row["keys"].is_boolean()
+                && ["textRu", "textEn"].iter().all(|key| {
+                    row.get(key)
+                        .is_none_or(|v| v.as_str().is_some_and(|id| id.len() <= 100))
+                })
+                && matches!(row["count"].as_u64(), Some(10 | 25 | 50 | 100))
+                && matches!(row["length"].as_u64(), Some(15 | 30 | 60 | 120))
+        }
+        "typing_results" => {
+            row["at"].as_i64().is_some()
+                && ["speed", "accuracy", "seconds"]
+                    .iter()
+                    .all(|k| row[k].as_u64().is_some())
+                && row["errors"].is_object()
+                && row["accuracy"].as_u64().is_some_and(|n| n <= 100)
+                && matches!(text("lang"), "ru" | "en")
+        }
         "timer_preferences" => {
             text("id") == "prefs"
                 && row["volume"]
@@ -116,7 +199,90 @@ fn validate(kind: &str, row: &Value) -> Result<()> {
 }
 
 impl Store {
+    pub(super) fn today_summary(&self, date: &str, start: i64, end: i64) -> Result<Value> {
+        let p = self.active_profile()?;
+        ensure!(
+            chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok() && start < end,
+            "invalidToolData"
+        );
+        let rows = |sql: &str| -> Result<Value> {
+            let mut stmt = self.db.prepare(sql)?;
+            let mut out = Vec::<Value>::new();
+            for raw in stmt.query_map([p], |r| r.get::<_, String>(0))? {
+                out.push(serde_json::from_str(&raw?)?);
+            }
+            Ok(Value::Array(out))
+        };
+
+        let (expense, income, currency): (i64, i64, String) = self.db.query_row(
+            "SELECT coalesce(sum(max(-json_extract(data,'$.cents'),0)),0),
+                    coalesce(sum(max(json_extract(data,'$.cents'),0)),0),
+                    coalesce((SELECT json_extract(data,'$.currency') FROM finance_settings WHERE profile=?1),'RUB')
+             FROM finance_transactions
+             WHERE profile=?1 AND substr(json_extract(data,'$.date'),1,7)=substr(?2,1,7)",
+            params![p, date],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+
+        let diary: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM diary_entries WHERE profile=? AND id=?)",
+            params![p, date],
+            |r| r.get(0),
+        )?;
+
+        let (latest, best): (i64, i64) = self.db.query_row(
+            "SELECT coalesce((SELECT json_extract(data,'$.speed') FROM typing_results WHERE profile=?1 ORDER BY rowid DESC LIMIT 1),0),
+                    coalesce(max(json_extract(data,'$.speed')),0)
+             FROM typing_results WHERE profile=?1",
+            [p],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+
+        let mut stmt = self.db.prepare(
+            "SELECT parent,sum(max(0,min(coalesce(json_extract(data,'$.end'),?3),?3)-max(json_extract(data,'$.start'),?2)))
+             FROM time_entries WHERE profile=?1 AND json_extract(data,'$.start')<?3
+             AND coalesce(json_extract(data,'$.end'),?3)>?2 GROUP BY parent",
+        )?;
+
+        let times = stmt
+            .query_map(params![p, start, end], |r| {
+                Ok(json!({"id":r.get::<_,String>(0)?,"ms":r.get::<_,i64>(1)?}))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let library = rows(
+            "SELECT json_quote(json_extract(data,'$.name')) FROM library_items
+             WHERE profile=? AND json_extract(data,'$.status')='current'
+             ORDER BY rowid DESC LIMIT 3",
+        )?;
+        let decks =
+            rows("SELECT data FROM language_decks WHERE profile=? ORDER BY rowid DESC LIMIT 4")?;
+        let contacts = rows(
+            "SELECT json_object('id',id,'name',json_extract(data,'$.name'),
+                     'surname',coalesce(json_extract(data,'$.surname'),''),
+                     'birthday',json_extract(data,'$.birthday'))
+             FROM contacts WHERE profile=? AND json_extract(data,'$.birthday')!=''",
+        )?;
+
+        Ok(json!({
+            "expense":expense, "income":income, "currency":currency, "diary":diary,
+            "latest":latest, "best":best, "times":times, "library":library,
+            "decks":decks, "contacts":contacts
+        }))
+    }
+
     pub(super) fn list_records(&self, kind: &str) -> Result<Value> {
+        if kind == "active_time" {
+            let mut stmt = self.db.prepare(
+                "SELECT data FROM time_entries
+                 WHERE profile=? AND json_extract(data,'$.end') IS NULL LIMIT 1",
+            )?;
+            let mut rows = stmt.query([self.active_profile()?])?;
+            return Ok(match rows.next()? {
+                Some(r) => Value::Array(vec![serde_json::from_str(&r.get::<_, String>(0)?)?]),
+                None => json!([]),
+            });
+        }
         let table = table(kind)?;
         let mut stmt = self.db.prepare(&format!(
             "SELECT data FROM {table} WHERE profile=? ORDER BY rowid DESC"
@@ -137,6 +303,17 @@ impl Store {
         let parent = row["parent"].as_str();
         ensure!(!id.is_empty() && id.len() <= 100, "invalidToolData");
         validate(table, &row)?;
+
+        if table == "time_entries" && row["end"].is_null() {
+            let running: bool = self.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM time_entries
+                 WHERE profile=? AND id!=? AND json_extract(data,'$.end') IS NULL)",
+                params![self.active_profile()?, id],
+                |r| r.get(0),
+            )?;
+
+            ensure!(!running, "invalidToolData");
+        }
 
         if table == "finance_settings" {
             let profile = self.active_profile()?;

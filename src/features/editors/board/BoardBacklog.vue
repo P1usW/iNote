@@ -32,7 +32,11 @@ function schedule(number: number, id: string) {
   </header>
   <p v-if="!board.backlog.length" class="task-empty">{{ t('todo.emptyBacklog') }}</p>
   <ul v-else class="board-list">
-    <li v-for="card in board.backlog" :key="card.number" class="backlog-row">
+    <li
+      v-for="card in model.visible(board.backlog)"
+      :key="card.number"
+      class="backlog-row"
+    >
       <button type="button" class="backlog-card" @click="emit('open', card.number)">
         <span class="todo-number">#{{ card.number }}</span>
         <strong>{{ card.title }}</strong>

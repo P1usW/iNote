@@ -797,7 +797,7 @@ fn board_file_lifecycle_and_profile_isolation() -> Result<()> {
     let board: Value = serde_json::from_str(fresh.as_str().unwrap())?;
     assert_eq!(board["columns"][0]["name"], "К выполнению");
     assert_eq!(board["columns"].as_array().unwrap().len(), 3);
-    assert_eq!(board["version"], 2);
+    assert_eq!(board["version"], 3);
     assert_eq!(board["backlog"], json!([]));
 
     let data = example_board().to_string();
@@ -838,7 +838,7 @@ fn board_file_lifecycle_and_profile_isolation() -> Result<()> {
 #[test]
 fn board_rejects_invalid_cards_and_links() {
     for (pointer, value) in [
-        ("/version", json!(3)),
+        ("/version", json!(4)),
         ("/backlog", Value::Null),
         ("/backlog/0/title", json!(" ")),
         ("/nextNumber", json!(2)),
@@ -909,7 +909,7 @@ fn legacy_diagram_can_be_opened_and_saved_as_v2() -> Result<()> {
     let path = store.directory.join(id).join("Проект/Map.inote.json");
     let read = json!({"op":"read","folder":"Проект","name":"Map.inote.json"});
     let empty: Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
-    assert_eq!(empty["version"], 2);
+    assert_eq!(empty["version"], 3);
 
     let mut graph = json!({
         "version":1,
@@ -983,7 +983,7 @@ fn diagram_rejects_invalid_membership_and_edges() {
         ("/edges/0/source", json!("g")),
         ("/edges/0/dashed", json!("true")),
         ("/edges/0/bidirectional", Value::Null),
-        ("/version", json!(3)),
+        ("/version", json!(4)),
     ] {
         let mut graph = example_diagram();
         *graph.pointer_mut(pointer).unwrap() = value;
@@ -1095,7 +1095,7 @@ fn nested_moves_keep_metadata_and_isolate_branches() -> Result<()> {
     assert_eq!(list[0]["createdAt"], 123);
     assert_eq!(
         list[0]["documents"][0],
-        json!({"name":"Note.md","createdAt":123,"size":4})
+        json!({"name":"Note.md","createdAt":123,"size":4,"openedAt":null,"uid":list[0]["documents"][0]["uid"]})
     );
     assert!(list
         .as_array()
@@ -1155,7 +1155,18 @@ fn all_formats_move_between_siblings_without_overwriting_files() -> Result<()> {
 
     let from = "Проект/Source";
     let to = "Проект/Destination";
-    for name in ["File.md", "File.mmd", "File.inote.json", "File.todo.json"] {
+    for name in [
+        "File.md",
+        "File.mmd",
+        "File.inote.json",
+        "File.todo.json",
+        "File.table.json",
+        "File.mind.json",
+        "File.canvas.json",
+        "File.gantt.json",
+        "File.erd.json",
+        "File.slides.json",
+    ] {
         call(
             &mut store,
             json!({"op":"createDocument","folder":from,"name":name}),
@@ -1188,9 +1199,193 @@ fn all_formats_move_between_siblings_without_overwriting_files() -> Result<()> {
     .is_err());
     assert_eq!(
         call(&mut store, json!({"op":"properties","folder":to}))?["fileCount"],
-        4
+        10
     );
     Ok(())
+}
+
+#[test]
+fn studio_links_rebase_on_repeated_import_and_keep_recents_local() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let profile = login(&mut store, "Author");
+    call(&mut store, json!({"op":"createFolder","name":"Folder"}))?;
+    for name in ["Note.md", "Canvas.canvas.json"] {
+        call(
+            &mut store,
+            json!({"op":"createDocument","folder":"Folder","name":name}),
+        )?;
+    }
+
+    let target = |store: &mut Store, name: &str| -> Result<Value> {
+        let list = call(store, json!({"op":"list"}))?;
+        Ok(list[0]["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["name"] == name)
+            .unwrap()
+            .clone())
+    };
+    let uid = target(&mut store, "Note.md")?["uid"].clone();
+    assert!(uid.as_str().is_some_and(|s| !s.is_empty()));
+    let canvas = json!({"version":1,"objects":[{"id":"a","kind":"file","link":uid,"x":1,"y":1,"width":200,"height":120,"size":12,"stroke":"#222222","fill":"#ffffff","text":"","group":"","angle":0,"src":"","bold":false}]});
+    call(
+        &mut store,
+        json!({"op":"save","folder":"Folder","name":"Canvas.canvas.json","content":canvas.to_string()}),
+    )?;
+    let at = call(
+        &mut store,
+        json!({"op":"markOpened","folder":"Folder","name":"Note.md"}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"renameDocument","folder":"Folder","name":"Note.md","to":"Renamed.md"}),
+    )?;
+    let renamed = target(&mut store, "Renamed.md")?;
+    assert_eq!(renamed["uid"], uid);
+    assert_eq!(renamed["openedAt"], at);
+
+    let path = temp.path().join("studio.zip");
+    store.run(Some(&profile), Request::ExportZip, Some(&path))?;
+    for i in 2..=3 {
+        store.run(Some(&profile), Request::ImportZip, Some(&path))?;
+        let copied = target(&mut store, &format!("Renamed ({i}).md"))?;
+        assert_ne!(copied["uid"], uid);
+        assert!(copied["openedAt"].is_null());
+        let serialized = call(
+            &mut store,
+            json!({"op":"read","folder":"Folder","name":format!("Canvas ({i}).canvas.json")}),
+        )?;
+        let copy: Value = serde_json::from_str(serialized.as_str().unwrap())?;
+        assert_eq!(copy["objects"][0]["link"], copied["uid"]);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn typing_texts_survive_restart_and_belong_to_one_profile() -> Result<()> {
+    let temp = tempdir()?;
+    let path = temp.path().join("app");
+    let mut store = Store::open(path.clone())?;
+    login(&mut store, "One");
+
+    let row = json!({"id":"custom", "lang":"ru", "name":"Рассказ", "body":"Первая строка\nВторая строка"});
+
+    for (field, invalid) in [("lang", "fr"), ("name", " "), ("body", "\n")] {
+        let mut bad = row.clone();
+        bad[field] = json!(invalid);
+        assert!(store.save_record("typing_texts", bad).is_err());
+    }
+
+    store.save_record("typing_texts", row.clone())?;
+    let mut prefs =
+        json!({"id":"prefs","lang":"ru","mode":"custom","keys":true,"count":25,"length":60});
+    store.save_record("typing_preferences", prefs.clone())?;
+    prefs["textRu"] = json!("custom");
+    store.save_record("typing_preferences", prefs.clone())?;
+    call(&mut store, json!({"op":"logout"}))?;
+    drop(store);
+
+    let mut store = Store::open(path)?;
+    login(&mut store, "Two");
+    assert_eq!(store.list_records("typing_texts")?, json!([]));
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "One");
+    assert_eq!(store.list_records("typing_texts")?, json!([row]));
+    assert_eq!(store.list_records("typing_preferences")?, json!([prefs]));
+
+    store.delete_record("typing_texts", "custom")?;
+    assert_eq!(store.list_records("typing_texts")?, json!([]));
+    Ok(())
+}
+
+#[test]
+fn today_summary_is_profile_scoped_and_clips_work_to_the_local_day() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    login(&mut store, "One");
+    for tool in ["today", "library", "typing", "timeTracking"] {
+        call(
+            &mut store,
+            json!({"op":"setToolFavorite","tool":tool,"favorite":true}),
+        )?;
+    }
+    for (kind, row) in [
+        (
+            "time_projects",
+            json!({"id":"p","name":"Writing","color":"#126aaa","archived":false}),
+        ),
+        (
+            "time_entries",
+            json!({"id":"1","parent":"p","start":100,"end":300,"notes":"A"}),
+        ),
+        (
+            "time_entries",
+            json!({"id":"2","parent":"p","start":350,"end":null,"notes":"B"}),
+        ),
+        (
+            "library_items",
+            json!({"id":"a","name":"Моя книга","kind":"book","status":"current","progress":3,"total":110,"season":1,"rating":8,"cover":""}),
+        ),
+        (
+            "typing_results",
+            json!({"id":"r","lang":"ru","at":222,"seconds":10,"speed":120,"accuracy":95,"errors":{},"graph":[120]}),
+        ),
+        (
+            "diary_entries",
+            json!({"id":"2026-12-19","body":"Good","mood":1}),
+        ),
+        (
+            "finance_transactions",
+            json!({"id":"t","date":"2026-12-03","category":"home","cents":-455}),
+        ),
+    ] {
+        call(&mut store, json!({"op":"saveRecord","kind":kind,"row":row}))?;
+    }
+
+    assert!(call(&mut store,json!({"op":"saveRecord","kind":"time_entries","row":{"id":"3","parent":"p","start":400,"end":null,"notes":"C"}})).is_err());
+    let request = json!({"op":"todaySummary","date":"2026-12-19","start":200,"end":400});
+    let data = call(&mut store, request.clone())?;
+    assert_eq!(data["times"][0]["ms"], 150);
+    assert_eq!(data["library"][0], "Моя книга");
+    assert_eq!(data["best"], 120);
+    assert_eq!(data["expense"], 455);
+    assert_eq!(data["diary"], true);
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "Two");
+    let empty = call(&mut store, request)?;
+    assert_eq!(empty["times"], json!([]));
+    assert_eq!(empty["library"], json!([]));
+    assert_eq!(empty["diary"], false);
+
+    Ok(())
+}
+
+#[test]
+fn studio_rejects_bad_versions_cycles_and_broken_relationships() {
+    for suffix in [
+        ".table.json",
+        ".mind.json",
+        ".canvas.json",
+        ".gantt.json",
+        ".erd.json",
+        ".slides.json",
+    ] {
+        let file = format!("test{suffix}");
+        assert!(files::validate_content(&file, "{}").is_err());
+        let mut v: Value = serde_json::from_str(&crate::documents::initial(suffix, "en")).unwrap();
+        v["version"] = json!(2);
+        assert!(files::validate_content(&file, &v.to_string()).is_err());
+    }
+    for bad in [
+        json!({"version":1,"nextNumber":3,"tasks":[{"number":1,"title":"A","parent":2},{"number":2,"title":"B","parent":1}],"links":[]}),
+        json!({"version":1,"nextNumber":3,"tasks":[{"number":1,"title":"A"},{"number":2,"title":"B"}],"links":[{"kind":"blocks","source":1,"target":2},{"kind":"blocks","source":2,"target":1}]}),
+        json!({"version":1,"nextNumber":2,"tasks":[{"number":1,"title":"A","start":"2026-02-01","due":"2026-01-31"}],"links":[]}),
+    ] {
+        assert!(files::validate_content("file.gantt.json", &bad.to_string()).is_err());
+    }
 }
 
 #[test]
