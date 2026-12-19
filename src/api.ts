@@ -155,6 +155,11 @@ export function api(profile: string | null, request: { op: string }): Promise<un
   return invoke('workspace', { profile, request })
 }
 
+// Opens an http(s) link in the system browser. Rust validates the scheme.
+export function openLink(url: string): Promise<void> {
+  return invoke('open_link', { url })
+}
+
 export const documentKinds = {
   '.md': { label: 'note', create: 'newNote' },
   '.inote.json': { label: 'diagram', create: 'newDiagram' },

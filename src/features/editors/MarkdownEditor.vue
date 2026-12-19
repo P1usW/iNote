@@ -17,6 +17,8 @@ import '@milkdown/crepe/theme/common/placeholder.css'
 import '@milkdown/crepe/theme/classic.css'
 import { Code2, Text } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { openLink } from '@/api'
+import { markdownLinks } from './markdownLinks'
 
 const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [text: string]; error: [message: string] }>()
@@ -60,6 +62,12 @@ async function mountEditor() {
       codeLabel: t('inlineCode'),
       linkLabel: t('link'),
     })
+
+  instance.editor.use(
+    markdownLinks((href) => {
+      openLink(href).catch(() => emit('error', t('errors.openLink')))
+    }),
+  )
 
   instance.on((listener) =>
     listener.updated(() => {

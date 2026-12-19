@@ -11,10 +11,11 @@ iNote хранит локальные Markdown-заметки, схемы, ди�
 - `npm run test:calendar` проверяет расчёт периодов, сортировку и размещение событий.
 - `npm run test:tools` проверяет модели личных инструментов, формулы, кодировки, суммы и повторение слов.
 - `npm run test:sequence` проверяет синтаксис примеров Mermaid в обеих локалях.
+- `npm run test:markdown` проверяет распознавание ссылки при вставке в Markdown.
 - `npm run format` применяет автоисправления ESLint, форматирует фронтенд через Prettier и Rust через rustfmt.
 - `npm run format:check` проверяет форматирование. `npm run lint` запускает ESLint и Clippy. Отдельно доступны `npm run lint:web` и `npm run lint:rust`.
 - `cargo test --manifest-path src-tauri/Cargo.toml` проверяет хранилище во временных каталогах.
-- `npm run tauri build` собирает NSIS в Windows или AppImage и deb в Linux. Пакеты находятся в `src-tauri/target/release/bundle/`. Цели для Linux заданы в `src-tauri/tauri.linux.conf.json`.
+- `npm run tauri build` собирает NSIS в Windows или AppImage и deb в Linux. Пакеты находятся в `src-tauri/target/release/bundle/`. Цели для Linux заданы в `src-tauri/tauri.linux.conf.json`. Там же `bundleMediaFramework` включает в AppImage плагины GStreamer, без которых WebKitGTK не воспроизводит звук. Плагины берутся со сборочной машины, поэтому в CI они устанавливаются явно.
 - `npm run release X.Y.Z` обновляет версию, запускает проверки и отправляет коммит и тег в `origin`. Тег `vX.Y.Z` запускает публикацию Windows x64 и Linux x86-64 через `.github/workflows/release.yml`. GitHub Releases хранит выпущенные версии, а GitHub Pages раздаёт актуальные пакеты и `latest.json`. Подготовка описана в [README.ru.md](README.ru.md#публикация-подписанного-релиза).
 
 ## Стиль кода

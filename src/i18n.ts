@@ -598,6 +598,7 @@ const ru = {
     archiveSize: 'Архив превышает лимит в 512 МиБ или 20 000 записей.',
     unknownFormat: 'Поддерживаются .md, .inote.json, .todo.json и .mmd.',
     missingFile: 'Файл отсутствует.',
+    openLink: 'Не удалось открыть ссылку.',
   },
 }
 const en: typeof ru = {
@@ -1190,6 +1191,7 @@ const en: typeof ru = {
     archiveSize: 'Archives are limited to 512 MiB and 20,000 entries.',
     unknownFormat: 'Supported formats are .md, .inote.json, .todo.json and .mmd.',
     missingFile: 'The file is missing.',
+    openLink: 'Could not open the link.',
   },
 }
 

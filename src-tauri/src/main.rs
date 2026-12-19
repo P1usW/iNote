@@ -90,6 +90,17 @@ async fn save_export(app: tauri::AppHandle, name: String, base64: String) -> Res
     .map_err(|_| "storage")?
 }
 
+#[tauri::command]
+async fn open_link(url: String) -> Result<(), String> {
+    let parsed = tauri::Url::parse(&url).map_err(|_| "invalidLink")?;
+
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err("invalidLink".into());
+    }
+
+    tauri_plugin_opener::open_url(parsed.as_str(), None::<&str>).map_err(|_| "openLink".into())
+}
+
 fn main() -> anyhow::Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -105,6 +116,7 @@ fn main() -> anyhow::Result<()> {
         .invoke_handler(tauri::generate_handler![
             workspace,
             save_export,
+            open_link,
             http::send_http,
             http::cancel_http
         ])
