@@ -118,6 +118,14 @@ Tauri type-checks and builds the frontend, compiles the Rust executable, and pac
 
 GitHub Actions builds Windows and Linux packages, verifies every signature and archives the packages in GitHub Releases. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The app downloads the update matching its installed package format.
 
+## Website
+
+The [iNote website](https://p1usw.github.io/iNote/) lives in `landing/`. After `npm ci`, run `npm run preview:landing` and open the local address printed by Vite. Restart the command after editing the sources. The preview uses the version in `package.json` and links to GitHub Releases. Run `npm run test:landing` to check the static assets and package links.
+
+The page uses the first supported language in the browser's preferences and remembers a manual choice. The color scheme follows the system. Keep five matching WebP screenshots in each of the four language and theme folders under `landing/screens/`. Capture the current interface with fictional data.
+
+Every release runs **Publish iNote website**. To publish just the website, merge the workflow into the default branch and use **Actions → Publish iNote website → Run workflow**. If the `github-pages` environment restricts deployments, allow the selected branch as well as release tags. Both paths use the newest stable release and publish its packages, signatures and `latest.json` alongside the page.
+
 ## Development commands
 
 | Command | Purpose |

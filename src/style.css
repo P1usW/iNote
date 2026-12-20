@@ -4,6 +4,8 @@
 @import 'tw-animate-css';
 @import 'shadcn-vue/tailwind.css';
 
+@source not '../landing';
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

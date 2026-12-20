@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 290" fill="none" stroke="#282c27" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+  <style>@media(prefers-color-scheme: dark){.pen{stroke:#faf9ef}}</style>
+  <g transform="rotate(-13 135 137)">
+    <path d="M66 62h127q12 0 12 12v143q0 11-12 11H66q-10 0-10-11V73q0-11 10-11Z" fill="#252624"/>
+    <path d="M61 55h126q12 0 12 12v143q0 11-12 11H61q-11 0-11-11V66q0-11 11-11Z" fill="#a9cdaa"/>
+    <path d="M60 52q40-3 124-1 10 0 10 10v121l-32 31H58q-12 0-12-11l2-139q0-11 12-11Z" fill="#d2e8c9"/>
+    <path d="m162 213 1-22q0-10 9-10l22 1" fill="#f3f9e9"/>
+    <path d="m86 39 69 2-1 23-68-2Z" fill="#fff3c9" stroke-width="2.7"/>
+    <path d="M71 91h17v17H71zM71 126h17v17H71zM70 161h17v17H70z" fill="#fcfcf8" stroke-width="2.7"/>
+    <path d="m73 95 6 6 15-19m-21 49 6 6 16-20M104 99q42-1 59 0m-59 35q22 1 43 0m-43 35h23"/>
+  </g>
+  <g transform="rotate(32 209 148)">
+    <path d="M193 75a6 6 0 0 1 6-6h10q6 0 6 6v119l-11 28-11-28Z" fill="#ffc671"/>
+    <path d="M193 90V75a6 6 0 0 1 6-6h10q6 0 6 6v15Z" fill="#f39d86"/>
+    <path d="M193 90h22v10h-22Z" fill="#fffaf0"/>
+    <path d="m193 194 11 28 11-28-5-3-6 3-6-3Z" fill="#f8e3c4"/>
+    <path d="m200 212 4 10 4-10Z" fill="#282c27"/>
+    <path d="M204 101v90" stroke-width="2.4"/>
+  </g>
+  <path class="pen" d="m21 104-13-3m18-14L9 73m29 3-8-18"/>
+  <path d="M251 26q0 17 17 19-17 1-17 19-2-17-17-19 15-2 17-19Z" fill="#f6c163" stroke-width="3"/>
+  <path class="pen" d="m247 240 6 10m-9-2 12-5m-31-7q-20 23-43 25" stroke-width="3"/>
+</svg>

@@ -1,0 +1,65 @@
+name: Publish iNote website
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    concurrency: inote-release-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --omit=dev
+      - run: npm run test:landing
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Prepare stable packages and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          version="${tag#v}"
+          gh release download "$tag" --pattern '*-setup.exe*' --pattern '*.AppImage*' --pattern '*.deb*' --dir site
+          cd site
+          shopt -s failglob
+          single_asset() {
+            [[ $# -eq 1 ]] || return 1
+            printf '%s' "$1"
+          }
+          windows=$(single_asset *-setup.exe)
+          appimage=$(single_asset *.AppImage)
+          deb=$(single_asset *.deb)
+          jq -n --arg version "$version" --arg base "${PAGES_URL%/}" \
+            --arg windows "$windows" --rawfile windowsSig "$windows.sig" \
+            --arg appimage "$appimage" --rawfile appimageSig "$appimage.sig" \
+            --arg deb "$deb" --rawfile debSig "$deb.sig" \
+            'def package($name; $sig): {url: ($base + "/" + ($name | @uri)), signature: $sig};
+             {version: $version, platforms: {
+               "windows-x86_64": package($windows; $windowsSig),
+               "linux-x86_64-appimage": package($appimage; $appimageSig),
+               "linux-x86_64-deb": package($deb; $debSig)
+             }}' > latest.json
+      - name: Build landing page
+        run: npm run build:landing -- --release
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
