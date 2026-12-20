@@ -91,7 +91,9 @@ useEventListener(window, 'keydown', (event) => {
     !/^Digit[1-8]$/.test(event.code) ||
     document.querySelector('[role="dialog"], [role="menu"]') ||
     (event.target instanceof Element &&
-      event.target.closest('input,textarea,select,[contenteditable="true"]'))
+      event.target.closest(
+        'input,textarea,[role=combobox],[role=listbox],[contenteditable="true"]',
+      ))
   ) {
     return
   }

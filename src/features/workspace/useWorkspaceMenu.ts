@@ -19,7 +19,10 @@ export function useWorkspaceMenu() {
       playUiSound('menu')
     }
 
-    point.value = undefined
+    if (open) {
+      point.value = undefined
+    }
+
     menuOpen.value = open
   }
 

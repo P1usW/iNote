@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref, computed } from 'vue'
 import { ArrowRightLeft } from '@lucide/vue'
 import { units, convert } from './universal'
@@ -53,9 +54,12 @@ function swap() {
             <ArrowRightLeft class="size-4" />
           </button>
           <div class="stack grow">
-            <select v-model="pair[i]" :aria-label="l(category)" @change="update(last)">
-              <option v-for="u in options" :key="u">{{ u }}</option>
-            </select>
+            <AppSelect
+              v-model="pair[i]"
+              :aria-label="l(category)"
+              @change="update(last)"
+              :options="options"
+            />
             <input
               v-model="values[i]"
               inputmode="decimal"

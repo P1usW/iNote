@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -45,20 +46,21 @@ function schedule(number: number, id: string) {
           <CardBadge :value="card.priority" />
         </span>
       </button>
-      <select
+      <AppSelect
         class="task-select"
-        value=""
+        model-value=""
         :aria-label="t('todo.moveToColumn') + ' · #' + card.number"
         :disabled="!board.columns.length"
-        @change="schedule(card.number, ($event.target as HTMLSelectElement).value)"
-      >
-        <option value="" disabled>
-          {{ t(board.columns.length ? 'todo.moveToColumn' : 'todo.noColumns') }}
-        </option>
-        <option v-for="column in board.columns" :key="column.id" :value="column.id">
-          {{ column.name }}
-        </option>
-      </select>
+        @change="schedule(card.number, $event)"
+        :options="[
+          {
+            value: '',
+            disabled: true,
+            label: t(board.columns.length ? 'todo.moveToColumn' : 'todo.noColumns'),
+          },
+          ...board.columns.map((c) => ({ value: c.id, label: c.name })),
+        ]"
+      />
     </li>
   </ul>
 </template>

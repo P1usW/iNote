@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SuggestionInput from '@/ui/SuggestionInput.vue'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref, computed } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { words as w } from '@/i18n'
@@ -281,11 +283,10 @@ function save(format: string) {
       <button class="active" @click="add">+ {{ w.table }}</button>
       <button @click="travel()">↶</button>
       <button @click="travel(true)">↷</button>
-      <select v-model="model.dialect">
-        <option value="Postgresql">PostgreSQL</option>
-        <option>MySQL</option>
-        <option>SQLite</option>
-      </select>
+      <AppSelect
+        v-model="model.dialect"
+        :options="[{ value: 'Postgresql', label: 'PostgreSQL' }, 'MySQL', 'SQLite']"
+      />
       <button
         @click="
           () => {
@@ -454,24 +455,19 @@ function save(format: string) {
           </label>
           <label>
             {{ w.columnType }}
-            <input v-model="column.type" list="types" />
-            <datalist id="types">
-              <option
-                v-for="s in [
-                  'INTEGER',
-                  'TEXT',
-                  'VARCHAR(255)',
-                  'BOOLEAN',
-                  'UUID',
-                  'DECIMAL(10,2)',
-                  'DATE',
-                  'TIMESTAMP',
-                ]"
-                :key="s"
-              >
-                {{ s }}
-              </option>
-            </datalist>
+            <SuggestionInput
+              v-model="column.type"
+              :options="[
+                'INTEGER',
+                'TEXT',
+                'VARCHAR(255)',
+                'BOOLEAN',
+                'UUID',
+                'DECIMAL(10,2)',
+                'DATE',
+                'TIMESTAMP',
+              ]"
+            />
           </label>
           <div class="group-row">
             <button @click="move(entity.fields, entity.fields.indexOf(column), -1)">
@@ -503,27 +499,25 @@ function save(format: string) {
           </label>
           <label>
             FOREIGN KEY
-            <select v-model="column.ref">
-              <option value="">—</option>
-              <option
-                v-for="{ t, f } in fields.filter((a) => a.f !== column)"
-                :key="f.id"
-                :value="f.id"
-              >
-                {{ t.name }}.{{ f.name }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="column.ref"
+              :options="[
+                { value: '', label: '—' },
+                ...fields
+                  .filter((a) => a.f !== column)
+                  .map(({ t, f }) => ({ value: f.id, label: t.name + '.' + f.name })),
+              ]"
+            />
           </label>
           <label v-if="column.ref">
             {{ w.foreignGroup }}
             <input v-model.trim="column.refGroup" placeholder="FK_1" />
           </label>
-          <select v-if="column.ref" v-model="column.cardinality">
-            <option>N:1</option>
-            <option>1:1</option>
-            <option>1:N</option>
-            <option>N:M</option>
-          </select>
+          <AppSelect
+            v-if="column.ref"
+            v-model="column.cardinality"
+            :options="['N:1', '1:1', '1:N', 'N:M']"
+          />
           <label>
             {{ w.comment }}
             <input v-model="column.comment" />

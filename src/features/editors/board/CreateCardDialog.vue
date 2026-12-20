@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,8 @@ import {
   type TaskType,
 } from './boardModel'
 
-const emit = defineEmits<{ create: [fields: NewCard]; close: [] }>()
+defineProps<{ open: boolean }>()
+const emit = defineEmits<{ closed: []; create: [fields: NewCard]; close: [] }>()
 const { t } = useI18n()
 const title = ref('')
 const kind = ref<TaskType>('task')
@@ -44,7 +46,7 @@ function submit() {
 
 <template>
   <Dialog
-    :open="true"
+    :open="open"
     @update:open="
       (open) => {
         if (!open) {
@@ -54,6 +56,7 @@ function submit() {
     "
   >
     <DialogContent
+      @close-auto-focus="emit('closed')"
       class="create-card-dialog sm:max-w-xl"
       :aria-describedby="undefined"
       :show-close-button="false"
@@ -80,23 +83,21 @@ function submit() {
         <div class="create-card-properties">
           <label>
             {{ t('todo.type') }}
-            <select v-model="kind" class="task-select" :aria-label="t('todo.type')">
-              <option v-for="type in taskTypes" :key="type" :value="type">
-                {{ t('todo.' + type) }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="kind"
+              class="task-select"
+              :aria-label="t('todo.type')"
+              :options="taskTypes.map((value) => ({ value, label: t('todo.' + value) }))"
+            />
           </label>
           <label>
             {{ t('todo.priority') }}
-            <select
+            <AppSelect
               v-model="priority"
               class="task-select"
               :aria-label="t('todo.priority')"
-            >
-              <option v-for="item in priorities" :key="item" :value="item">
-                {{ t('todo.' + item) }}
-              </option>
-            </select>
+              :options="priorities.map((value) => ({ value, label: t('todo.' + value) }))"
+            />
           </label>
         </div>
       </div>

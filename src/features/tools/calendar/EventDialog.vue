@@ -12,8 +12,12 @@ import { busy, dismissFeedback, error, errorText, run } from '@/ui/feedback'
 import { playUiSound } from '@/ui/sounds'
 import { eventRange, lastDay, palette, textColor } from './calendarModel'
 
-const props = defineProps<{ profile: string; event: EventInput & { id?: string } }>()
-const emit = defineEmits<{ close: []; saved: [start?: string] }>()
+const props = defineProps<{
+  open: boolean
+  profile: string
+  event: EventInput & { id?: string }
+}>()
+const emit = defineEmits<{ closed: []; close: []; saved: [start?: string] }>()
 const { t } = useI18n()
 const { event } = props
 const title = ref(event.title)
@@ -105,8 +109,9 @@ function remove() {
 </script>
 
 <template>
-  <Dialog open @update:open="close">
+  <Dialog :open="open" @update:open="close">
     <DialogContent
+      @close-auto-focus="emit('closed')"
       data-ui-sounds
       :show-close-button="false"
       :aria-describedby="undefined"

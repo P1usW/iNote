@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, nextTick, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { words as w } from '@/i18n'
@@ -243,11 +244,15 @@ function fit() {
     <div class="bar">
       <button class="active" @click="add()">+ {{ w.branch }} · Tab</button>
       <button @click="add(true)">{{ w.sibling }} · Enter</button>
-      <select v-model="model.direction">
-        <option v-for="k in ['both', 'left', 'right'] as const" :key="k" :value="k">
-          {{ w[k] }}
-        </option>
-      </select>
+      <AppSelect
+        v-model="model.direction"
+        :options="
+          (['both', 'left', 'right'] as const).map((value) => ({
+            value,
+            label: w[value],
+          }))
+        "
+      />
       <button @click="travel()">↶</button>
       <button @click="travel(true)">↷</button>
       <button @click="zoom = Math.max(0.1, zoom - 0.1)">−</button>
@@ -331,9 +336,10 @@ function fit() {
         </label>
         <label v-if="current.parent">
           {{ w.parent }}
-          <select v-model="current.parent">
-            <option v-for="p in choices" :key="p.id" :value="p.id">{{ p.text }}</option>
-          </select>
+          <AppSelect
+            v-model="current.parent"
+            :options="choices.map((p) => ({ value: p.id, label: p.text }))"
+          />
         </label>
         <label>
           {{ w.icon }}

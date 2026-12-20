@@ -31,6 +31,12 @@ watch(
   { immediate: true },
 )
 
+function revealSelected(element: Element) {
+  element
+    .querySelector('.current')
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 function toggle(path: string) {
   if (expanded.value.has(path)) {
     expanded.value.delete(path)
@@ -54,46 +60,21 @@ function disabled(path: string) {
 
 <template>
   <div ref="tree" class="folder-tree">
-    <template v-for="{ folder, depth, expandable } in rows" :key="folder.path">
+    <TransitionGroup name="tree" @after-enter="revealSelected">
       <div
-        v-if="moving"
-        class="folder-row"
-        :class="{
-          current: selected === folder.path,
-          'move-source': !selected && start === folder.path,
-        }"
-        :style="{ '--depth': depth }"
+        class="tree-line"
+        v-for="{ folder, depth, expandable } in rows"
+        :key="folder.path"
       >
-        <button
-          v-if="expandable"
-          class="tree-toggle"
-          :aria-expanded="expanded.has(folder.path)"
-          :aria-label="folder.name"
-          @click="toggle(folder.path)"
+        <div
+          v-if="moving"
+          class="folder-row"
+          :class="{
+            current: selected === folder.path,
+            'move-source': !selected && start === folder.path,
+          }"
+          :style="{ '--depth': depth }"
         >
-          <ChevronRight />
-        </button>
-        <span v-else class="tree-toggle" />
-        <button
-          class="item-link"
-          :disabled="disabled(folder.path)"
-          :aria-pressed="selected === folder.path"
-          :title="folder.path"
-          @click="emit('select', folder.path)"
-        >
-          <FolderIcon />
-          <span>{{ folder.name }}</span>
-        </button>
-      </div>
-      <ItemRow
-        v-else
-        :item="{ folder: folder.path }"
-        sidebar
-        :depth="depth"
-        :pinned="folder.pinned"
-        :current="selected === folder.path"
-      >
-        <template #prefix>
           <button
             v-if="expandable"
             class="tree-toggle"
@@ -104,17 +85,48 @@ function disabled(path: string) {
             <ChevronRight />
           </button>
           <span v-else class="tree-toggle" />
-        </template>
-        <component :is="selected === folder.path ? FolderOpen : FolderIcon" />
-        <span>{{ folder.name }}</span>
-        <Pin
-          v-if="folder.pinned"
-          class="folder-pin"
-          role="img"
-          :aria-label="t('pinned')"
-        />
-        <small>{{ itemCount(folder) }}</small>
-      </ItemRow>
-    </template>
+          <button
+            class="item-link"
+            :disabled="disabled(folder.path)"
+            :aria-pressed="selected === folder.path"
+            :title="folder.path"
+            @click="emit('select', folder.path)"
+          >
+            <FolderIcon />
+            <span>{{ folder.name }}</span>
+          </button>
+        </div>
+        <ItemRow
+          v-else
+          :item="{ folder: folder.path }"
+          sidebar
+          :depth="depth"
+          :pinned="folder.pinned"
+          :current="selected === folder.path"
+        >
+          <template #prefix>
+            <button
+              v-if="expandable"
+              class="tree-toggle"
+              :aria-expanded="expanded.has(folder.path)"
+              :aria-label="folder.name"
+              @click="toggle(folder.path)"
+            >
+              <ChevronRight />
+            </button>
+            <span v-else class="tree-toggle" />
+          </template>
+          <component :is="selected === folder.path ? FolderOpen : FolderIcon" />
+          <span>{{ folder.name }}</span>
+          <Pin
+            v-if="folder.pinned"
+            class="folder-pin"
+            role="img"
+            :aria-label="t('pinned')"
+          />
+          <small>{{ itemCount(folder) }}</small>
+        </ItemRow>
+      </div>
+    </TransitionGroup>
   </div>
 </template>

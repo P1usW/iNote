@@ -20,7 +20,7 @@ import { useKit } from './kit'
 import ToolPage from './ToolPage.vue'
 import ToolRange from './ToolRange.vue'
 
-const { l } = useKit()
+const { l, copy } = useKit()
 const route = useRoute()
 const router = useRouter()
 const mode = computed<Mode>(() => (route.query.mode === 'watch' ? 'watch' : 'countdown'))
@@ -29,6 +29,21 @@ const clock = computed(() => clocks[mode.value])
 const running = computed(() => clock.value.started !== null)
 const idle = computed(() => !running.value && !clock.value.elapsed)
 const fields = ref(displayTime(duration.value).split(':').map(Number))
+
+function copyLaps() {
+  copy(
+    [
+      [l('lap'), 'Δ', l('total')].join('\t'),
+      ...laps.value.map((value, i) =>
+        [
+          i + 1,
+          displayTime(value - (laps.value[i - 1] || 0), true),
+          displayTime(value, true),
+        ].join('\t'),
+      ),
+    ].join('\n'),
+  )
+}
 
 function preset(n: number) {
   duration.value = n * 60000
@@ -131,6 +146,7 @@ function change() {
           </label>
         </div>
         <div v-if="!timer && laps.length" class="panel">
+          <button type="button" @click="copyLaps">{{ l('copy') }}</button>
           <div class="line row justify-between">
             <b>{{ l('lap') }}</b>
             <b>Δ</b>

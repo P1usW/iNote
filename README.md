@@ -29,6 +29,8 @@ Boards support labels, subtasks, dates, progress, filters, a calendar and a Gant
 
 Click your name in the sidebar to change your photo or search the tool catalog. Star a tool to move it to **Favorites** and show it in the sidebar. Remove the star to return the tool to its original category.
 
+Drag cards within their category or between that category and Favorites. Press Esc to cancel. To reorder with the keyboard, tab to a card’s drag handle and use the arrow keys. Clear the search field to enable reordering. Each profile keeps its own order.
+
 - **Universal** includes a unit converter, timer and stopwatch, password generator and QR code generator. Each clock has an optional widget in the lower right corner. Click the widget to reopen that clock. Signing out or closing iNote resets both clocks. The timer melody has its own sound control.
 - **Development and engineering** includes the JSON viewer, regex tester, encoder and decoder, JWT viewer, HTTP client, test data generator and function plotter. For plots, use explicit multiplication such as `2*sin(x)`. Drag to pan and scroll to zoom. The JWT viewer decodes tokens without verifying signatures.
 - **Life and work** includes the calendar, diary, finances, contacts and language flashcards. In the calendar, switch between week and month views and click a date or time to add an event. Click a birthday to open its contact. The diary automatically saves one Markdown entry per day. Set your currency before entering your first transaction. Create a flashcard set with two languages, add word pairs and choose a direction. Press Space to reveal the translation, Left to repeat or Right to mark a word as known.
@@ -48,6 +50,8 @@ Use the **Backlog** tab to create tasks and move them into columns. To return a 
 Choose **Create → Sequence diagram** in a folder to create a `.mmd` file. Type `User->>API: Request` below the `sequenceDiagram` line to see the diagram on the right. In a narrow window, switch between **Code** and **Diagram**. Click the diagram to toggle between its actual size and a view that fits the panel width.
 
 Expand **Mermaid syntax** below the code for examples. The preview runs offline and supports [sequence diagrams](https://mermaid.ai/open-source/syntax/sequenceDiagram.html) only. You can still edit and save other Mermaid diagrams and drafts with syntax errors as text.
+
+Turn off **Settings → General → Interface animations** to disable transitions, including the theme change effect. iNote also respects the system reduced motion setting. Dragging still works.
 
 Interface sounds are on by default. You can turn them off in **Settings → General → Interface sounds**. All document editors are silent.
 

@@ -18,7 +18,8 @@ import FolderTree from './FolderTree.vue'
 import { parentOf } from './folderModel'
 import { movingItem, useFileActions } from './useFileActions'
 
-const props = defineProps<{ item: WorkspaceItem }>()
+const props = defineProps<{ item: WorkspaceItem; open: boolean }>()
+const emit = defineEmits<{ closed: [] }>()
 const destination = ref<string>()
 const { t } = useI18n()
 const { moveItem } = useFileActions()
@@ -43,8 +44,12 @@ function move() {
 </script>
 
 <template>
-  <Dialog open @update:open="close">
-    <DialogContent data-ui-sounds class="sm:max-w-md max-h-[92vh] overflow-auto">
+  <Dialog :open="open" @update:open="close">
+    <DialogContent
+      @close-auto-focus="emit('closed')"
+      data-ui-sounds
+      class="sm:max-w-md max-h-[92vh] overflow-auto"
+    >
       <DialogHeader>
         <DialogTitle>{{ t('moveTo') }}</DialogTitle>
         <DialogDescription class="break-all max-h-20 overflow-auto">

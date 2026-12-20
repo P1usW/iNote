@@ -92,15 +92,12 @@ function exportFolder() {
 </script>
 
 <template>
-  <DropdownMenuRoot :open="menuOpen" :modal="false" @update:open="updateMenu">
-    <div
-      :class="[
-        sidebar ? 'folder-row' : 'folder-entry',
-        { current, 'menu-open': menuOpen },
-      ]"
-      :style="sidebar ? { '--depth': depth } : undefined"
-      @contextmenu.stop.prevent="contextMenu"
-    >
+  <div
+    :class="[sidebar ? 'folder-row' : 'folder-entry', { current, 'menu-open': menuOpen }]"
+    :style="sidebar ? { '--depth': depth } : undefined"
+    @contextmenu.stop.prevent="contextMenu"
+  >
+    <DropdownMenuRoot :open="menuOpen" :modal="false" @update:open="updateMenu">
       <slot name="prefix" />
       <button
         type="button"
@@ -122,63 +119,63 @@ function exportFolder() {
           <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
-    </div>
-    <DropdownMenuPortal>
-      <DropdownMenuContent
-        class="item-menu"
-        data-ui-sounds
-        :reference="point"
-        :align="point ? 'start' : 'end'"
-        :side-offset="4"
-        :collision-padding="6"
-      >
-        <DropdownMenuItem data-sound="open" @select="openItem">
-          <ArrowUpRight />
-          {{ t('open') }}
-        </DropdownMenuItem>
-        <DropdownMenuItem @select="changeItem(true)">
-          <Pencil />
-          {{ t('rename') }}
-        </DropdownMenuItem>
-        <DropdownMenuItem @select="movingItem = item">
-          <FolderInput />
-          {{ t('moveTo') }}
-        </DropdownMenuItem>
-        <template v-if="!item.name">
-          <DropdownMenuItem data-sound="pin" @select="pinFolder">
-            <component :is="pinned ? PinOff : Pin" />
-            {{ t(pinned ? 'unpin' : 'pin') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @select="exportFolder">
-            <Download />
-            {{ t('exportZip') }}
-          </DropdownMenuItem>
-        </template>
-        <DropdownMenuItem @select="reveal">
-          <FolderOpen />
-          {{ t('revealItem') }}
-        </DropdownMenuItem>
-        <DropdownMenuItem @select="showProperties">
-          <Info />
-          {{ t('itemProperties') }}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator class="menu-divider" />
-        <DropdownMenuItem
-          class="menu-delete"
-          data-sound="caution"
-          @select="changeItem(false)"
+      <DropdownMenuPortal>
+        <DropdownMenuContent
+          class="item-menu"
+          data-ui-sounds
+          :reference="point"
+          :align="point ? 'start' : 'end'"
+          :side-offset="4"
+          :collision-padding="6"
         >
-          <Trash2 />
-          {{ t('remove') }}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenuPortal>
-  </DropdownMenuRoot>
-  <ItemPropertiesDialog
-    v-if="properties"
-    :properties="properties"
-    :document-name="item.name"
-    @close="properties = undefined"
-    @reveal="reveal"
-  />
+          <DropdownMenuItem data-sound="open" @select="openItem">
+            <ArrowUpRight />
+            {{ t('open') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="changeItem(true)">
+            <Pencil />
+            {{ t('rename') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="movingItem = item">
+            <FolderInput />
+            {{ t('moveTo') }}
+          </DropdownMenuItem>
+          <template v-if="!item.name">
+            <DropdownMenuItem data-sound="pin" @select="pinFolder">
+              <component :is="pinned ? PinOff : Pin" />
+              {{ t(pinned ? 'unpin' : 'pin') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem @select="exportFolder">
+              <Download />
+              {{ t('exportZip') }}
+            </DropdownMenuItem>
+          </template>
+          <DropdownMenuItem @select="reveal">
+            <FolderOpen />
+            {{ t('revealItem') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="showProperties">
+            <Info />
+            {{ t('itemProperties') }}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator class="menu-divider" />
+          <DropdownMenuItem
+            class="menu-delete"
+            data-sound="caution"
+            @select="changeItem(false)"
+          >
+            <Trash2 />
+            {{ t('remove') }}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenuPortal>
+    </DropdownMenuRoot>
+    <ItemPropertiesDialog
+      v-if="properties"
+      :properties="properties"
+      :document-name="item.name"
+      @close="properties = undefined"
+      @reveal="reveal"
+    />
+  </div>
 </template>

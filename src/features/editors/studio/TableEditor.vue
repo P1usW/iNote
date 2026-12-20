@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import {
@@ -97,6 +99,8 @@ const menu = ref<{
   type: 'row' | 'column' | 'cell'
   column: Column
 }>()
+const { shown: displayMenu, release } = useRetained(menu)
+
 const firstRow = computed(() => Math.min(anchor.value[0], edge.value[0]))
 const firstColumn = computed(() => Math.min(anchor.value[1], edge.value[1]))
 const markedRows = computed(() => rows.value.filter((_, i) => within(i, 0)))
@@ -132,11 +136,6 @@ function mark(e: MouseEvent, i: number, j: number) {
     focusSheet()
   } else {
     select(i, j)
-
-    if ((e.target as Element).matches('select:not([multiple])')) {
-      // Defer opening the picker until a click so a drag can start here.
-      e.preventDefault()
-    }
   }
 }
 
@@ -155,15 +154,6 @@ function stopDrag() {
 useEventListener(window, 'mouseup', stopDrag)
 useEventListener(window, 'blur', stopDrag)
 useEventListener(window, 'pointercancel', stopDrag)
-
-function openChoice(e: MouseEvent) {
-  if (!multiple.value) {
-    const field = e.target as HTMLSelectElement
-
-    field.focus()
-    field.showPicker?.()
-  }
-}
 
 function context(e: MouseEvent, i: number, j: number) {
   stopDrag()
@@ -495,13 +485,6 @@ function choices(c: Column) {
     .map((o) => o.trim())
     .filter(Boolean)
 }
-
-function multi(e: Event, row: Row, c: Column) {
-  row.cells[c.id] = Array.from(
-    (e.target as HTMLSelectElement).selectedOptions,
-    (o) => o.value,
-  ).join(',')
-}
 </script>
 
 <template>
@@ -604,31 +587,31 @@ function multi(e: Event, row: Row, c: Column) {
                   true-value="1"
                   false-value="0"
                 />
-                <select
+                <AppSelect
                   v-else-if="c.kind === 'choice'"
-                  @click="openChoice"
+                  cell
+                  :range="multiple"
                   v-model="r.cells[c.id]"
                   :style="{
                     color: 'hsl(' + choices(c).indexOf(r.cells[c.id]) * 73 + ' 62% 45%)',
                   }"
-                >
-                  <option value="">—</option>
-                  <option v-for="s in choices(c)" :key="s">{{ s }}</option>
-                </select>
-                <select
+                  :options="[{ value: '', label: '—' }, ...choices(c)]"
+                />
+                <AppSelect
                   v-else-if="c.kind === 'multi'"
                   multiple
-                  :value="r.cells[c.id]?.split(',') ?? []"
-                  @change="multi($event, r, c)"
-                >
-                  <option
-                    v-for="(s, n) in choices(c)"
-                    :key="s"
-                    :style="{ color: 'hsl(' + n * 73 + ' 62% 45%)' }"
-                  >
-                    {{ s }}
-                  </option>
-                </select>
+                  cell
+                  :range="multiple"
+                  :model-value="r.cells[c.id]?.split(',') ?? []"
+                  @change="r.cells[c.id] = $event.join(',')"
+                  :options="
+                    choices(c).map((value, n) => ({
+                      value,
+                      label: value,
+                      style: { color: 'hsl(' + n * 73 + ' 62% 45%)' },
+                    }))
+                  "
+                />
                 <input
                   v-else
                   :type="
@@ -666,9 +649,10 @@ function multi(e: Event, row: Row, c: Column) {
         </label>
         <label>
           {{ w.kind }}
-          <select v-model="col.kind">
-            <option v-for="k in kinds" :key="k" :value="k">{{ w[k] }}</option>
-          </select>
+          <AppSelect
+            v-model="col.kind"
+            :options="kinds.map((value) => ({ value, label: w[value] }))"
+          />
         </label>
         <label v-if="['multi', 'choice'].includes(col.kind)">
           {{ w.options }}
@@ -693,10 +677,11 @@ function multi(e: Event, row: Row, c: Column) {
       </aside>
     </div>
     <DropdownMenuRoot :open="!!menu" :modal="false" @update:open="menu = undefined">
-      <DropdownMenuPortal v-if="menu">
+      <DropdownMenuPortal v-if="displayMenu">
         <DropdownMenuContent
+          @after-leave="release"
           class="item-menu"
-          :reference="menu.anchor"
+          :reference="displayMenu.anchor"
           align="start"
           :side-offset="3"
           :collision-padding="6"
@@ -723,7 +708,7 @@ function multi(e: Event, row: Row, c: Column) {
             <kbd>Del</kbd>
           </DropdownMenuItem>
           <DropdownMenuSeparator class="menu-divider" />
-          <template v-if="menu.type !== 'column'">
+          <template v-if="displayMenu.type !== 'column'">
             <DropdownMenuItem :disabled="!!order" @select="insertRow(false)">
               <ArrowUpToLine />
               {{ w.insertAbove }}
@@ -733,7 +718,7 @@ function multi(e: Event, row: Row, c: Column) {
               {{ w.insertBelow }}
             </DropdownMenuItem>
           </template>
-          <template v-if="menu.type !== 'row'">
+          <template v-if="displayMenu.type !== 'row'">
             <DropdownMenuItem @select="insertColumn(false)">
               <ArrowLeftToLine />
               {{ w.insertLeft }}
@@ -743,22 +728,22 @@ function multi(e: Event, row: Row, c: Column) {
               {{ w.insertRight }}
             </DropdownMenuItem>
             <DropdownMenuSeparator class="menu-divider" />
-            <DropdownMenuItem @select="sortColumn(menu.column, false)">
+            <DropdownMenuItem @select="sortColumn(displayMenu.column, false)">
               <ArrowUpAZ />
               {{ w.sortAsc }}
             </DropdownMenuItem>
-            <DropdownMenuItem @select="sortColumn(menu.column, true)">
+            <DropdownMenuItem @select="sortColumn(displayMenu.column, true)">
               <ArrowDownZA />
               {{ w.sortDesc }}
             </DropdownMenuItem>
-            <DropdownMenuItem @select="current = menu.column.id">
+            <DropdownMenuItem @select="current = displayMenu.column.id">
               <Settings2 />
               {{ w.editColumn }}
             </DropdownMenuItem>
           </template>
           <DropdownMenuSeparator class="menu-divider" />
           <DropdownMenuItem
-            v-if="menu.type !== 'column'"
+            v-if="displayMenu.type !== 'column'"
             class="menu-delete"
             @select="deleteRange(false)"
           >
@@ -766,7 +751,7 @@ function multi(e: Event, row: Row, c: Column) {
             {{ w.deleteRows }}
           </DropdownMenuItem>
           <DropdownMenuItem
-            v-if="menu.type !== 'row'"
+            v-if="displayMenu.type !== 'row'"
             :disabled="markedColumns.length === model.columns.length"
             class="menu-delete"
             @select="deleteRange(true)"
@@ -810,7 +795,7 @@ thead {
 tfoot {
   bottom: 0;
 }
-.sheet :is(input:not([type='checkbox']), select) {
+.sheet :is(input:not([type='checkbox']), [data-slot='select-trigger']) {
   width: 100%;
   border: 0;
   background: transparent;

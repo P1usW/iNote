@@ -12,6 +12,7 @@ const props = defineProps<{ properties: ItemProperties; documentName?: string }>
 const emit = defineEmits<{ close: []; reveal: [] }>()
 const { t, locale } = useI18n()
 const copied = ref(false)
+const open = ref(true)
 const size = computed(() => formatSize(props.properties.size, locale.value))
 const created = computed(() =>
   props.properties.createdAt === null
@@ -31,17 +32,12 @@ function copyPath() {
 </script>
 
 <template>
-  <Dialog
-    open
-    @update:open="
-      (open) => {
-        if (!open) {
-          emit('close')
-        }
-      }
-    "
-  >
-    <DialogContent data-ui-sounds :aria-describedby="undefined">
+  <Dialog v-model:open="open">
+    <DialogContent
+      @close-auto-focus="emit('close')"
+      data-ui-sounds
+      :aria-describedby="undefined"
+    >
       <DialogHeader>
         <DialogTitle>{{ t('itemProperties') }}</DialogTitle>
       </DialogHeader>

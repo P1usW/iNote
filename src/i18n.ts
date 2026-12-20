@@ -515,6 +515,12 @@ const ru = {
   dark: 'Тёмная',
   language: 'Язык интерфейса',
   fullscreen: 'Полный экран',
+  uiAnimations: 'Анимации интерфейса',
+  uiAnimationsHint:
+    'Плавные переходы между страницами, открытие окон и перемещение элементов. Учитывается системная настройка уменьшения движения.',
+  moveTool: 'Переместить «{name}». Используйте стрелки для изменения порядка.',
+  moveHere: 'Перетащите инструмент сюда',
+  movedTool: '«{name}» перемещён в раздел «{group}», позиция {position}',
   uiSounds: 'Звуки интерфейса',
   uiSoundsHint:
     'В редакторах звуки всегда отключены. Мелодия таймера настраивается отдельно.',
@@ -1149,6 +1155,12 @@ const en: typeof ru = {
   dark: 'Dark',
   language: 'Interface language',
   fullscreen: 'Fullscreen',
+  uiAnimations: 'Interface animations',
+  uiAnimationsHint:
+    'Smooth page transitions, opening windows and moving items. Respects the system reduced motion setting.',
+  moveTool: 'Move “{name}”. Use the arrow keys to reorder.',
+  moveHere: 'Drop a tool here',
+  movedTool: 'Moved “{name}” to {group}, position {position}',
   uiSounds: 'Interface sounds',
   uiSoundsHint: 'Editing files is always silent. The timer melody has its own setting.',
   license: 'License',

@@ -45,34 +45,36 @@ const visible = computed(() =>
 </script>
 
 <template>
-  <aside v-if="visible.length" class="mini-clock" data-ui-sounds>
-    <div v-for="mode in visible" :key="mode">
-      <button @click="router.push({ ...personalRoute('timer'), query: { mode } })">
-        <component :is="mode === 'watch' ? TimerReset : Timer" class="size-4" />
-        <span>{{ l(mode) }}</span>
-        <Pause
-          v-if="clocks[mode].started === null && !(mode === 'countdown' && done)"
-          class="size-3"
-        />
-        <strong aria-live="off">
-          {{
-            mode === 'watch'
-              ? displayTime(total, true).slice(0, -3)
-              : done
-                ? l('finished')
-                : displayTime(remaining)
-          }}
-        </strong>
-      </button>
-      <button
-        v-if="mode === 'countdown' && done"
-        :aria-label="l('reset')"
-        @click="reset(mode)"
-      >
-        <X class="size-4" />
-      </button>
-    </div>
-  </aside>
+  <Transition name="float">
+    <aside v-if="visible.length" class="mini-clock" data-ui-sounds>
+      <div v-for="mode in visible" :key="mode">
+        <button @click="router.push({ ...personalRoute('timer'), query: { mode } })">
+          <component :is="mode === 'watch' ? TimerReset : Timer" class="size-4" />
+          <span>{{ l(mode) }}</span>
+          <Pause
+            v-if="clocks[mode].started === null && !(mode === 'countdown' && done)"
+            class="size-3"
+          />
+          <strong aria-live="off">
+            {{
+              mode === 'watch'
+                ? displayTime(total, true).slice(0, -3)
+                : done
+                  ? l('finished')
+                  : displayTime(remaining)
+            }}
+          </strong>
+        </button>
+        <button
+          v-if="mode === 'countdown' && done"
+          :aria-label="l('reset')"
+          @click="reset(mode)"
+        >
+          <X class="size-4" />
+        </button>
+      </div>
+    </aside>
+  </Transition>
 </template>
 
 <style scoped>

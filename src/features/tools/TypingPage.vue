@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { words as w, i18n } from '@/i18n'
@@ -274,32 +275,43 @@ function type(e: Event) {
       </button>
     </template>
     <div class="line">
-      <select
+      <AppSelect
         v-model="config.lang"
         :aria-label="w.language"
         :disabled="!!start || !!draft || !ready"
-      >
-        <option value="ru">Русский</option>
-        <option value="en">English</option>
-      </select>
+        :options="[
+          { value: 'ru', label: 'Русский' },
+          { value: 'en', label: 'English' },
+        ]"
+      />
       <template v-if="page === 'practice'">
-        <select v-model="config.mode" :disabled="!!start">
-          <option value="duration">{{ w.duration }}</option>
-          <option value="words">{{ w.words }}</option>
-          <option value="custom">{{ w.custom }}</option>
-        </select>
-        <select
+        <AppSelect
+          v-model="config.mode"
+          :disabled="!!start"
+          :options="
+            (['duration', 'words', 'custom'] as const).map((value) => ({
+              value,
+              label: w[value],
+            }))
+          "
+        />
+        <AppSelect
           v-if="config.mode === 'duration'"
           v-model="config.length"
           :disabled="!!start"
-        >
-          <option v-for="i in [15, 30, 60, 120]" :key="i" :value="i">
-            {{ i }} {{ $t('kit.seconds') }}
-          </option>
-        </select>
-        <select v-if="config.mode === 'words'" v-model="config.count" :disabled="!!start">
-          <option v-for="i in [10, 25, 50, 100]" :key="i" :value="i">{{ i }}</option>
-        </select>
+          :options="
+            [15, 30, 60, 120].map((value) => ({
+              value,
+              label: value + ' ' + $t('kit.seconds'),
+            }))
+          "
+        />
+        <AppSelect
+          v-if="config.mode === 'words'"
+          v-model="config.count"
+          :disabled="!!start"
+          :options="[10, 25, 50, 100]"
+        />
         <label>
           <input v-model="config.keys" type="checkbox" :disabled="!!start" />
           {{ w.keys }}
@@ -310,19 +322,22 @@ function type(e: Event) {
     <template v-if="page === 'practice'">
       <div v-if="!draft" class="line">
         <label for="typing-text">{{ w.text }}</label>
-        <select
+        <AppSelect
           id="typing-text"
           class="passage"
-          :value="temporary?.lang === config.lang ? 'temporary' : (selected?.id ?? '')"
+          :model-value="
+            temporary?.lang === config.lang ? 'temporary' : (selected?.id ?? '')
+          "
           :disabled="!!start || !ready"
-          @change="choose(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">{{ w.builtInText }}</option>
-          <option v-if="temporary?.lang === config.lang" value="temporary">
-            {{ w.once }}
-          </option>
-          <option v-for="p in available" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+          @change="choose($event)"
+          :options="[
+            { value: '', label: w.builtInText },
+            ...(temporary?.lang === config.lang
+              ? [{ value: 'temporary', label: w.once }]
+              : []),
+            ...available.map((p) => ({ value: p.id, label: p.name })),
+          ]"
+        />
         <button :disabled="!!start || !ready" @click="newText">+ {{ w.addText }}</button>
         <button v-if="selected && !temporary" :disabled="!!start" @click="removeText">
           {{ w.remove }}

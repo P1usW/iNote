@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref, watch } from 'vue'
 import { types, type Field } from './devModel'
 import { useKit } from './kit'
@@ -31,11 +32,13 @@ watch([fields, count, language, format], clear, { deep: true })
           :placeholder="l('field')"
           maxlength="100"
         />
-        <select :aria-label="l('type')" v-model="field.type">
-          <option v-for="key in types" :key="key" :value="key">
-            {{ key === 'UUID' ? key : l(key) }}
-          </option>
-        </select>
+        <AppSelect
+          :aria-label="l('type')"
+          v-model="field.type"
+          :options="
+            types.map((value) => ({ value, label: value === 'UUID' ? value : l(value) }))
+          "
+        />
         <input
           v-if="field.type === 'choice'"
           v-model="field.options"
@@ -55,14 +58,15 @@ watch([fields, count, language, format], clear, { deep: true })
           {{ l('amount') }}
           <input type="number" min="1" max="10000" v-model="count" />
         </label>
-        <select :aria-label="l('language')" v-model="language">
-          <option value="ru">Русский</option>
-          <option value="en">English</option>
-        </select>
-        <select v-model="format" aria-label="JSON / CSV">
-          <option>JSON</option>
-          <option>CSV</option>
-        </select>
+        <AppSelect
+          :aria-label="l('language')"
+          v-model="language"
+          :options="[
+            { value: 'ru', label: 'Русский' },
+            { value: 'en', label: 'English' },
+          ]"
+        />
+        <AppSelect v-model="format" aria-label="JSON / CSV" :options="['JSON', 'CSV']" />
         <button
           class="primary"
           :disabled="pending"

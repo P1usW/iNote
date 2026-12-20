@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SuggestionInput from '@/ui/SuggestionInput.vue'
 import { ref, computed } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { run } from '@/ui/feedback'
@@ -205,16 +206,13 @@ useEventListener(window, 'keydown', (e) => {
           {{ l('name') }}
           <input v-model.trim="editing.name" required />
         </label>
-        <datalist id="languages">
-          <option v-for="lang in languages" :key="lang">{{ lang }}</option>
-        </datalist>
         <label>
           {{ l('from') }}
-          <input v-model.trim="editing.from" list="languages" required />
+          <SuggestionInput v-model.trim="editing.from" :options="languages" required />
         </label>
         <label>
           {{ l('to') }}
-          <input v-model.trim="editing.to" list="languages" required />
+          <SuggestionInput v-model.trim="editing.to" :options="languages" required />
         </label>
         <div class="line">
           <button

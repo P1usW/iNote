@@ -18,6 +18,7 @@ import {
 } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { documentKinds, extension, titleOf, type DocumentEntry } from '@/api'
+import { leaveGrid } from '@/ui/motion'
 import { playUiSound } from '@/ui/sounds'
 import CreateOptions from './CreateOptions.vue'
 import FolderMenu from './FolderMenu.vue'
@@ -31,6 +32,7 @@ import { useFileActions } from './useFileActions'
 const props = defineProps<{ folderName: string }>()
 const { t, locale } = useI18n()
 const { changeFolder } = useFileActions()
+const leaving = ref(0)
 const menu = ref<InstanceType<typeof FolderMenu>>()
 const folder = computed(() => folderIndex.value.byPath.get(props.folderName))
 const view = computed(() => folder.value?.preferences.view)
@@ -75,6 +77,11 @@ const entries = computed(() => {
 
   return [...nested, ...documents]
 })
+
+function leaveEntry(el: Element) {
+  leaving.value++
+  leaveGrid(el)
+}
 
 function onContextMenu(event: MouseEvent) {
   if (
@@ -140,59 +147,68 @@ function onContextMenu(event: MouseEvent) {
         <small class="muted">{{ t('itemCount', { count: entries.length }) }}</small>
         <FolderMenu ref="menu" :folder="folder" />
       </div>
-      <div v-if="!entries.length" class="empty-list">
-        <FolderOpen />
-        <h2>{{ t('emptyFolder') }}</h2>
-        <p>{{ t('emptyHint') }}</p>
-      </div>
-      <div v-else class="folder-entries" :data-view="view">
-        <div v-if="view === 'table'" class="entry-head">
+      <div class="folder-entries" :data-view="view">
+        <div v-if="view === 'table' && (entries.length || leaving)" class="entry-head">
           <span>{{ t('name') }}</span>
           <span>{{ t('fileType') }}</span>
           <span>{{ t('dateCreated') }}</span>
           <span class="entry-size">{{ t('fileSize') }}</span>
         </div>
-        <ItemRow
-          v-for="entry in entries"
-          :key="entry.type + ':' + entry.title"
-          :item="entry.item"
-          :pinned="entry.pinned"
+        <TransitionGroup
+          name="grid"
+          @before-leave="leaveEntry"
+          @after-leave="leaving--"
+          @leave-cancelled="leaving--"
         >
-          <span class="entry-main">
-            <component :is="entry.icon" class="entry-icon" :data-kind="entry.type" />
-            <span class="entry-name">{{ entry.title }}</span>
-            <Pin
-              v-if="entry.pinned"
-              class="entry-pin"
-              role="img"
-              :aria-label="t('pinned')"
-            />
-          </span>
-          <span
-            v-if="detailed || view === 'tiles'"
-            class="entry-type"
-            :title="t(entry.type)"
+          <ItemRow
+            v-for="entry in entries"
+            :key="entry.type + ':' + entry.title"
+            :item="entry.item"
+            :pinned="entry.pinned"
           >
-            {{ t(entry.type) }}
-          </span>
-          <span v-if="detailed" class="entry-date">
-            {{
-              entry.createdAt === null
-                ? t('unavailable')
-                : dateFormat.format(entry.createdAt)
-            }}
-          </span>
-          <span v-if="detailed || view === 'tiles'" class="entry-size">
-            {{
-              entry.size === null
-                ? view === 'table'
-                  ? '—'
-                  : t('itemCount', { count: entry.count })
-                : formatSize(entry.size, locale)
-            }}
-          </span>
-        </ItemRow>
+            <span class="entry-main">
+              <component :is="entry.icon" class="entry-icon" :data-kind="entry.type" />
+              <span class="entry-name">{{ entry.title }}</span>
+              <Pin
+                v-if="entry.pinned"
+                class="entry-pin"
+                role="img"
+                :aria-label="t('pinned')"
+              />
+            </span>
+            <span
+              v-if="detailed || view === 'tiles'"
+              class="entry-type"
+              :title="t(entry.type)"
+            >
+              {{ t(entry.type) }}
+            </span>
+            <span v-if="detailed" class="entry-date">
+              {{
+                entry.createdAt === null
+                  ? t('unavailable')
+                  : dateFormat.format(entry.createdAt)
+              }}
+            </span>
+            <span v-if="detailed || view === 'tiles'" class="entry-size">
+              {{
+                entry.size === null
+                  ? view === 'table'
+                    ? '—'
+                    : t('itemCount', { count: entry.count })
+                  : formatSize(entry.size, locale)
+              }}
+            </span>
+          </ItemRow>
+        </TransitionGroup>
       </div>
+      <Transition name="float">
+        <div v-if="!entries.length && !leaving" class="empty-list">
+          <FolderOpen />
+          <h2>{{ t('emptyFolder') }}</h2>
+          <p>{{ t('emptyHint') }}</p>
+        </div>
+      </Transition>
     </div>
   </section>
 </template>

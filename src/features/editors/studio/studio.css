@@ -25,11 +25,11 @@
 .studio
   :where(
     button,
-    select,
+    [data-slot='select-trigger'],
     input:not([type='checkbox'], [type='range'], [type='radio']),
     textarea
   ),
-.studio-bar :where(button, select, input) {
+.studio-bar :where(button, [data-slot='select-trigger'], input) {
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 5px 9px;
@@ -96,7 +96,7 @@
   gap: 4px;
   color: var(--muted-foreground);
 }
-.studio .rail :where(input, textarea, select) {
+.studio .rail :where(input, textarea, [data-slot='select-trigger']) {
   color: var(--foreground);
 }
 .studio .rail textarea {
@@ -107,7 +107,7 @@
   font-weight: 600;
   font-size: 15px;
 }
-.studio :where(button, input, select, textarea):focus-visible {
+.studio :where(button, input, [data-slot='select-trigger'], textarea):focus-visible {
   outline: 2px solid var(--ring);
 }
 .studio svg.art {

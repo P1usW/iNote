@@ -188,6 +188,7 @@ export const tools = [
   },
 ] as const
 
+export const toolById = new Map(tools.map((tool) => [tool.id, tool]))
 export const favoriteTools = computed(() =>
-  tools.filter((tool) => session.value.favoriteTools.includes(tool.id)),
+  session.value.favoriteTools.flatMap((id) => toolById.get(id) ?? []),
 )

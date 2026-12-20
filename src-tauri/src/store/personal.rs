@@ -54,6 +54,30 @@ fn validate_avatar(avatar: &str) -> Result<()> {
     Ok(())
 }
 
+// Match the registry's original order for profiles without a saved layout.
+pub(super) const TOOLS: &[&str] = &[
+    "today",
+    "timeTracking",
+    "library",
+    "typing",
+    "converter",
+    "timer",
+    "password",
+    "qr",
+    "json",
+    "regex",
+    "codec",
+    "jwt",
+    "http",
+    "generator",
+    "plot",
+    "calendar",
+    "diary",
+    "finance",
+    "contacts",
+    "cards",
+];
+
 impl Store {
     pub(super) fn set_avatar(&self, avatar: Option<String>) -> Result<Value> {
         let profile = self.active_profile()?;
@@ -73,43 +97,104 @@ impl Store {
         self.snapshot()
     }
 
-    pub(super) fn set_tool_favorite(&self, tool: &str, favorite: bool) -> Result<Value> {
-        let profile = self.active_profile()?;
+    pub(super) fn tool_layout(&self) -> Result<(Vec<String>, Vec<String>)> {
+        let Some(profile) = &self.active else {
+            return Ok((vec![], vec![]));
+        };
+
+        let mut order = self
+            .db
+            .prepare("SELECT tool FROM tool_order WHERE profile=? ORDER BY position")?
+            .query_map([profile], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut favorites = self
+            .db
+            .prepare(
+                "SELECT f.tool, o.favorite_position FROM favorite_tools f
+             LEFT JOIN tool_order o USING(profile,tool) WHERE f.profile=?",
+            )?
+            .query_map([profile], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, Option<usize>>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        order.retain(|id| TOOLS.contains(&id.as_str()));
+        for &tool in TOOLS {
+            if !order.iter().any(|id| id == tool) {
+                order.push(tool.to_owned());
+            }
+        }
+
+        favorites.retain(|(id, _)| TOOLS.contains(&id.as_str()));
+        favorites.sort_by_key(|(id, position)| {
+            position.unwrap_or_else(|| {
+                TOOLS.len()
+                    + TOOLS
+                        .iter()
+                        .position(|&tool| tool == id)
+                        .unwrap_or_default()
+            })
+        });
+
+        Ok((order, favorites.into_iter().map(|(id, _)| id).collect()))
+    }
+
+    pub(super) fn set_tool_layout(
+        &mut self,
+        order: &[String],
+        favorites: &[String],
+    ) -> Result<Value> {
+        let profile = self.active_profile()?.to_owned();
         ensure!(
-            matches!(
-                tool,
-                "converter"
-                    | "timer"
-                    | "password"
-                    | "qr"
-                    | "json"
-                    | "regex"
-                    | "codec"
-                    | "jwt"
-                    | "http"
-                    | "generator"
-                    | "plot"
-                    | "calendar"
-                    | "diary"
-                    | "finance"
-                    | "contacts"
-                    | "cards"
-                    | "today"
-                    | "timeTracking"
-                    | "library"
-                    | "typing"
-            ),
+            order.len() == TOOLS.len()
+                && TOOLS.iter().all(|&id| order.iter().any(|tool| tool == id)),
+            "unknownTool"
+        );
+        ensure!(
+            favorites.len() <= order.len()
+                && favorites
+                    .iter()
+                    .enumerate()
+                    .all(|(i, id)| order.contains(id) && !favorites[..i].contains(id)),
             "unknownTool"
         );
 
-        let sql = if favorite {
-            "INSERT OR IGNORE INTO favorite_tools(profile,tool) VALUES(?,?)"
-        } else {
-            "DELETE FROM favorite_tools WHERE profile=? AND tool=?"
-        };
-        self.db.execute(sql, [profile, tool])?;
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM tool_order WHERE profile=?", [&profile])?;
+        tx.execute("DELETE FROM favorite_tools WHERE profile=?", [&profile])?;
 
+        for (index, tool) in order.iter().enumerate() {
+            let rank = favorites.iter().position(|id| id == tool);
+            tx.execute(
+                "INSERT INTO tool_order(profile,tool,position,favorite_position) VALUES(?,?,?,?)",
+                params![profile, tool, index, rank],
+            )?;
+
+            if rank.is_some() {
+                tx.execute(
+                    "INSERT INTO favorite_tools(profile,tool) VALUES(?,?)",
+                    params![profile, tool],
+                )?;
+            }
+        }
+
+        tx.commit()?;
         self.snapshot()
+    }
+
+    pub(super) fn set_tool_favorite(&mut self, tool: &str, favorite: bool) -> Result<Value> {
+        let (order, mut favorites) = self.tool_layout()?;
+        ensure!(TOOLS.contains(&tool), "unknownTool");
+
+        if favorite {
+            if !favorites.iter().any(|id| id == tool) {
+                favorites.push(tool.to_owned());
+            }
+        } else {
+            favorites.retain(|id| id != tool);
+        }
+
+        self.set_tool_layout(&order, &favorites)
     }
 
     pub(super) fn list_events(&self, start: &str, end: &str) -> Result<Value> {

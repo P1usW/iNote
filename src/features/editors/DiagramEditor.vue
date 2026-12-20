@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, shallowRef, ref, watch } from 'vue'
 import {
   VueFlow,
@@ -80,6 +82,8 @@ const menu = shallowRef<{
   anchor: { getBoundingClientRect(): DOMRect }
   position: XYPosition
 }>()
+const { shown: displayMenu, release } = useRetained(menu)
+
 const editingText = ref<string>()
 const selectedNodes = computed(() => nodes.value.filter((n) => n.selected))
 const selectedEdges = computed(() => edges.value.filter((edge) => edge.selected))
@@ -189,7 +193,11 @@ function choosePicture(e: Event) {
 }
 
 useEventListener(window, 'paste', (e) => {
-  if ((e.target as Element)?.closest?.('input,textarea,select,[contenteditable=true]')) {
+  if (
+    (e.target as Element)?.closest?.(
+      'input,textarea, [role=combobox], [role=listbox],[contenteditable=true]',
+    )
+  ) {
     return
   }
 
@@ -487,7 +495,7 @@ useEventListener(
       !(target instanceof Element) ||
       (target !== document.body && !shell.value?.contains(target)) ||
       target.closest(
-        'input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]',
+        'input, textarea, [role=combobox], [role=listbox], [contenteditable="true"], [role="menu"], [role="dialog"]',
       )
     ) {
       return
@@ -620,14 +628,15 @@ useEventListener(
           @input="patch({ width: Number(($event.target as HTMLInputElement).value) })"
         />
       </label>
-      <select
-        :value="chosen.data.link || ''"
+      <AppSelect
+        :model-value="chosen.data.link || ''"
         style="max-width: 320px"
-        @change="patch({ link: ($event.target as HTMLSelectElement).value })"
-      >
-        <option value="">{{ w.link }}</option>
-        <option v-for="f in files" :key="f.uid" :value="f.uid">{{ f.title }}</option>
-      </select>
+        @change="patch({ link: $event })"
+        :options="[
+          { value: '', label: w.link },
+          ...files.map((f) => ({ value: f.uid, label: f.title })),
+        ]"
+      />
       <button v-if="chosen.data.link" @click="openLinked(chosen.data.link)">
         {{ files.some((f) => f.uid === chosen?.data.link) ? w.open : w.missing }}
       </button>
@@ -642,33 +651,35 @@ useEventListener(
       </label>
       <label>
         {{ t('lineStyle') }}
-        <select
+        <AppSelect
           :aria-label="t('lineStyle')"
-          :value="selectedEdge.data.dashed ? 'dashed' : 'solid'"
+          :model-value="selectedEdge.data.dashed ? 'dashed' : 'solid'"
           @change="
             updateEdge({
-              dashed: ($event.target as HTMLSelectElement).value === 'dashed',
+              dashed: $event === 'dashed',
             })
           "
-        >
-          <option value="solid">{{ t('solid') }}</option>
-          <option value="dashed">{{ t('dashed') }}</option>
-        </select>
+          :options="[
+            { value: 'solid', label: t('solid') },
+            { value: 'dashed', label: t('dashed') },
+          ]"
+        />
       </label>
       <label>
         {{ t('direction') }}
-        <select
+        <AppSelect
           :aria-label="t('direction')"
-          :value="selectedEdge.data.bidirectional ? 'both' : 'one'"
+          :model-value="selectedEdge.data.bidirectional ? 'both' : 'one'"
           @change="
             updateEdge({
-              bidirectional: ($event.target as HTMLSelectElement).value === 'both',
+              bidirectional: $event === 'both',
             })
           "
-        >
-          <option value="one">{{ t('oneWay') }}</option>
-          <option value="both">{{ t('twoWay') }}</option>
-        </select>
+          :options="[
+            { value: 'one', label: t('oneWay') },
+            { value: 'both', label: t('twoWay') },
+          ]"
+        />
       </label>
     </div>
     <div class="canvas">
@@ -719,15 +730,16 @@ useEventListener(
       />
     </div>
     <DropdownMenuRoot :open="!!menu" :modal="false" @update:open="menu = undefined">
-      <DropdownMenuPortal v-if="menu">
+      <DropdownMenuPortal v-if="displayMenu">
         <DropdownMenuContent
+          @after-leave="release"
           class="item-menu"
-          :reference="menu.anchor"
+          :reference="displayMenu.anchor"
           align="start"
           :side-offset="4"
           :collision-padding="6"
         >
-          <template v-if="menu?.objects">
+          <template v-if="displayMenu?.objects">
             <DropdownMenuItem @select="cut">
               <Scissors />
               {{ t('cut') }}
@@ -741,13 +753,13 @@ useEventListener(
             <SquareDashed />
             {{ t('selectAll') }}
           </DropdownMenuItem>
-          <DropdownMenuItem @select="paste(menu?.position)">
+          <DropdownMenuItem @select="paste(displayMenu?.position)">
             <ClipboardPaste />
             {{ t('paste') }}
           </DropdownMenuItem>
           <DropdownMenuSeparator class="menu-divider" />
           <DropdownMenuItem
-            v-if="menu?.objects"
+            v-if="displayMenu?.objects"
             class="menu-delete"
             @select="removeSelected"
           >

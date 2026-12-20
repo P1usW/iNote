@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { vTabMotion } from '@/ui/motion'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, History, MessageSquare, SlidersHorizontal } from '@lucide/vue'
@@ -151,53 +153,36 @@ function changeLocation(id: string) {
         </h2>
         <label>
           {{ t('todo.priority') }}
-          <select
+          <AppSelect
             class="task-select"
-            :value="card.priority"
+            :model-value="card.priority"
             :aria-label="t('todo.priority')"
-            @change="
-              model.setPriority(
-                card,
-                ($event.target as HTMLSelectElement).value as Card['priority'],
-              )
-            "
-          >
-            <option v-for="priority in priorities" :key="priority" :value="priority">
-              {{ t('todo.' + priority) }}
-            </option>
-          </select>
+            @change="model.setPriority(card, $event as Card['priority'])"
+            :options="priorities.map((value) => ({ value, label: t('todo.' + value) }))"
+          />
         </label>
         <label>
           {{ t('todo.type') }}
-          <select
+          <AppSelect
             class="task-select"
-            :value="card.kind"
+            :model-value="card.kind"
             :aria-label="t('todo.type')"
-            @change="
-              model.setType(
-                card,
-                ($event.target as HTMLSelectElement).value as Card['kind'],
-              )
-            "
-          >
-            <option v-for="kind in taskTypes" :key="kind" :value="kind">
-              {{ t('todo.' + kind) }}
-            </option>
-          </select>
+            @change="model.setType(card, $event as Card['kind'])"
+            :options="taskTypes.map((value) => ({ value, label: t('todo.' + value) }))"
+          />
         </label>
         <label>
           {{ t('todo.location') }}
-          <select
+          <AppSelect
             class="task-select"
-            :value="column?.id ?? ''"
+            :model-value="column?.id ?? ''"
             :aria-label="t('todo.location')"
-            @change="changeLocation(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">{{ t('todo.backlog') }}</option>
-            <option v-for="item in model.board.columns" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </option>
-          </select>
+            @change="changeLocation($event)"
+            :options="[
+              { value: '', label: t('todo.backlog') },
+              ...model.board.columns.map((c) => ({ value: c.id, label: c.name })),
+            ]"
+          />
         </label>
         <TaskFields :task="card" :tasks="all" />
         <label
@@ -271,7 +256,7 @@ function changeLocation(id: string) {
               {{ t('todo.post') }}
             </Button>
           </form>
-          <ol class="task-timeline">
+          <ol v-tab-motion="filter" class="task-timeline">
             <li v-for="(entry, index) in timeline" :key="index">
               <component :is="entry.kind === 'comment' ? MessageSquare : History" />
               <div>

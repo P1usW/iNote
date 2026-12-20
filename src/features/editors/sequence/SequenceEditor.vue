@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toggleDetails } from '@/ui/motion'
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRightLeft, BookOpen, ChevronDown, Code2, TriangleAlert } from '@lucide/vue'
@@ -54,7 +55,7 @@ defineExpose({ read: () => source.value })
           wrap="off"
           @input="update"
         />
-        <details>
+        <details @click="toggleDetails">
           <summary>
             <BookOpen />
             {{ t('sequence.syntax') }}
@@ -259,6 +260,10 @@ pre {
   }
   .panes {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .source,
+  .preview {
+    animation: ui-fade-in var(--motion-fast) ease-out;
   }
   .source {
     border-right: none;

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toggleDetails } from '@/ui/motion'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { parseDate } from '@internationalized/date'
 import { run } from '@/ui/feedback'
@@ -218,7 +220,7 @@ function exportRows() {
           <b class="number text-xl wrap" :class="k">{{ money(stats[k]) }}</b>
         </div>
       </div>
-      <details class="panel">
+      <details @click="toggleDetails" class="panel">
         <summary class="cursor-pointer">{{ l('settings') }}</summary>
         <form class="line form-line py-4" @submit.prevent="configure">
           <label>
@@ -227,14 +229,11 @@ function exportRows() {
           </label>
           <label>
             {{ l('currency') }}
-            <select v-model="currency" :disabled="!!rows.length">
-              <option
-                v-for="c in ['RUB', 'USD', 'EUR', 'GBP', 'KZT', 'CNY', 'BYN', 'UAH']"
-                :key="c"
-              >
-                {{ c }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="currency"
+              :disabled="!!rows.length"
+              :options="['RUB', 'USD', 'EUR', 'GBP', 'KZT', 'CNY', 'BYN', 'UAH']"
+            />
           </label>
           <button :disabled="cents(opening) === null">{{ l('save') }}</button>
         </form>
@@ -290,11 +289,12 @@ function exportRows() {
           </label>
           <label>
             {{ l('category') }}
-            <select v-model="draft.category">
-              <option v-for="c in categories" :key="c.id" :value="c.id">
-                {{ c.icon }} {{ c.name }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="draft.category"
+              :options="
+                categories.map((c) => ({ value: c.id, label: c.icon + ' ' + c.name }))
+              "
+            />
           </label>
         </div>
         <div class="line">
@@ -353,10 +353,14 @@ function exportRows() {
       </div>
       <div class="line">
         <input class="grow" v-model="search" type="search" :placeholder="l('search')" />
-        <select :aria-label="l('category')" v-model="filter">
-          <option value="">{{ l('all') }}</option>
-          <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        <AppSelect
+          :aria-label="l('category')"
+          v-model="filter"
+          :options="[
+            { value: '', label: l('all') },
+            ...categories.map((c) => ({ value: c.id, label: c.name })),
+          ]"
+        />
         <button @click="exportRows">CSV</button>
       </div>
       <div class="panel">

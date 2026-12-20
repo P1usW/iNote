@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
 import { useI18n } from 'vue-i18n'
 import { Check, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import { playUiSound } from './sounds'
 const { t } = useI18n()
 const { location: doc, flush } = activeDocument
 const execute = usePageAction()
+const { shown: shown, release } = useRetained(prompt)
 
 function onPromptOpenChange(isOpen: boolean) {
   if (!isOpen && !busy.value) {
@@ -50,18 +52,18 @@ function submit() {
 
 <template>
   <Dialog :open="!!prompt" @update:open="onPromptOpenChange">
-    <DialogContent v-if="prompt" :show-close-button="false">
+    <DialogContent v-if="shown" @close-auto-focus="release" :show-close-button="false">
       <form
         class="prompt-form"
-        :data-ui-sounds="prompt.editor ? undefined : ''"
+        :data-ui-sounds="shown.editor ? undefined : ''"
         @submit.prevent="submit"
       >
         <DialogHeader>
-          <DialogTitle>{{ prompt.title }}</DialogTitle>
-          <DialogDescription>{{ prompt.description || t('name') }}</DialogDescription>
+          <DialogTitle>{{ shown.title }}</DialogTitle>
+          <DialogDescription>{{ shown.description || t('name') }}</DialogDescription>
         </DialogHeader>
         <Input
-          v-if="prompt.text !== undefined"
+          v-if="shown.text !== undefined"
           v-model="input"
           :aria-label="t('name')"
           autofocus
@@ -80,35 +82,37 @@ function submit() {
           </Button>
           <Button
             type="submit"
-            :data-sound="prompt.danger ? 'remove' : 'confirm'"
-            :variant="prompt.danger ? 'destructive' : 'default'"
-            :disabled="busy || (prompt.text !== undefined && !input.trim())"
+            :data-sound="shown.danger ? 'remove' : 'confirm'"
+            :variant="shown.danger ? 'destructive' : 'default'"
+            :disabled="busy || (shown.text !== undefined && !input.trim())"
           >
-            {{ prompt.confirm }}
+            {{ shown.confirm }}
           </Button>
         </DialogFooter>
       </form>
     </DialogContent>
   </Dialog>
-  <div
-    v-if="(error && !prompt) || notice"
-    class="toast"
-    :data-ui-sounds="doc && error ? undefined : ''"
-    :role="error ? 'alert' : 'status'"
-  >
-    <Check v-if="!error" />
-    <span>{{ error ? errorText : notice }}</span>
-    <Button v-if="error && doc" variant="outline" size="sm" @click="run(flush)">
-      {{ t('retry') }}
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      :aria-label="t('close')"
-      data-sound="dismiss"
-      @click="dismissFeedback"
+  <Transition name="float">
+    <div
+      v-if="(error && !prompt) || notice"
+      class="toast"
+      :data-ui-sounds="doc && error ? undefined : ''"
+      :role="error ? 'alert' : 'status'"
     >
-      <X />
-    </Button>
-  </div>
+      <Check v-if="!error" />
+      <span>{{ error ? errorText : notice }}</span>
+      <Button v-if="error && doc" variant="outline" size="sm" @click="run(flush)">
+        {{ t('retry') }}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        :aria-label="t('close')"
+        data-sound="dismiss"
+        @click="dismissFeedback"
+      >
+        <X />
+      </Button>
+    </div>
+  </Transition>
 </template>

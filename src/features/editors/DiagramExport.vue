@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toggleDetails } from '@/ui/motion'
 import { computed, ref } from 'vue'
 import { words as w } from '@/i18n'
 import { useI18n } from 'vue-i18n'
@@ -87,7 +88,7 @@ function save(format: string) {
 </script>
 
 <template>
-  <details class="exporter">
+  <details @click="toggleDetails" class="exporter">
     <summary>{{ w.export }}</summary>
     <div class="studio-bar">
       <label>

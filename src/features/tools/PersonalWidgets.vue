@@ -52,16 +52,18 @@ watch(
 </script>
 
 <template>
-  <button
-    v-if="running && route.name !== 'timeTracking'"
-    class="active-tracker"
-    data-ui-sounds
-    @click="router.push(personalRoute('timeTracking'))"
-  >
-    <Clock3 :size="16" />
-    {{ recovered ? w.unfinished.split('.')[0] : running.notes }}
-    {{ duration(now - running.start) }}
-  </button>
+  <Transition name="float">
+    <button
+      v-if="running && route.name !== 'timeTracking'"
+      class="active-tracker"
+      data-ui-sounds
+      @click="router.push(personalRoute('timeTracking'))"
+    >
+      <Clock3 :size="16" />
+      {{ recovered ? w.unfinished.split('.')[0] : running.notes }}
+      {{ duration(now - running.start) }}
+    </button>
+  </Transition>
 </template>
 
 <style scoped>

@@ -112,7 +112,7 @@
   :where(
     input:not([type='checkbox'], [type='radio'], [type='range']),
     textarea,
-    select,
+    [data-slot='select-trigger'],
     .output
   ) {
   min-width: 0;
@@ -125,7 +125,7 @@
   font-size: 14px;
   font-weight: 400;
 }
-.kit :where(input:not([type='checkbox'], [type='radio']), select) {
+.kit :where(input:not([type='checkbox'], [type='radio']), [data-slot='select-trigger']) {
   height: var(--control-height);
 }
 .kit input[type='color'] {
@@ -147,7 +147,7 @@
   font-size: 13px;
   tab-size: 2;
 }
-.kit :where(input, textarea, select):focus-visible {
+.kit :where(input, textarea, [data-slot='select-trigger']):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }

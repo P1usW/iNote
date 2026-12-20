@@ -55,7 +55,7 @@ export default defineConfig([
     rules: {
       'vue/multi-word-component-names': [
         'error',
-        { ignores: ['Button', 'Input', 'Switch', 'Tabs', 'Dialog'] },
+        { ignores: ['Button', 'Input', 'Switch', 'Tabs', 'Dialog', 'Select'] },
       ],
       'vue/padding-line-between-blocks': ['error', 'always'],
       'vue/brace-style': ['error', '1tbs', { allowSingleLine: false }],

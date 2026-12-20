@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toggleDetails } from '@/ui/motion'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import { useJob } from './worker'
 import { invoke } from '@tauri-apps/api/core'
@@ -296,16 +298,15 @@ function duplicate() {
       <button @click="open()">+ {{ l('request') }}</button>
     </template>
     <div class="line">
-      <select
+      <AppSelect
         v-model="environment"
         :aria-label="l('environment')"
         @change="selectEnv(environment)"
-      >
-        <option value="">{{ l('environment') }} · {{ l('none') }}</option>
-        <option v-for="e in environments.rows.value" :key="e.id" :value="e.id">
-          {{ e.name }}
-        </option>
-      </select>
+        :options="[
+          { value: '', label: l('environment') + ' · ' + l('none') },
+          ...environments.rows.value.map((e) => ({ value: e.id, label: e.name })),
+        ]"
+      />
       <button @click="nameItem('environment')">+ {{ l('environment') }}</button>
       <template v-if="currentEnv">
         <button @click="nameItem('environment', currentEnv)">{{ l('rename') }}</button>
@@ -314,7 +315,7 @@ function duplicate() {
         </button>
       </template>
     </div>
-    <details v-if="environment" class="panel">
+    <details @click="toggleDetails" v-if="environment" class="panel">
       <summary>{{ l('variables') }} · {{ params.length }}</summary>
       <div v-for="v in params" :key="v.id" class="line row">
         <b>{{ v.name }}</b>
@@ -376,14 +377,11 @@ function duplicate() {
       <div class="stack">
         <div class="panel">
           <div class="line">
-            <select v-model="draft.method" aria-label="HTTP">
-              <option
-                v-for="m in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']"
-                :key="m"
-              >
-                {{ m }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="draft.method"
+              aria-label="HTTP"
+              :options="['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']"
+            />
             <input
               class="grow code"
               placeholder="https://"
@@ -409,16 +407,17 @@ function duplicate() {
           <HttpPairs v-if="tab === 'params'" v-model="draft.params" />
           <HttpPairs v-if="tab === 'headers'" v-model="draft.headers" />
           <template v-if="tab === 'auth'">
-            <select
+            <AppSelect
               v-model="draft.auth"
               :aria-label="l('auth')"
               @change="user = password = ''"
-            >
-              <option value="none">{{ l('none') }}</option>
-              <option>Basic</option>
-              <option>Bearer</option>
-              <option>API Key</option>
-            </select>
+              :options="[
+                { value: 'none', label: l('none') },
+                'Basic',
+                'Bearer',
+                'API Key',
+              ]"
+            />
             <input
               v-if="draft.auth === 'Basic'"
               v-model="user"
@@ -438,13 +437,17 @@ function duplicate() {
             />
           </template>
           <template v-if="tab === 'body'">
-            <select v-model="draft.mode" :aria-label="l('type')">
-              <option value="none">{{ l('none') }}</option>
-              <option>JSON</option>
-              <option value="raw">Raw</option>
-              <option value="form">x-www-form-urlencoded</option>
-              <option value="multipart">multipart/form-data</option>
-            </select>
+            <AppSelect
+              v-model="draft.mode"
+              :aria-label="l('type')"
+              :options="[
+                { value: 'none', label: l('none') },
+                'JSON',
+                { value: 'raw', label: 'Raw' },
+                { value: 'form', label: 'x-www-form-urlencoded' },
+                { value: 'multipart', label: 'multipart/form-data' },
+              ]"
+            />
             <textarea
               v-if="['JSON', 'raw'].includes(draft.mode)"
               v-model="draft.body"
@@ -465,12 +468,13 @@ function duplicate() {
             </label>
             <label class="grow">
               {{ l('collection') }}
-              <select v-model="draft.parent">
-                <option value="">{{ l('choose') }}</option>
-                <option v-for="c in collections.rows.value" :value="c.id" :key="c.id">
-                  {{ c.name }}
-                </option>
-              </select>
+              <AppSelect
+                v-model="draft.parent"
+                :options="[
+                  { value: '', label: l('choose') },
+                  ...collections.rows.value.map((c) => ({ value: c.id, label: c.name })),
+                ]"
+              />
             </label>
           </div>
           <div class="line">

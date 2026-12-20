@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TextAlignStart, TextAlignCenter, TextAlignEnd, Palette } from '@lucide/vue'
@@ -65,21 +66,18 @@ function applyColor() {
     :aria-label="t('textStyle')"
     @keydown.esc.stop="rgb = undefined"
   >
-    <select
+    <AppSelect
       :aria-label="t('font')"
-      :value="textStyle.font"
-      @change="
-        update('font', ($event.target as HTMLSelectElement).value as TextStyle['font'])
+      :model-value="textStyle.font"
+      @change="update('font', $event as TextStyle['font'])"
+      :options="
+        Object.entries(textFonts).map(([value, fontFamily]) => ({
+          value,
+          label: value,
+          style: { fontFamily },
+        }))
       "
-    >
-      <option
-        v-for="(family, name) in textFonts"
-        :key="name"
-        :style="{ fontFamily: family }"
-      >
-        {{ name }}
-      </option>
-    </select>
+    />
     <div role="group" :aria-label="t('fontSize')">
       <Button
         v-for="(pixels, size) in textSizes"
@@ -134,20 +132,22 @@ function applyColor() {
         <Palette />
       </Button>
     </div>
-    <form v-if="rgb" @submit.prevent="applyColor">
-      <input
-        type="color"
-        :aria-label="t('textColor')"
-        :value="colorPreview ?? '#000000'"
-        @input="rgb = channels(($event.target as HTMLInputElement).value)"
-      />
-      <label v-for="(channel, index) in ['R', 'G', 'B']" :key="channel">
-        {{ channel }}
-        <input v-model.number="rgb[index]" type="number" min="0" max="255" required />
-      </label>
-      <Button type="submit" size="sm" :disabled="!colorPreview">
-        {{ t('applyColor') }}
-      </Button>
-    </form>
+    <Transition name="float">
+      <form v-if="rgb" @submit.prevent="applyColor">
+        <input
+          type="color"
+          :aria-label="t('textColor')"
+          :value="colorPreview ?? '#000000'"
+          @input="rgb = channels(($event.target as HTMLInputElement).value)"
+        />
+        <label v-for="(channel, index) in ['R', 'G', 'B']" :key="channel">
+          {{ channel }}
+          <input v-model.number="rgb[index]" type="number" min="0" max="255" required />
+        </label>
+        <Button type="submit" size="sm" :disabled="!colorPreview">
+          {{ t('applyColor') }}
+        </Button>
+      </form>
+    </Transition>
   </div>
 </template>

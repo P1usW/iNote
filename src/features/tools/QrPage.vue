@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref, reactive, watchEffect } from 'vue'
 import QRCode from 'qrcode'
 import { qrContent } from './universal'
@@ -108,15 +109,17 @@ function image(save: boolean) {
   <ToolPage>
     <div class="columns">
       <div class="panel">
-        <select v-model="type" :aria-label="l('type')" @change="v.main = ''">
-          <option
-            v-for="key in ['text', 'url', 'wifi', 'email', 'phone', 'credential']"
-            :key="key"
-            :value="key"
-          >
-            {{ key === 'wifi' ? 'Wi-Fi' : key === 'url' ? 'URL' : l(key) }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="type"
+          :aria-label="l('type')"
+          @change="v.main = ''"
+          :options="
+            ['text', 'url', 'wifi', 'email', 'phone', 'credential'].map((value) => ({
+              value,
+              label: value === 'wifi' ? 'Wi-Fi' : value === 'url' ? 'URL' : l(value),
+            }))
+          "
+        />
         <label>
           {{
             type === 'wifi'
@@ -132,11 +135,10 @@ function image(save: boolean) {
         <template v-if="type === 'wifi'">
           <label>
             {{ l('security') }}
-            <select v-model="v.security">
-              <option>WPA</option>
-              <option>WEP</option>
-              <option value="nopass">{{ l('none') }}</option>
-            </select>
+            <AppSelect
+              v-model="v.security"
+              :options="['WPA', 'WEP', { value: 'nopass', label: l('none') }]"
+            />
           </label>
           <label v-if="v.security !== 'nopass'">
             {{ l('secret') }}
@@ -166,17 +168,16 @@ function image(save: boolean) {
         <div class="fields">
           <label>
             {{ l('size') }}
-            <select v-model="size">
-              <option v-for="n in [256, 512, 1024, 2048]" :value="n" :key="n">
-                {{ n }} px
-              </option>
-            </select>
+            <AppSelect
+              v-model="size"
+              :options="
+                [256, 512, 1024, 2048].map((value) => ({ value, label: value + ' px' }))
+              "
+            />
           </label>
           <label>
             {{ l('correction') }}
-            <select v-model="level">
-              <option v-for="q in ['L', 'M', 'Q', 'H']" :key="q">{{ q }}</option>
-            </select>
+            <AppSelect v-model="level" :options="['L', 'M', 'Q', 'H']" />
           </label>
           <label>
             {{ l('color') }}
