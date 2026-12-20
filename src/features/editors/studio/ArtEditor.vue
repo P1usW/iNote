@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useEventListener, useElementSize } from '@vueuse/core'
 import { words as w } from '@/i18n'
@@ -502,7 +503,7 @@ function inWorkspace(e: Event) {
     target instanceof Element &&
     (target === document.body || shell.value?.contains(target)) &&
     !target.closest(
-      'input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]',
+      'input, textarea, [role=combobox], [role=listbox], [contenteditable=true], [role=menu], [role=dialog]',
     )
   )
 }
@@ -618,16 +619,17 @@ function group(on: boolean) {
   <div ref="shell" class="studio" @pointerdown.capture="beginStep">
     <div class="bar">
       <template v-if="slides">
-        <select v-model="layout">
-          <option v-for="k in ['title', 'content', 'blank'] as const" :key="k" :value="k">
-            {{ w[k] }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="layout"
+          :options="
+            (['title', 'content', 'blank'] as const).map((value) => ({
+              value,
+              label: w[value],
+            }))
+          "
+        />
         <button @click="newSlide()">+ {{ w.slide }}</button>
-        <select v-model="model.ratio">
-          <option>16:9</option>
-          <option>4:3</option>
-        </select>
+        <AppSelect v-model="model.ratio" :options="['16:9', '4:3']" />
         <button class="active" @click="play">▶ {{ w.show }}</button>
       </template>
       <template v-else>
@@ -813,11 +815,10 @@ function group(on: boolean) {
             <button @click="remove">{{ w.remove }}</button>
           </div>
           <template v-if="item.kind === 'file'">
-            <select v-model="item.link">
-              <option v-for="f in files" :key="f.uid" :value="f.uid">
-                {{ f.title }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="item.link"
+              :options="files.map((f) => ({ value: f.uid, label: f.title }))"
+            />
             <button @click="openLinked(item.link)">{{ w.open }}</button>
           </template>
           <label

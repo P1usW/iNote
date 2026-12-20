@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed } from 'vue'
 import { words as w } from '@/i18n'
 import { canParent, percent, setDate, type Task } from './planModel'
@@ -19,16 +20,16 @@ const row = computed(() => props.task)
   </label>
   <label>
     {{ w.parent }}
-    <select v-model="row.parent" class="task-select">
-      <option :value="0">—</option>
-      <option
-        v-for="p in tasks.filter((a) => canParent(tasks, row.number, a.number))"
-        :key="p.number"
-        :value="p.number"
-      >
-        #{{ p.number }} {{ p.title }}
-      </option>
-    </select>
+    <AppSelect
+      v-model="row.parent"
+      class="task-select"
+      :options="[
+        { value: 0, label: '—' },
+        ...tasks
+          .filter((a) => canParent(tasks, row.number, a.number))
+          .map((p) => ({ value: p.number, label: '#' + p.number + ' ' + p.title })),
+      ]"
+    />
   </label>
   <label>
     {{ w.progress }} · {{ row.progress ?? 0 }}%

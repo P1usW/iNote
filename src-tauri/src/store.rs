@@ -21,14 +21,16 @@ pub struct Settings {
     theme: String,
     language: String,
     fullscreen: bool,
-    #[serde(default = "default_ui_sounds")]
+    #[serde(default = "enabled")]
     ui_sounds: bool,
+    #[serde(default = "enabled")]
+    ui_animations: bool,
     remember: bool,
     #[serde(default)]
     auto_check_updates: bool,
 }
 
-fn default_ui_sounds() -> bool {
+fn enabled() -> bool {
     true
 }
 
@@ -38,7 +40,8 @@ impl Default for Settings {
             theme: "light".into(),
             language: "ru".into(),
             fullscreen: false,
-            ui_sounds: default_ui_sounds(),
+            ui_sounds: enabled(),
+            ui_animations: enabled(),
             remember: false,
             auto_check_updates: false,
         }
@@ -85,6 +88,11 @@ pub enum Request {
     SetToolFavorite {
         tool: String,
         favorite: bool,
+    },
+    #[serde(rename_all = "camelCase")]
+    SetToolLayout {
+        tool_order: Vec<String>,
+        favorite_tools: Vec<String>,
     },
     ListCalendarEvents {
         start: String,
@@ -193,6 +201,14 @@ impl Store {
              CREATE TABLE IF NOT EXISTS favorite_tools (
                  profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
                  tool TEXT NOT NULL,
+                 PRIMARY KEY(profile,tool)
+             );
+
+             CREATE TABLE IF NOT EXISTS tool_order (
+                 profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+                 tool TEXT NOT NULL,
+                 position INTEGER NOT NULL,
+                 favorite_position INTEGER,
                  PRIMARY KEY(profile,tool)
              );
 
@@ -321,15 +337,12 @@ impl Store {
             }))
         })?;
 
-        let favorites = self
-            .db
-            .prepare("SELECT tool FROM favorite_tools WHERE profile=? ORDER BY tool")?
-            .query_map([&self.active], |row| row.get::<_, String>(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let (order, favorites) = self.tool_layout()?;
 
         Ok(json!({
             "profiles": rows.collect::<rusqlite::Result<Vec<_>>>()?,
             "favoriteTools": favorites,
+            "toolOrder": order,
             "active": self.active,
             "settings": self.settings()?,
         }))
@@ -429,6 +442,10 @@ impl Store {
             }
             Request::SetAvatar { avatar } => self.set_avatar(avatar),
             Request::SetToolFavorite { tool, favorite } => self.set_tool_favorite(&tool, favorite),
+            Request::SetToolLayout {
+                tool_order,
+                favorite_tools,
+            } => self.set_tool_layout(&tool_order, &favorite_tools),
             Request::ListCalendarEvents { start, end } => self.list_events(&start, &end),
             Request::CreateCalendarEvent { event } => self.save_event(None, event),
             Request::UpdateCalendarEvent { id, event } => self.save_event(Some(id), event),

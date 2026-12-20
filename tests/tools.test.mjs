@@ -1,3 +1,4 @@
+import { moveTool, groupIds } from '../src/features/tools/toolLayout.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseDate } from '@internationalized/date'
@@ -157,4 +158,36 @@ test('practice requeues forgotten words and drops known ones', () => {
   assert.deepEqual(review(['a', 'b'], true), ['b', 'a'])
   assert.deepEqual(review(['a'], false), [])
   assert.deepEqual(review([], true), [])
+})
+
+test('tool order preserves hidden slots and limits moves to the home group and favorites', () => {
+  const tools = ['timer', 'converter', 'qr', 'today'].map((id) => ({
+    id,
+    category: id === 'today' ? 'life' : 'general',
+  }))
+  const initial = { toolOrder: ['timer', 'converter', 'qr'], favoriteTools: [] }
+  const pin = moveTool(initial, tools, tools[1])
+
+  assert.deepEqual(groupIds(pin, tools, 'general'), ['timer', 'qr'])
+  const sorted = moveTool(pin, tools, tools[2], { group: 'general', index: 0 })
+
+  assert.deepEqual(moveTool(sorted, tools, tools[1]).toolOrder, [
+    'qr',
+    'converter',
+    'timer',
+    'today',
+  ])
+  assert.equal(moveTool(pin, tools, tools[1], { group: 'life', index: 0 }), pin)
+  const both = moveTool(pin, tools, tools[3], { group: 'favorites', index: 0 })
+
+  assert.deepEqual(both.favoriteTools, ['today', 'converter'])
+  const reverse = moveTool(both, tools, tools[1], { group: 'favorites', index: 0 })
+
+  assert.deepEqual(reverse.favoriteTools, ['converter', 'today'])
+  const restored = moveTool(reverse, tools, tools[1], { group: 'general', index: 2 })
+
+  assert.deepEqual(groupIds(restored, tools, 'general'), ['timer', 'qr', 'converter'])
+  assert.deepEqual(restored.favoriteTools, ['today'])
+  assert.deepEqual(groupIds(restored, tools, 'life'), [])
+  assert.deepEqual(initial.favoriteTools, [])
 })

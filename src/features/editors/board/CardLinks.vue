@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Link2, Plus, Unlink } from '@lucide/vue'
@@ -99,15 +100,17 @@ function add(other: Card) {
           <DialogTitle>{{ t('todo.linkCard') }}</DialogTitle>
           <DialogDescription>{{ t('todo.findCard') }}</DialogDescription>
         </DialogHeader>
-        <select v-model="relation" class="task-select" :aria-label="t('todo.relation')">
-          <option
-            v-for="kind in ['related', 'blocks', 'depends']"
-            :key="kind"
-            :value="kind"
-          >
-            {{ t('todo.' + kind) }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="relation"
+          class="task-select"
+          :aria-label="t('todo.relation')"
+          :options="
+            ['related', 'blocks', 'depends'].map((value) => ({
+              value,
+              label: t('todo.' + value),
+            }))
+          "
+        />
         <Input
           v-model="search"
           :placeholder="t('todo.findCard')"

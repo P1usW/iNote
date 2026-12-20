@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { vTabMotion } from '@/ui/motion'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { words as w } from '@/i18n'
@@ -184,11 +186,11 @@ function exportCsv() {
       <div class="fields">
         <label>
           {{ w.project }}
-          <select v-model="draft.parent" required>
-            <option v-for="p in projects.rows.value" :key="p.id" :value="p.id">
-              {{ p.name }}
-            </option>
-          </select>
+          <AppSelect
+            v-model="draft.parent"
+            required
+            :options="projects.rows.value.map((p) => ({ value: p.id, label: p.name }))"
+          />
         </label>
         <label>
           {{ w.from }}
@@ -210,7 +212,7 @@ function exportCsv() {
         <button type="button" @click="draft = undefined">{{ w.cancel }}</button>
       </div>
     </form>
-    <div v-if="tab === 'counter'" class="columns">
+    <div v-if="tab === 'counter'" class="columns tab-pane">
       <section class="panel">
         <h2>{{ w.activity }}</h2>
         <template v-if="running">
@@ -234,12 +236,11 @@ function exportCsv() {
             <button @click="paused = undefined">{{ w.stop }}</button>
           </div>
           <div class="digits">00:00:00</div>
-          <select
-            :value="project?.id"
-            @change="selected = ($event.target as HTMLSelectElement).value"
-          >
-            <option v-for="p in available" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
+          <AppSelect
+            :model-value="project?.id"
+            @change="selected = $event"
+            :options="available.map((p) => ({ value: p.id, label: p.name }))"
+          />
           <input v-model="notes" :placeholder="w.details" @keydown.enter="start()" />
           <button class="primary" :disabled="!project" @click="start()">
             {{ w.start }}
@@ -284,9 +285,10 @@ function exportCsv() {
     </div>
     <template v-else>
       <div class="line">
-        <select v-model="mode">
-          <option v-for="m in modes" :key="m" :value="m">{{ w[m] }}</option>
-        </select>
+        <AppSelect
+          v-model="mode"
+          :options="modes.map((value) => ({ value, label: w[value] }))"
+        />
         <template v-if="mode === 'range'">
           <input v-model="from" type="date" />
           <input v-model="to" type="date" />
@@ -294,7 +296,7 @@ function exportCsv() {
         <strong class="grow">{{ w.total }} · {{ duration(sum) }}</strong>
         <button @click="exportCsv">CSV</button>
       </div>
-      <section class="panel">
+      <section v-tab-motion="tab" class="panel tab-pane">
         <small v-if="!rows.length">{{ w.empty }}</small>
         <template v-if="tab === 'history'">
           <div v-for="e in rows" :key="e.id" class="line">

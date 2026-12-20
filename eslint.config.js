@@ -8,7 +8,13 @@ import ts from 'typescript-eslint'
 import vueParser from 'vue-eslint-parser'
 
 export default defineConfig([
-  globalIgnores(['.local-tools/', 'dist/', 'src-tauri/target/', 'src-tauri/gen/']),
+  globalIgnores([
+    '.local-tools/',
+    'dist/',
+    'site/',
+    'src-tauri/target/',
+    'src-tauri/gen/',
+  ]),
   {
     files: ['**/*.{js,mjs,cjs,ts,mts,cts,vue}'],
     extends: [js.configs.recommended],
@@ -19,7 +25,7 @@ export default defineConfig([
   },
   vue.configs['flat/essential'],
   {
-    files: ['src/**/*.{js,ts,vue}'],
+    files: ['src/**/*.{js,ts,vue}', 'landing/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   {
@@ -55,7 +61,7 @@ export default defineConfig([
     rules: {
       'vue/multi-word-component-names': [
         'error',
-        { ignores: ['Button', 'Input', 'Switch', 'Tabs', 'Dialog'] },
+        { ignores: ['Button', 'Input', 'Switch', 'Tabs', 'Dialog', 'Select'] },
       ],
       'vue/padding-line-between-blocks': ['error', 'always'],
       'vue/brace-style': ['error', '1tbs', { allowSingleLine: false }],

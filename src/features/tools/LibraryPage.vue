@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
 import { words as w } from '@/i18n'
 import { report, run } from '@/ui/feedback'
@@ -59,6 +60,13 @@ function submit() {
     draft.value = undefined
   })
 }
+
+const unitOptions = computed(() =>
+  (Object.keys(libraryUnits) as (keyof typeof libraryUnits)[]).map((value) => ({
+    value,
+    label: w.value[value],
+  })),
+)
 </script>
 
 <template>
@@ -76,17 +84,14 @@ function submit() {
           <div class="fields">
             <label>
               {{ w.kind }}
-              <select v-model="draft.kind">
-                <option v-for="(_, k) in libraryUnits" :key="k" :value="k">
-                  {{ w[k] }}
-                </option>
-              </select>
+              <AppSelect v-model="draft.kind" :options="unitOptions" />
             </label>
             <label>
               {{ w.status }}
-              <select v-model="draft.status">
-                <option v-for="s in statuses" :key="s" :value="s">{{ w[s] }}</option>
-              </select>
+              <AppSelect
+                v-model="draft.status"
+                :options="statuses.map((value) => ({ value, label: w[value] }))"
+              />
             </label>
           </div>
           <label>
@@ -134,10 +139,16 @@ function submit() {
             </label>
             <label>
               {{ w.rating }}
-              <select v-model="draft.rating">
-                <option :value="0">—</option>
-                <option v-for="i in 10" :key="i" :value="i">{{ i }} / 10</option>
-              </select>
+              <AppSelect
+                v-model="draft.rating"
+                :options="[
+                  { value: 0, label: '—' },
+                  ...Array.from({ length: 10 }, (_, i) => ({
+                    value: i + 1,
+                    label: i + 1 + ' / 10',
+                  })),
+                ]"
+              />
             </label>
           </div>
           <div class="fields">
@@ -180,19 +191,27 @@ function submit() {
     <template v-else>
       <div class="line">
         <input v-model="query" type="search" class="grow" :placeholder="w.search" />
-        <select v-model="kind">
-          <option value="">{{ w.kind }} · {{ w.all }}</option>
-          <option v-for="(_, k) in libraryUnits" :key="k" :value="k">{{ w[k] }}</option>
-        </select>
-        <select v-model="status">
-          <option value="">{{ w.status }} · {{ w.all }}</option>
-          <option v-for="s in statuses" :key="s" :value="s">{{ w[s] }}</option>
-        </select>
-        <select v-model="sort" :aria-label="w.sort">
-          <option value="name">{{ w.name }}</option>
-          <option value="year">{{ w.year }}</option>
-          <option value="rating">{{ w.rating }}</option>
-        </select>
+        <AppSelect
+          v-model="kind"
+          :options="[{ value: '', label: w.kind + ' · ' + w.all }, ...unitOptions]"
+        />
+        <AppSelect
+          v-model="status"
+          :options="[
+            { value: '', label: w.status + ' · ' + w.all },
+            ...statuses.map((value) => ({ value, label: w[value] })),
+          ]"
+        />
+        <AppSelect
+          v-model="sort"
+          :aria-label="w.sort"
+          :options="
+            (['name', 'year', 'rating'] as const).map((value) => ({
+              value,
+              label: w[value],
+            }))
+          "
+        />
         <button @click="tiles = !tiles">{{ tiles ? w.list : w.tiles }}</button>
       </div>
       <div class="line">

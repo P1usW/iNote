@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,15 +20,15 @@ import UpdateSetting from './UpdateSetting.vue'
 const [licenseTitle, ...licenseParagraphs] = license.trim().split(/\r?\n\r?\n/)
 const props = defineProps<{ settings: Settings; login?: string }>()
 const emit = defineEmits<{
-  update: [settings: Settings, key: keyof Settings]
+  update: [settings: Settings, key: keyof Settings, origin?: DOMRect]
   logout: []
   clear: []
   archive: [op: 'importZip' | 'exportZip']
 }>()
 const { t } = useI18n()
 
-function set<K extends keyof Settings>(key: K, value: Settings[K]) {
-  emit('update', { ...props.settings, [key]: value }, key)
+function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMRect) {
+  emit('update', { ...props.settings, [key]: value }, key, origin)
 }
 </script>
 
@@ -52,7 +53,14 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
               size="sm"
               data-sound="theme"
               :variant="settings.theme === value ? 'secondary' : 'ghost'"
-              @click="set('theme', value)"
+              @click="
+                settings.theme !== value &&
+                set(
+                  'theme',
+                  value,
+                  ($event.currentTarget as HTMLElement).getBoundingClientRect(),
+                )
+              "
             >
               <component :is="value === 'light' ? Sun : Moon" />
               {{ t(value) }}
@@ -61,19 +69,15 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
         </div>
         <div class="setting-row">
           <label for="lang">{{ t('language') }}</label>
-          <select
+          <AppSelect
             id="lang"
-            :value="settings.language"
-            @change="
-              set(
-                'language',
-                ($event.target as HTMLSelectElement).value as Settings['language'],
-              )
-            "
-          >
-            <option value="ru">Русский</option>
-            <option value="en">English</option>
-          </select>
+            :model-value="settings.language"
+            @change="set('language', $event as Settings['language'])"
+            :options="[
+              { value: 'ru', label: 'Русский' },
+              { value: 'en', label: 'English' },
+            ]"
+          />
         </div>
         <div class="setting-row">
           <label for="full">{{ t('fullscreen') }}</label>
@@ -81,6 +85,18 @@ function set<K extends keyof Settings>(key: K, value: Settings[K]) {
             id="full"
             :model-value="settings.fullscreen"
             @update:model-value="set('fullscreen', $event)"
+          />
+        </div>
+        <div class="setting-row">
+          <div>
+            <label for="ui-animations">{{ t('uiAnimations') }}</label>
+            <p id="ui-animations-hint">{{ t('uiAnimationsHint') }}</p>
+          </div>
+          <Switch
+            id="ui-animations"
+            aria-describedby="ui-animations-hint"
+            :model-value="settings.uiAnimations"
+            @update:model-value="set('uiAnimations', $event)"
           />
         </div>
         <div class="setting-row">

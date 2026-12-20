@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
 import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
@@ -20,6 +21,7 @@ const capacity = computed(() =>
 )
 const selected = ref('')
 const agenda = computed(() => props.days.find((day) => day.date === selected.value))
+const { shown: displayAgenda, release } = useRetained(agenda)
 
 function shown(day: CalendarDay) {
   return day.events.length > capacity.value ? capacity.value - 1 : day.events.length
@@ -81,23 +83,24 @@ function create(date: string) {
   </div>
   <Dialog :open="!!agenda" @update:open="selected = ''">
     <DialogContent
-      v-if="agenda"
+      v-if="displayAgenda"
+      @close-auto-focus="release"
       class="max-h-[90vh] overflow-auto"
       data-ui-sounds
       :aria-describedby="undefined"
     >
-      <DialogTitle class="pr-6">{{ agenda.label }}</DialogTitle>
+      <DialogTitle class="pr-6">{{ displayAgenda.label }}</DialogTitle>
       <div class="grid min-w-0 gap-1">
         <EventCard
-          v-for="event in agenda.events"
+          v-for="event in displayAgenda.events"
           :key="event.id"
           :event="event"
-          :date="agenda.date"
+          :date="displayAgenda.date"
           mode="list"
           @click="edit(event)"
         />
       </div>
-      <Button variant="outline" data-sound="dialog" @click="create(agenda.date)">
+      <Button variant="outline" data-sound="dialog" @click="create(displayAgenda.date)">
         <Plus />
         {{ t('calendar.event') }}
       </Button>

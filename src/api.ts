@@ -42,12 +42,14 @@ export interface Settings {
   language: 'ru' | 'en'
   fullscreen: boolean
   uiSounds: boolean
+  uiAnimations: boolean
   remember: boolean
   autoCheckUpdates: boolean
 }
 export interface Snapshot {
   profiles: Profile[]
   favoriteTools: ToolId[]
+  toolOrder: ToolId[]
   active: string | null
   settings: Settings
 }
@@ -88,6 +90,7 @@ export const defaults: Settings = {
   language: 'ru',
   fullscreen: false,
   uiSounds: true,
+  uiAnimations: true,
   remember: false,
   autoCheckUpdates: false,
 }
@@ -99,6 +102,7 @@ type SessionAction =
   | { op: 'deleteProfile'; id: string }
   | { op: 'setAvatar'; avatar: string | null }
   | { op: 'setToolFavorite'; tool: ToolId; favorite: boolean }
+  | { op: 'setToolLayout'; toolOrder: ToolId[]; favoriteTools: ToolId[] }
 type FileAction =
   | ({ op: 'reveal' } & WorkspaceItem)
   | { op: 'setFolderPinned'; folder: string; pinned: boolean }

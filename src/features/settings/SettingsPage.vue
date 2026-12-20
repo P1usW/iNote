@@ -6,13 +6,14 @@ import { active, applySnapshot, session, user } from '@/features/profiles/sessio
 import { loadFolders } from '@/features/workspace/folders'
 import { notice, run } from '@/ui/feedback'
 import { ask, usePageAction } from '@/ui/pageActions'
+import { revealTheme } from '@/ui/motion'
 import { playUiSound } from '@/ui/sounds'
 import SettingsPanel from './SettingsPanel.vue'
 
 const { t } = useI18n()
 const execute = usePageAction()
 
-function update(settings: Settings, key: keyof Settings) {
+function update(settings: Settings, key: keyof Settings, origin?: DOMRect) {
   return run(async () => {
     const previous = session.value.settings.fullscreen
 
@@ -21,7 +22,13 @@ function update(settings: Settings, key: keyof Settings) {
     }
 
     try {
-      applySnapshot(await api(active.value, { op: 'settings', settings }))
+      const snapshot = await api(active.value, { op: 'settings', settings })
+
+      if (key === 'theme') {
+        await revealTheme(origin, () => applySnapshot(snapshot))
+      } else {
+        applySnapshot(snapshot)
+      }
 
       if (typeof settings[key] === 'boolean') {
         playUiSound(settings[key] ? 'toggleOn' : 'toggleOff')

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -33,6 +35,7 @@ const tasks = computed(() => visible(allTasks.value))
 const filtering = ref(false)
 const filtered = computed(() => Object.values(f).some(Boolean))
 const creation = ref<{ column: Column | null } | null>(null)
+const { shown: displayCreation, release } = useRetained(creation)
 
 watch(
   () => route.fullPath,
@@ -210,27 +213,35 @@ function drop(event: DragEvent, column: Column) {
         {{ w.filter }} · {{ tasks.length }} / {{ allTasks.length }}
       </button>
       <template v-if="filtering">
-        <select v-model="f.kind">
-          <option value="">{{ w.kind }}</option>
-          <option v-for="k in taskTypes" :key="k" :value="k">{{ t('todo.' + k) }}</option>
-        </select>
-        <select v-model="f.priority">
-          <option value="">{{ t('todo.priority') }}</option>
-          <option v-for="p in priorities" :key="p" :value="p">
-            {{ t('todo.' + p) }}
-          </option>
-        </select>
-        <select v-model="f.tag">
-          <option value="">{{ w.tags }}</option>
-          <option v-for="tag in board.tags" :key="tag.id" :value="tag.id">
-            {{ tag.name }}
-          </option>
-        </select>
-        <select v-model="f.sort">
-          <option value="">{{ w.sort }}</option>
-          <option value="priority">{{ t('todo.priority') }}</option>
-          <option value="due">{{ w.to }}</option>
-        </select>
+        <AppSelect
+          v-model="f.kind"
+          :options="[
+            { value: '', label: w.kind },
+            ...taskTypes.map((value) => ({ value, label: t('todo.' + value) })),
+          ]"
+        />
+        <AppSelect
+          v-model="f.priority"
+          :options="[
+            { value: '', label: t('todo.priority') },
+            ...priorities.map((value) => ({ value, label: t('todo.' + value) })),
+          ]"
+        />
+        <AppSelect
+          v-model="f.tag"
+          :options="[
+            { value: '', label: w.tags },
+            ...board.tags.map((tag) => ({ value: tag.id, label: tag.name })),
+          ]"
+        />
+        <AppSelect
+          v-model="f.sort"
+          :options="[
+            { value: '', label: w.sort },
+            { value: 'priority', label: t('todo.priority') },
+            { value: 'due', label: w.to },
+          ]"
+        />
         <input v-model="f.from" :aria-label="w.from" type="date" />
         –
         <input v-model="f.to" :aria-label="w.to" type="date" />
@@ -375,6 +386,12 @@ function drop(event: DragEvent, column: Column) {
         + {{ w.add }}
       </Button>
     </TabsContent>
-    <CreateCardDialog v-if="creation" @create="createCard" @close="creation = null" />
+    <CreateCardDialog
+      v-if="displayCreation"
+      :open="!!creation"
+      @closed="release"
+      @create="createCard"
+      @close="creation = null"
+    />
   </Tabs>
 </template>

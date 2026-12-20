@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { personalRoute } from '@/navigation'
@@ -33,6 +34,8 @@ const view = ref<CalendarView>('month')
 const range = computed(() => period(anchor.value, view.value))
 const events = shallowRef<CalendarEvent[]>([])
 const draft = shallowRef<(EventInput & { id?: string }) | null>(null)
+const { shown: displayEvent, release } = useRetained(draft)
+
 const revision = ref(0)
 const failed = ref(false)
 const loading = ref(false)
@@ -216,8 +219,10 @@ function refresh(start?: string) {
     />
     <CalendarWeek v-else :days="days" @create="create" @edit="edit" />
     <EventDialog
-      v-if="draft && active"
-      :event="draft"
+      v-if="displayEvent && active"
+      :open="!!draft"
+      @closed="release"
+      :event="displayEvent"
       :profile="active"
       @close="draft = null"
       @saved="refresh"

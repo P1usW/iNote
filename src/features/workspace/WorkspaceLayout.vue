@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useRetained } from '@/ui/useRetained'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, ChevronRight, Download, Plus, Settings2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import mark from '@/assets/mark.svg'
+import { animate, leaveGrid } from '@/ui/motion'
 import { titleOf } from '@/api'
 import { active, user } from '@/features/profiles/session'
 import ProfileAvatar from '@/features/profiles/ProfileAvatar.vue'
@@ -17,12 +19,41 @@ import MoveDialog from './MoveDialog.vue'
 import { movingItem, useFileActions } from './useFileActions'
 
 const router = useRouter()
+const { shown: displayItem, release } = useRetained(movingItem)
+
 const route = useRoute()
 const { t } = useI18n()
 const { createFolder } = useFileActions()
 const selected = computed(() => String(route.params.folder ?? ''))
 const trail = computed(() => breadcrumbs(selected.value))
 const trailBar = ref<HTMLElement>()
+const favoriteBar = ref<HTMLElement>()
+
+watch(
+  favoriteTools,
+  (next, previous) => {
+    const nav = favoriteBar.value
+
+    if (!nav || next.length === previous.length) {
+      return
+    }
+
+    const added = next.find((item) => !previous.includes(item))
+
+    if (added) {
+      nav
+        .querySelector('[data-favorite="' + added.id + '"]')
+        ?.scrollIntoView({ block: 'nearest' })
+    }
+
+    animate(
+      nav,
+      [{ backgroundColor: 'var(--accent)' }, { backgroundColor: 'transparent' }],
+      300,
+    ).catch(console.warn)
+  },
+  { flush: 'post' },
+)
 
 function showCurrentPath() {
   const bar = trailBar.value
@@ -99,20 +130,30 @@ function goToFolder() {
         <ChevronRight class="ml-auto size-4 shrink-0 text-muted-foreground" />
       </button>
       <template v-if="active">
-        <nav v-if="favoriteTools.length" class="tool-nav" :aria-label="t('favorites')">
-          <div class="side-label">{{ t('favorites') }}</div>
-          <button
-            v-for="tool in favoriteTools"
-            :key="tool.id"
-            :class="{ current: currentTool?.id === tool.id }"
-            :aria-current="currentTool?.id === tool.id ? 'page' : undefined"
-            data-sound="open"
-            @click="router.push(personalRoute(tool.id))"
+        <Transition name="float">
+          <nav
+            ref="favoriteBar"
+            v-if="favoriteTools.length"
+            class="tool-nav"
+            :aria-label="t('favorites')"
           >
-            <component :is="tool.icon" class="size-4" />
-            {{ t(tool.label) }}
-          </button>
-        </nav>
+            <div class="side-label">{{ t('favorites') }}</div>
+            <TransitionGroup name="fav" appear @before-leave="leaveGrid">
+              <button
+                v-for="tool in favoriteTools"
+                :data-favorite="tool.id"
+                :key="tool.id"
+                :class="{ current: currentTool?.id === tool.id }"
+                :aria-current="currentTool?.id === tool.id ? 'page' : undefined"
+                data-sound="open"
+                @click="router.push(personalRoute(tool.id))"
+              >
+                <component :is="tool.icon" class="size-4" />
+                {{ t(tool.label) }}
+              </button>
+            </TransitionGroup>
+          </nav>
+        </Transition>
         <div class="side-label">
           <span>{{ t('folders') }}</span>
           <Button
@@ -189,8 +230,13 @@ function goToFolder() {
           </template>
         </template>
       </header>
-      <RouterView />
+      <div :key="route.path" class="route-page"><RouterView /></div>
     </main>
-    <MoveDialog v-if="movingItem" :item="movingItem" />
+    <MoveDialog
+      v-if="displayItem"
+      :item="displayItem"
+      :open="!!movingItem"
+      @closed="release"
+    />
   </div>
 </template>

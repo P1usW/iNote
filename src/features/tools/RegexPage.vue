@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toggleDetails } from '@/ui/motion'
 import { ref, watch, computed } from 'vue'
 import { useKit } from './kit'
 import { useJob } from './worker'
@@ -66,7 +67,7 @@ const parts = computed(
           {{ f }}
         </label>
       </div>
-      <details>
+      <details @click="toggleDetails">
         <summary>JavaScript RegExp</summary>
         <pre class="code">
 \d → 0–9     \s → ␣     \w → a–z A–Z 0–9 _
@@ -91,7 +92,7 @@ const parts = computed(
         </div>
       </div>
     </div>
-    <details v-if="result?.found.length">
+    <details @click="toggleDetails" v-if="result?.found.length">
       <summary>{{ l('groups') }}</summary>
       <div class="output code">
         <div v-for="(p, i) in parts" :key="i">

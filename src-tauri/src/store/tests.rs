@@ -50,6 +50,7 @@ fn existing_profiles_gain_empty_personal_data_without_losing_files() -> Result<(
          DROP TABLE diary_entries;
          DROP TABLE calendar_events;
          DROP TABLE favorite_tools;
+         DROP TABLE tool_order;
          DROP TABLE profile_avatars;
          ALTER TABLE items DROP COLUMN preferences;",
     )?;
@@ -442,15 +443,18 @@ fn profiles_persist_isolate_and_delete() -> Result<()> {
     assert_eq!(store.active.as_ref(), Some(&alice));
     assert!(store.settings()?.fullscreen);
     assert!(store.settings()?.ui_sounds);
+    assert!(store.settings()?.ui_animations);
     assert!(!store.settings()?.auto_check_updates);
 
     let mut settings = store.snapshot()?["settings"].clone();
     settings["autoCheckUpdates"] = json!(true);
     settings["uiSounds"] = json!(false);
+    settings["uiAnimations"] = json!(false);
     call(&mut store, json!({"op":"settings","settings":settings}))?;
     let restored = Store::open(temp.path().join("app"))?.settings()?;
     assert!(restored.auto_check_updates);
     assert!(!restored.ui_sounds);
+    assert!(!restored.ui_animations);
 
     call(&mut store, json!({"op":"logout"}))?;
     assert!(Store::open(temp.path().join("app"))?.active.is_none());
@@ -1432,5 +1436,65 @@ fn nested_archives_preserve_empty_folders_and_rebase_exports() -> Result<()> {
         .run(Some(&id), Request::ImportZip, Some(&archive))
         .is_err());
     assert!(!root.join("Test").exists());
+    Ok(())
+}
+
+#[test]
+fn layout_migrates_and_stays_with_its_profile() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().to_owned())?;
+    let alice = login(&mut store, "Alice");
+
+    for tool in ["calendar", "today"] {
+        store.db.execute(
+            "INSERT INTO favorite_tools VALUES(?,?)",
+            params![alice, tool],
+        )?;
+    }
+    assert_eq!(
+        store.snapshot()?["favoriteTools"],
+        json!(["today", "calendar"])
+    );
+
+    let mut order = personal::TOOLS.to_vec();
+    order.swap(0, 1);
+    let update =
+        json!({"op":"setToolLayout","toolOrder":order,"favoriteTools":["calendar","today"]});
+    call(&mut store, update.clone())?;
+
+    for invalid in [json!(["timer", "timer"]), json!(["bad"])] {
+        let mut bad = update.clone();
+        bad["favoriteTools"] = invalid;
+        assert!(call(&mut store, bad).is_err());
+    }
+    let mut invalid = update.clone();
+    invalid["toolOrder"][0] = json!("today");
+    assert!(call(&mut store, invalid).is_err());
+    drop(store);
+
+    let mut store = Store::open(temp.path().to_owned())?;
+    login(&mut store, "Bob");
+    assert_eq!(store.snapshot()?["favoriteTools"], json!([]));
+    assert_eq!(store.snapshot()?["toolOrder"], json!(personal::TOOLS));
+    assert!(store
+        .run(Some(&alice), serde_json::from_value(update)?, None)
+        .is_err());
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "Alice");
+    call(&mut store, json!({"op":"clear"}))?;
+    assert_eq!(store.snapshot()?["toolOrder"], json!(order));
+    assert_eq!(
+        store.snapshot()?["favoriteTools"],
+        json!(["calendar", "today"])
+    );
+    call(&mut store, json!({"op":"logout"}))?;
+    call(&mut store, json!({"op":"deleteProfile","id":alice}))?;
+    assert_eq!(
+        store
+            .db
+            .query_row("SELECT COUNT(*) FROM tool_order", [], |r| r
+                .get::<_, i64>(0))?,
+        0
+    );
     Ok(())
 }

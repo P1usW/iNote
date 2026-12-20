@@ -91,7 +91,7 @@ function click(event: MouseEvent) {
   if (
     !control ||
     control.matches(
-      ':disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [aria-haspopup="menu"]',
+      ':disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [aria-haspopup="menu"], [role="combobox"], [data-tool-grip]',
     )
   ) {
     return
@@ -127,11 +127,6 @@ export function useUiSounds() {
   useEventListener(document, 'input', (event) => {
     if (event instanceof InputEvent && !event.isComposing && uiTarget(event)) {
       playUiSound(inputSound(event.inputType))
-    }
-  })
-  useEventListener(document, 'change', (event) => {
-    if (uiTarget(event) instanceof HTMLSelectElement) {
-      playUiSound('select')
     }
   })
 

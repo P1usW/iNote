@@ -634,7 +634,7 @@ h2 {
   margin-top: 5px;
   font-size: 13px;
 }
-.setting-row select {
+.setting-row [data-slot='select-trigger'] {
   border: 1px solid var(--border);
   padding: 6px 9px;
   border-radius: 7px;
@@ -1001,7 +1001,7 @@ h2 {
   padding: 1px 3px;
   cursor: pointer;
 }
-.diagram-text-tools select {
+.diagram-text-tools [data-slot='select-trigger'] {
   min-width: 0;
 }
 .diagram-frame {
@@ -1031,10 +1031,10 @@ h2 {
   border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
-.diagram-text-tools select,
+.diagram-text-tools [data-slot='select-trigger'],
 .diagram-text-tools input,
 .diagram-edge-tools input,
-.diagram-edge-tools select {
+.diagram-edge-tools [data-slot='select-trigger'] {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--border);

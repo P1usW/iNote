@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watchEffect } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { session } from '@/features/profiles/session'
@@ -179,10 +180,14 @@ function resetView() {
         >
           + {{ l('curve') }}
         </button>
-        <select v-model="degrees" :aria-label="l('angle')">
-          <option :value="false">{{ l('radians') }}</option>
-          <option :value="true">{{ l('degrees') }}</option>
-        </select>
+        <AppSelect
+          v-model="degrees"
+          :aria-label="l('angle')"
+          :options="[
+            { value: false, label: l('radians') },
+            { value: true, label: l('degrees') },
+          ]"
+        />
         <small>+ − * / ^ · sin cos tan sqrt abs ln log exp · pi e</small>
       </div>
       <div class="stack">
