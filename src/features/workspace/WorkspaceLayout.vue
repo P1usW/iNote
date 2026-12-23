@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import mark from '@/assets/mark.svg'
 import { animate, leaveGrid } from '@/ui/motion'
 import { titleOf } from '@/api'
-import { active, user } from '@/features/profiles/session'
+import ExternalChanges from './ExternalChanges.vue'
+import { active, user, externalGeneration } from '@/features/profiles/session'
 import ProfileAvatar from '@/features/profiles/ProfileAvatar.vue'
 import { favoriteTools, tools } from '@/features/tools/registry'
 import { availableVersion } from '@/features/settings/updates'
@@ -230,7 +231,30 @@ function goToFolder() {
           </template>
         </template>
       </header>
-      <div :key="route.path" class="route-page"><RouterView /></div>
+      <ExternalChanges />
+      <div
+        :key="
+          route.path +
+          ([
+            'typing',
+            'finance',
+            'http',
+            'contacts',
+            'library',
+            'timeTracking',
+            'cards',
+            'calendar',
+            'diary',
+            'today',
+            'profile',
+          ].includes(String(route.name))
+            ? externalGeneration
+            : '')
+        "
+        class="route-page"
+      >
+        <RouterView />
+      </div>
     </main>
     <MoveDialog
       v-if="displayItem"

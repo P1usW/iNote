@@ -47,6 +47,7 @@ export interface Settings {
   autoCheckUpdates: boolean
 }
 export interface Snapshot {
+  externalRevision: number
   profiles: Profile[]
   favoriteTools: ToolId[]
   toolOrder: ToolId[]
@@ -67,6 +68,7 @@ export interface DocumentEntry {
   size: number
 }
 export interface Folder {
+  uid: string
   path: string
   name: string
   createdAt: number | null
@@ -95,6 +97,96 @@ export const defaults: Settings = {
   autoCheckUpdates: false,
 }
 
+export interface AgentGrant {
+  mode: 'none' | 'read' | 'add' | 'edit'
+  delete: boolean
+  formats: string[]
+}
+export interface AgentPolicy {
+  sections: Record<string, AgentGrant>
+  folders: Record<string, AgentGrant>
+}
+export type AgentClient = 'codex' | 'claudeCode' | 'claudeDesktop' | 'other'
+export interface AgentConnection {
+  id: string
+  name: string
+  client: AgentClient
+  policy: AgentPolicy
+  enabled: boolean
+  connected: boolean
+  managed: boolean
+  lastUsed: number | null
+}
+export interface AgentStatus {
+  enabled: boolean
+  available: boolean
+  command: string
+  args: string[]
+  paths: Record<AgentClient, string>
+  connections: AgentConnection[]
+  history: {
+    at: number
+    agent: string
+    operation: string
+    target: string
+    success: boolean
+  }[]
+}
+type AgentAction =
+  | { type: 'enable'; enabled: boolean }
+  | {
+      type: 'create'
+      name: string
+      client: AgentClient
+      policy: AgentPolicy
+      automatic: boolean
+    }
+  | { type: 'change'; name: string; id: string; policy: AgentPolicy }
+  | { type: 'toggle'; id: string; enabled: boolean }
+  | { type: 'rotate'; id: string; automatic: boolean }
+  | { type: 'revoke'; id: string; cleanup: boolean }
+  | { type: 'prepareUpdate' | 'cancelUpdate' }
+export function agents(
+  profile: string | null,
+  action: { type: 'status' },
+): Promise<AgentStatus>
+export function agents(
+  profile: string | null,
+  action: AgentAction,
+): Promise<{ id: string; snippet: string | null } | null>
+export function agents(
+  profile: string | null,
+  action: AgentAction | { type: 'status' },
+): Promise<unknown> {
+  return invoke('workspace', { profile, request: { op: 'agents', action } })
+}
+
+export interface DraftFile {
+  uid: string
+  version: string
+  content: string
+}
+export function readDraft(
+  profile: string,
+  folder: string,
+  name: string,
+): Promise<DraftFile> {
+  return invoke('workspace', { profile, request: { op: 'readDraft', folder, name } })
+}
+
+export function writeDraft(
+  profile: string,
+  folder: string,
+  name: string,
+  content: string,
+  version?: string,
+): Promise<string> {
+  return invoke('workspace', {
+    profile,
+    request: { op: version ? 'saveDraft' : 'copyDraft', folder, name, content, version },
+  })
+}
+
 type SessionAction =
   | { op: 'bootstrap' | 'logout' }
   | { op: 'login'; login: string }
@@ -114,8 +206,28 @@ type FileAction =
   | { op: 'renameFolder'; name: string; to: string }
   | { op: 'createDocument' | 'deleteDocument'; folder: string; name: string }
   | { op: 'renameDocument'; folder: string; name: string; to: string }
-  | { op: 'save'; folder: string; name: string; content: string }
 
+export function compareRecord<T extends Item>(
+  profile: string,
+  kind: RecordKind,
+  id: string,
+  previous: T | undefined,
+  row: T | null,
+): Promise<void> {
+  const request = { op: 'compareRecord', kind, id, previous: previous ?? null, row }
+
+  // Removing a parent can also delete child records created since it was read.
+  return invoke('workspace', {
+    profile,
+    request:
+      row === null
+        ? { op: 'guarded', revision: observedRevision.get(profile) ?? 0, request }
+        : request,
+  })
+}
+
+export const observedRevision = new Map<string, number>()
+export function api(profile: string, request: { op: 'revision' }): Promise<number>
 export function api(
   profile: string,
   request: { op: 'todaySummary'; date: string; start: number; end: number },
@@ -170,6 +282,31 @@ export function api(
   request: { op: 'exportFolder'; folder: string },
 ): Promise<string>
 export function api(profile: string | null, request: { op: string }): Promise<unknown> {
+  const guarded = [
+    'saveRecord',
+    'deleteRecord',
+    'updateCalendarEvent',
+    'deleteCalendarEvent',
+    'setAvatar',
+    'setToolFavorite',
+    'setToolLayout',
+    'setFolderPinned',
+    'setFolderPreferences',
+    'renameFolder',
+    'renameDocument',
+    'moveItem',
+    'deleteFolder',
+    'deleteDocument',
+    'clear',
+  ]
+
+  if (profile && guarded.includes(request.op)) {
+    return invoke('workspace', {
+      profile,
+      request: { op: 'guarded', revision: observedRevision.get(profile) ?? 0, request },
+    })
+  }
+
   return invoke('workspace', { profile, request })
 }
 

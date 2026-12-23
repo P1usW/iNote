@@ -8,6 +8,7 @@ import { session } from '@/features/profiles/session'
 import { documentIcons } from '@/features/workspace/documentIcons'
 import { useFileActions } from '@/features/workspace/useFileActions'
 import { report } from '@/ui/feedback'
+import DocumentConflict from './DocumentConflict.vue'
 import { activeDocument } from './useDocument'
 
 const MarkdownEditor = defineAsyncComponent(() => import('./MarkdownEditor.vue'))
@@ -28,7 +29,15 @@ const editors = {
 }
 const { t } = useI18n()
 const { changeDocument } = useFileActions()
-const { location: doc, initial, editor, status, change } = activeDocument
+const {
+  location: doc,
+  initial,
+  editor,
+  status,
+  change,
+  generation,
+  conflict,
+} = activeDocument
 </script>
 
 <template>
@@ -46,9 +55,10 @@ const { location: doc, initial, editor, status, change } = activeDocument
         <Pencil />
       </Button>
     </div>
+    <DocumentConflict v-if="conflict" />
     <component
       :is="editors[extension(doc.name)]"
-      :key="$route.path"
+      :key="generation"
       ref="editor"
       :initial="initial"
       :theme="session.settings.theme"

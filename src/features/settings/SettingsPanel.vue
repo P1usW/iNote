@@ -15,6 +15,7 @@ import { Sun, Moon, Download, Upload, Trash2, LogOut, BookOpen } from '@lucide/v
 import type { Settings } from '@/api'
 import { playUiSound } from '@/ui/sounds'
 import license from '../../../LICENSE?raw'
+import AgentSettings from './AgentSettings.vue'
 import UpdateSetting from './UpdateSetting.vue'
 
 const [licenseTitle, ...licenseParagraphs] = license.trim().split(/\r?\n\r?\n/)
@@ -41,8 +42,10 @@ function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMR
         <template v-if="login">
           <TabsTrigger value="account">{{ t('account') }}</TabsTrigger>
           <TabsTrigger value="data">{{ t('data') }}</TabsTrigger>
+          <TabsTrigger value="agents">{{ t('mcp.title') }}</TabsTrigger>
         </template>
       </TabsList>
+      <TabsContent v-if="login" value="agents"><AgentSettings /></TabsContent>
       <TabsContent value="general">
         <div class="setting-row">
           <span>{{ t('theme') }}</span>

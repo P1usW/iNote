@@ -41,6 +41,7 @@ pub struct Preferences {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Folder {
+    uid: String,
     name: String,
     path: String,
     created_at: Option<i64>,
@@ -159,6 +160,7 @@ impl Catalog<'_> {
                 )
             });
             folders.push(Folder {
+                uid: self.identity(&path, "")?.0,
                 name: files::basename(&path).to_owned(),
                 path,
                 created_at: metadata.created,

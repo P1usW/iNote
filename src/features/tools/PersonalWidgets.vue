@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn } from '@vueuse/core'
 import { Clock3 } from '@lucide/vue'
 import { api } from '@/api'
-import { active } from '../profiles/session'
+import { active, externalGeneration } from '../profiles/session'
 import { report } from '@/ui/feedback'
 import { personalRoute } from '@/navigation'
 import { duration, type Interval } from './activityModel'
@@ -19,8 +19,8 @@ useIntervalFn(() => {
   now.value = Date.now()
 }, 1000)
 watch(
-  active,
-  async (id, _, cleanup) => {
+  [active, externalGeneration],
+  async ([id], _, cleanup) => {
     let stale = false
 
     cleanup(() => {

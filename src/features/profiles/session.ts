@@ -1,9 +1,11 @@
 import { computed, ref } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { api, defaults, type Snapshot } from '@/api'
+import { api, defaults, observedRevision, type Snapshot } from '@/api'
 import { i18n } from '@/i18n'
 
+export const externalGeneration = ref(0)
 export const session = ref<Snapshot>({
+  externalRevision: 0,
   profiles: [],
   favoriteTools: [],
   toolOrder: [],
@@ -16,6 +18,14 @@ export const user = computed(() =>
 )
 
 export function applySnapshot(snapshot: Snapshot) {
+  if (active.value !== snapshot.active) {
+    observedRevision.clear()
+
+    if (snapshot.active) {
+      observedRevision.set(snapshot.active, snapshot.externalRevision)
+    }
+  }
+
   session.value = snapshot
   i18n.global.locale.value = snapshot.settings.language
   document.documentElement.lang = snapshot.settings.language

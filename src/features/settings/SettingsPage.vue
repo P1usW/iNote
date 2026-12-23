@@ -76,12 +76,14 @@ function clear() {
 </script>
 
 <template>
-  <SettingsPanel
-    :settings="session.settings"
-    :login="user?.login"
-    @update="update"
-    @logout="logout"
-    @clear="clear"
-    @archive="archive"
-  />
+  <div class="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+    <SettingsPanel
+      :settings="session.settings"
+      :login="user?.login"
+      @update="update"
+      @logout="logout"
+      @clear="clear"
+      @archive="archive"
+    />
+  </div>
 </template>

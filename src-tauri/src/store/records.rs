@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 
 // SQL identifiers are taken exclusively from this list, never from user data.
-const TABLES: &[(&str, Option<&str>)] = &[
+pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("timer_preferences", None),
     ("today_preferences", None),
     ("time_projects", None),
@@ -48,7 +48,7 @@ pub(super) fn init(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn table(kind: &str) -> Result<&'static str> {
+pub(super) fn table(kind: &str) -> Result<&'static str> {
     TABLES
         .iter()
         .find(|(t, _)| *t == kind)
@@ -178,7 +178,7 @@ fn validate(kind: &str, row: &Value) -> Result<()> {
             !text("name").is_empty() && !text("from").is_empty() && !text("to").is_empty()
         }
         "http_requests" => {
-            ensure!(crate::http::valid_template(row), "unsafeTemplate");
+            ensure!(crate::http_template::valid_template(row), "unsafeTemplate");
             true
         }
         "http_variables" => {
@@ -298,6 +298,10 @@ impl Store {
     }
 
     pub(super) fn save_record(&self, kind: &str, row: Value) -> Result<Value> {
+        self.write_record(kind, row, false)
+    }
+
+    pub(super) fn write_record(&self, kind: &str, row: Value, create: bool) -> Result<Value> {
         let table = table(kind)?;
         let id = row["id"].as_str().unwrap_or("");
         let parent = row["parent"].as_str();
@@ -338,11 +342,13 @@ impl Store {
 
         let data = serde_json::to_string(&row)?;
         ensure!(data.len() <= 16 * 1024 * 1024, "invalidToolData");
+        let conflict = if create {
+            ""
+        } else {
+            "ON CONFLICT(profile,id) DO UPDATE SET data=excluded.data,parent=excluded.parent"
+        };
         self.db.execute(
-            &format!(
-                "INSERT INTO {table}(profile,id,parent,data) VALUES(?,?,?,?)
-                 ON CONFLICT(profile,id) DO UPDATE SET data=excluded.data,parent=excluded.parent"
-            ),
+            &format!("INSERT INTO {table}(profile,id,parent,data) VALUES(?,?,?,?) {conflict}"),
             params![self.active_profile()?, id, parent, data],
         )?;
         Ok(Value::Null)

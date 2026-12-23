@@ -1,6 +1,8 @@
+pub mod agents;
 pub(crate) mod catalog;
 mod personal;
 mod records;
+mod versions;
 
 use crate::{archive, files};
 use anyhow::{bail, ensure, Result};
@@ -52,6 +54,35 @@ impl Default for Settings {
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
     Bootstrap,
+    Agents {
+        action: Value,
+    },
+    Revision,
+    ReadDraft {
+        folder: String,
+        name: String,
+    },
+    SaveDraft {
+        folder: String,
+        name: String,
+        content: String,
+        version: String,
+    },
+    CopyDraft {
+        folder: String,
+        name: String,
+        content: String,
+    },
+    Guarded {
+        revision: i64,
+        request: Box<Request>,
+    },
+    CompareRecord {
+        kind: String,
+        id: String,
+        previous: Value,
+        row: Value,
+    },
     MarkOpened {
         folder: String,
         name: String,
@@ -179,6 +210,8 @@ pub struct Store {
 
 impl Store {
     pub fn open(path: PathBuf) -> Result<Self> {
+        fs::create_dir_all(&path)?;
+        let _lock = versions::lock(&path)?;
         let directory = path.join("profiles");
         fs::create_dir_all(&directory)?;
         files::checked(&directory)?;
@@ -258,6 +291,7 @@ impl Store {
           COMMIT;",
             )?;
         }
+        agents::init(&db)?;
         let has_preferences: bool = db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='preferences')",
             [],
@@ -279,7 +313,12 @@ impl Store {
             active,
         };
 
-        for entry in fs::read_dir(&store.directory)? {
+        store.recover()?;
+        Ok(store)
+    }
+
+    fn recover(&self) -> Result<()> {
+        for entry in fs::read_dir(&self.directory)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
 
@@ -291,8 +330,8 @@ impl Store {
 
             if let Some(id) = name.strip_prefix(".backup-") {
                 Uuid::parse_str(id)?;
-                let root = store.directory.join(id);
-                let exists: bool = store.db.query_row(
+                let root = self.directory.join(id);
+                let exists: bool = self.db.query_row(
                     "SELECT EXISTS(SELECT 1 FROM profiles WHERE id=?)",
                     [id],
                     |r| r.get(0),
@@ -306,7 +345,7 @@ impl Store {
             }
         }
 
-        Ok(store)
+        Ok(())
     }
 
     fn settings(&self) -> Result<Settings> {
@@ -318,7 +357,7 @@ impl Store {
         Ok(serde_json::from_str(&raw)?)
     }
 
-    pub(crate) fn active_profile(&self) -> Result<&str> {
+    pub fn active_profile(&self) -> Result<&str> {
         self.active
             .as_deref()
             .ok_or_else(|| anyhow::anyhow!("sessionChanged"))
@@ -344,11 +383,39 @@ impl Store {
             "favoriteTools": favorites,
             "toolOrder": order,
             "active": self.active,
+            "externalRevision": if self.active.is_some(){self.external_revision()?}else{0},
             "settings": self.settings()?,
         }))
     }
 
     pub fn run(
+        &mut self,
+        expected: Option<&str>,
+        req: Request,
+        zip: Option<&Path>,
+    ) -> Result<Value> {
+        let _lock = self.lock()?;
+        ensure!(
+            matches!(req, Request::Bootstrap) || self.active.as_deref() == expected,
+            "sessionChanged"
+        );
+        let req = match req {
+            Request::Guarded { revision, request } => {
+                ensure!(self.external_revision()? == revision, "externalConflict");
+                *request
+            }
+            req => req,
+        };
+        let profile = self.active.clone();
+        let write = Self::changes_data(&req);
+        let result = self.execute(expected, req, zip)?;
+        if let Some(id) = profile.filter(|_| write) {
+            self.bump(&id, false)?;
+        }
+        Ok(result)
+    }
+
+    fn execute(
         &mut self,
         expected: Option<&str>,
         req: Request,
@@ -361,6 +428,62 @@ impl Store {
 
         match req {
             Request::Bootstrap => self.snapshot(),
+            Request::CompareRecord {
+                kind,
+                id,
+                previous,
+                row,
+            } => {
+                let table = records::table(&kind)?;
+                let current = self
+                    .db
+                    .query_row(
+                        &format!("SELECT data FROM {table} WHERE profile=? AND id=?"),
+                        params![self.active_profile()?, id],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .optional()?;
+                let data = match current {
+                    Some(raw) => serde_json::from_str::<Value>(&raw)?,
+                    None => Value::Null,
+                };
+                ensure!(data == previous, "externalConflict");
+                if row.is_null() {
+                    return self.delete_record(&kind, &id);
+                }
+                ensure!(row["id"] == id, "invalidToolData");
+                self.save_record(&kind, row)
+            }
+            Request::Revision => Ok(json!(self.external_revision()?)),
+            Request::Agents { action } => self.manage_agents(action),
+            Request::ReadDraft { folder, name } => self.read_draft(&folder, &name),
+            Request::SaveDraft {
+                folder,
+                name,
+                content,
+                version,
+            } => {
+                let actual = self
+                    .read_draft(&folder, &name)
+                    .map_err(|_| anyhow::anyhow!("externalConflict"))?;
+                ensure!(actual["version"] == version, "externalConflict");
+                let next = versions::draft_version(actual["uid"].as_str().unwrap(), &content);
+                self.execute(
+                    expected,
+                    Request::Save {
+                        folder,
+                        name,
+                        content,
+                    },
+                    None,
+                )?;
+                Ok(json!(next))
+            }
+            Request::CopyDraft {
+                folder,
+                name,
+                content,
+            } => self.create_with_content(&folder, &name, &content),
             Request::TodaySummary { date, start, end } => self.today_summary(&date, start, end),
             Request::ListRecords { kind } => self.list_records(&kind),
             Request::SaveRecord { kind, row } => self.save_record(&kind, row),
@@ -520,13 +643,7 @@ impl Store {
                     }
                     Request::Reveal { folder, name } => {
                         let path = files::item_path(&root, &folder, name.as_deref())?;
-                        if name.is_some() {
-                            tauri_plugin_opener::reveal_item_in_dir(&path).or_else(|_| {
-                                tauri_plugin_opener::open_path(path.parent().unwrap(), None::<&str>)
-                            })?;
-                        } else {
-                            tauri_plugin_opener::open_path(path, None::<&str>)?;
-                        }
+                        result = json!(path);
                     }
                     Request::ExportFolder { folder } => {
                         let downloads = zip.ok_or_else(|| anyhow::anyhow!("invalidPath"))?;

@@ -3,7 +3,8 @@ import { isTauri } from '@tauri-apps/api/core'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { session } from '@/features/profiles/session'
+import { agents } from '@/api'
+import { active, session } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 import { version } from '../../../package.json'
 
@@ -87,12 +88,16 @@ export async function installUpdate() {
   updateStatus.value = 'installingUpdate'
 
   try {
-    await available.downloadAndInstall()
+    await available.download()
+    await agents(active.value, { type: 'prepareUpdate' })
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    await available.install()
 
     if (bundle.value !== BundleType.Nsis) {
       await relaunch()
     }
   } finally {
+    await agents(active.value, { type: 'cancelUpdate' }).catch(report)
     update.value = null
     updateStatus.value = null
     await available.close().catch(report)

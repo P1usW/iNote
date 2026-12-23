@@ -1,0 +1,21 @@
+[package]
+name = "inote-mcp"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+inote-core = { path = "../core" }
+rmcp = { version = "3.17", features = ["server", "transport-io"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros","time"] }
+anyhow = "1"
+serde_json = "1"
+dirs = "6"
+
+[[test]]
+name = "stdio"
+path = "src/tests.rs"
+harness = false
+
+[dev-dependencies]
+tempfile = "3"
