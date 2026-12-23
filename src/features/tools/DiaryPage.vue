@@ -114,7 +114,17 @@ function open(id: string) {
   })
 }
 
-registerDraft(flush)
+registerDraft(flush, () => ({
+  id: entry.value.id,
+  text: [
+    entry.value.title,
+    moods[entry.value.mood - 1] ?? '',
+    editor.value?.read() ?? entry.value.body,
+  ]
+    .filter(Boolean)
+    .join('\n\n'),
+  dirty: status.value !== 'saved',
+}))
 onBeforeUnmount(() => clearTimeout(timer))
 
 function setMood(n: number) {

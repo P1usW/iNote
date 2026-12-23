@@ -37,7 +37,7 @@ jobs:
           $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
           $npmVersion = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $crate = cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml | ConvertFrom-Json
-          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:RELEASE_TAG -cne "v$version" -or $npmVersion -ne $version -or $crate.packages[0].version -ne $version) {
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:RELEASE_TAG -cne "v$version" -or $npmVersion -ne $version -or ($crate.packages | Where-Object name -eq 'inote').version -ne $version) {
             throw 'The tag and app, npm and Cargo versions must match a stable release.'
           }
       - name: Install Linux build dependencies
@@ -49,6 +49,8 @@ jobs:
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-alsa gstreamer1.0-pulseaudio
       - run: npm ci
+      - name: Test storage and MCP
+        run: cargo test --locked --workspace --manifest-path src-tauri/Cargo.toml
       - name: Build signed desktop packages
         shell: bash
         env:

@@ -1,5 +1,5 @@
 import { onMounted, shallowRef, ref } from 'vue'
-import { api } from '@/api'
+import { api, compareRecord } from '@/api'
 import { active } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 
@@ -32,11 +32,18 @@ export function useRecords<T extends Item>(kind: RecordKind) {
   const profile = active.value!
   const rows = shallowRef<T[]>([])
   const ready = ref(false)
+  const originals = new Map<string, T>()
 
   async function reload() {
     const items = await api<T>(profile, { op: 'listRecords', kind })
 
     if (profile === active.value) {
+      originals.clear()
+
+      for (const item of items) {
+        originals.set(item.id, structuredClone(item))
+      }
+
       rows.value = items
       ready.value = true
     }
@@ -47,7 +54,8 @@ export function useRecords<T extends Item>(kind: RecordKind) {
   async function save(item: T) {
     const row = JSON.parse(JSON.stringify(item)) as T
 
-    await api(profile, { op: 'saveRecord', kind, row })
+    await compareRecord(profile, kind, row.id, originals.get(row.id), row)
+    originals.set(row.id, structuredClone(row))
 
     if (profile === active.value) {
       rows.value = [row, ...rows.value.filter((i) => i.id !== row.id)]
@@ -55,7 +63,8 @@ export function useRecords<T extends Item>(kind: RecordKind) {
   }
 
   async function remove(id: string) {
-    await api(profile, { op: 'deleteRecord', kind, id })
+    await compareRecord(profile, kind, id, originals.get(id), null)
+    originals.delete(id)
     rows.value = rows.value.filter((i) => i.id !== id)
   }
 

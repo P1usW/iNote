@@ -1,7 +1,7 @@
 import { reactive, ref, watch, computed, onUnmounted } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { api } from '@/api'
-import { active } from '@/features/profiles/session'
+import { active, externalGeneration } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 import { counter, elapsed } from './clockModel'
 
@@ -135,11 +135,14 @@ export function useClocks() {
   let ready = false
 
   watch(
-    active,
-    async (profile, _, cleanup) => {
-      stop()
+    [active, externalGeneration],
+    async ([profile], old, cleanup) => {
       ready = false
-      Object.assign(prefs, initial())
+
+      if (old?.[0] !== profile) {
+        stop()
+        Object.assign(prefs, initial())
+      }
 
       if (!profile) {
         return
@@ -158,7 +161,7 @@ export function useClocks() {
         })
 
         if (!stale) {
-          Object.assign(prefs, data)
+          Object.assign(prefs, initial(), data)
           ready = true
         }
       } catch (e) {

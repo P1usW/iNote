@@ -55,6 +55,17 @@ Turn off **Settings → General → Interface animations** to disable transition
 
 Interface sounds are on by default. You can turn them off in **Settings → General → Interface sounds**. All document editors are silent.
 
+### Connect AI agents
+
+1. Sign in to the intended profile and enable connections in **Settings → AI agents & MCP**.
+2. Choose **Connect an agent**, select Codex, Claude Code, Claude Desktop or another local MCP client, and grant access per folder, document format and personal section.
+3. Review the permissions and client configuration path. Confirm the change or select manual setup to copy the configuration. Restart the client and check its MCP server list.
+4. To test, give the client **Add only** access to Markdown in an Inbox folder. Ask it to create a note, then verify that it cannot read the note through MCP.
+
+Change permissions in iNote without replacing the key. Pause a connection temporarily or revoke its key permanently. **Add only** creates new objects without listing or reading existing data. **Read and edit** allows changing content, including removing rows and cards. Deleting entire objects requires a separate permission.
+
+An agent can work while iNote is closed. Keep its credentials in private user settings. Your client may send data to a model provider. MCP permissions apply only to this server and cannot restrict independent filesystem access. [MCP guide in Russian](docs/MCP.md).
+
 ## Run the Windows app
 
 Download the Windows x64 installer from the [iNote releases page](https://p1usw.github.io/iNote/), run it and open iNote from the Start menu. To upgrade from 0.1.0, close iNote and run the new installer over the existing installation. From 0.2.0 onward, choose **Settings → General → Check for updates**, then confirm the available version to install it. The app uses Microsoft Edge WebView2 Runtime to display its interface. Node.js and Rust are only needed when working from source.

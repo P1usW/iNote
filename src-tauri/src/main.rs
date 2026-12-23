@@ -1,11 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod archive;
-mod board;
-mod documents;
-mod files;
 mod http;
-mod store;
+use inote_core::{files, store};
 mod window_state;
 
 use serde_json::Value;
@@ -50,7 +46,24 @@ async fn workspace(
         };
 
         let mut locked = store.lock().map_err(|_| anyhow::anyhow!("storage"))?;
-        locked.run(profile.as_deref(), request, archive_path.as_deref())
+        let reveal = matches!(request, Request::Reveal { .. });
+        let result = locked.run(profile.as_deref(), request, archive_path.as_deref())?;
+        if reveal {
+            let path = std::path::PathBuf::from(
+                result
+                    .as_str()
+                    .ok_or_else(|| anyhow::anyhow!("invalidPath"))?,
+            );
+            if path.is_file() {
+                tauri_plugin_opener::reveal_item_in_dir(&path).or_else(|_| {
+                    tauri_plugin_opener::open_path(path.parent().unwrap(), None::<&str>)
+                })?;
+            } else {
+                tauri_plugin_opener::open_path(path, None::<&str>)?;
+            }
+            return Ok(Value::Null);
+        }
+        Ok(result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -103,6 +116,17 @@ async fn open_link(url: String) -> Result<(), String> {
 }
 
 fn main() -> anyhow::Result<()> {
+    // The AppImage mount only exists for this invocation. Resolve its bundled sibling at launch.
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
+        use std::os::unix::process::CommandExt;
+        let server = std::env::current_exe()?.with_file_name("inote-mcp");
+        return Err(std::process::Command::new(server)
+            .args(std::env::args_os().skip(2))
+            .exec()
+            .into());
+    }
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -125,7 +149,16 @@ fn main() -> anyhow::Result<()> {
 
     let directory = app.path().app_local_data_dir()?;
     let window_path = directory.join("window.json");
-    app.manage(Arc::new(Mutex::new(Store::open(directory)?)));
+    let mut store = Store::open(directory)?;
+    let active = store.active_profile().ok().map(str::to_owned);
+    store.run(
+        active.as_deref(),
+        Request::Agents {
+            action: serde_json::json!({"type":"cancelUpdate"}),
+        },
+        None,
+    )?;
+    app.manage(Arc::new(Mutex::new(store)));
 
     app.run(window_state::track(window_path));
     Ok(())

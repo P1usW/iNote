@@ -4,7 +4,7 @@ import {
   createWebHashHistory,
   type RouteLocationNormalized,
 } from 'vue-router'
-import { api } from '@/api'
+import { api, readDraft, type DraftFile } from '@/api'
 import { active, restoreSession } from '@/features/profiles/session'
 import { folderIndex, loadFolders } from '@/features/workspace/folders'
 import { activeDocument } from '@/features/editors/useDocument'
@@ -17,7 +17,7 @@ import { flushDraft } from '@/features/tools/drafts'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    initialContent?: string
+    initialContent?: DraftFile
   }
 }
 
@@ -190,11 +190,11 @@ router.beforeResolve(async (to, from) => {
     await activeDocument.flush()
 
     if (to.name === 'document') {
-      to.meta.initialContent = await api(active.value, {
-        op: 'read',
-        folder: String(to.params.folder),
-        name: String(to.params.name),
-      })
+      to.meta.initialContent = await readDraft(
+        String(to.params.profile),
+        String(to.params.folder),
+        String(to.params.name),
+      )
     }
   } catch (cause) {
     report(cause)

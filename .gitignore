@@ -2,6 +2,7 @@ node_modules/
 dist/
 /site/
 src-tauri/target/
+src-tauri/binaries/
 src-tauri/gen/
 .local-tools/
 *.log

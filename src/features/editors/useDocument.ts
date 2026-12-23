@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import { api } from '@/api'
+import { readDraft, writeDraft, type DraftFile } from '@/api'
 import { folderIndex } from '@/features/workspace/folders'
 import { report } from '@/ui/feedback'
 
@@ -9,6 +9,11 @@ function useDocument() {
   const location = shallowRef<Location | null>(null)
   const editor = shallowRef<{ read(): string } | null>(null)
   const initial = ref('')
+  const generation = ref(0)
+  const conflict = ref(false)
+  const latest = ref<DraftFile>()
+  const uid = ref('')
+  let version = ''
   const draft = ref('')
   const saved = ref('')
   const writing = ref(false)
@@ -52,12 +57,13 @@ function useDocument() {
         writing.value = true
 
         try {
-          await api(target.profile, {
-            op: 'save',
-            folder: target.folder,
-            name: target.name,
+          version = await writeDraft(
+            target.profile,
+            target.folder,
+            target.name,
             content,
-          })
+            version,
+          )
           saved.value = content
 
           const entry = folderIndex.value.byPath
@@ -67,6 +73,12 @@ function useDocument() {
           if (entry) {
             entry.size = new TextEncoder().encode(content).byteLength
           }
+        } catch (e) {
+          if (String(e) === 'externalConflict' && location.value === target) {
+            await checkExternal(true)
+          }
+
+          throw e
         } finally {
           writing.value = false
         }
@@ -77,18 +89,76 @@ function useDocument() {
 
   function close() {
     clearTimeout(timer)
+    conflict.value = false
+    latest.value = undefined
+    uid.value = ''
     editor.value = null
     location.value = null
     initial.value = draft.value = saved.value = ''
     pending = Promise.resolve()
   }
 
-  function activate(target: Location, content: string) {
-    initial.value = draft.value = saved.value = content
+  function activate(target: Location, file: DraftFile) {
+    clearTimeout(timer)
+    initial.value = draft.value = saved.value = file.content
+    uid.value = file.uid
+    version = file.version
     location.value = target
+    generation.value++
+    conflict.value = false
+    latest.value = undefined
   }
 
-  return { location, editor, initial, status, activate, close, change, flush }
+  async function checkExternal(force = false) {
+    const target = location.value
+
+    if (!target) {
+      return
+    }
+
+    const before = version
+    const next = await readDraft(target.profile, target.folder, target.name).catch(
+      () => undefined,
+    )
+
+    if (location.value !== target || before !== version || next?.version === version) {
+      return
+    }
+
+    if (
+      !force &&
+      next &&
+      next.uid === uid.value &&
+      draft.value === saved.value &&
+      !writing.value &&
+      !document.querySelector('[role=dialog]')
+    ) {
+      activate(target, next)
+
+      return
+    }
+
+    draft.value = editor.value?.read() ?? draft.value
+    latest.value = next
+    conflict.value = true
+  }
+
+  return {
+    location,
+    editor,
+    initial,
+    status,
+    activate,
+    close,
+    change,
+    flush,
+    generation,
+    conflict,
+    latest,
+    draft,
+    checkExternal,
+    uid,
+  }
 }
 
 export const activeDocument = useDocument()

@@ -1,6 +1,6 @@
 {
   "name": "inote",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -21,12 +21,12 @@
     "test:sequence": "node --test tests/sequence.test.mjs",
     "test:markdown": "node --test tests/markdown.test.mjs",
     "release": "node scripts/release.mjs",
-    "tauri": "tauri",
+    "tauri": "node scripts/tauri.mjs",
     "lint": "npm run lint:web && npm run lint:rust",
     "lint:web": "eslint . --max-warnings 0",
-    "lint:rust": "cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
-    "format": "eslint . --fix && prettier --write \"**/*.{js,mjs,cjs,ts,mts,cts,vue,css,html,json}\" && cargo fmt --manifest-path src-tauri/Cargo.toml",
-    "format:check": "prettier --check \"**/*.{js,mjs,cjs,ts,mts,cts,vue,css,html,json}\" && cargo fmt --manifest-path src-tauri/Cargo.toml -- --check"
+    "lint:rust": "cargo clippy --workspace --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "format": "eslint . --fix && prettier --write \"**/*.{js,mjs,cjs,ts,mts,cts,vue,css,html,json}\" && cargo fmt --all --manifest-path src-tauri/Cargo.toml",
+    "format:check": "prettier --check \"**/*.{js,mjs,cjs,ts,mts,cts,vue,css,html,json}\" && cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
