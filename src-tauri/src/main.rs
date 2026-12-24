@@ -117,6 +117,21 @@ async fn open_link(url: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(parsed.as_str(), None::<&str>).map_err(|_| "openLink".into())
 }
 
+// WebKitGTK's DMABUF renderer leaves the window blank on X11 with the NVIDIA driver.
+// Call this before any thread starts, since it changes the process environment.
+#[cfg(target_os = "linux")]
+fn disable_broken_renderer() {
+    const RENDERER: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+
+    let nvidia = std::path::Path::new("/proc/driver/nvidia/version").exists();
+    let x11 = std::env::var_os("DISPLAY").is_some()
+        && !std::env::var("GDK_BACKEND").is_ok_and(|value| value.starts_with("wayland"));
+
+    if nvidia && x11 && std::env::var_os(RENDERER).is_none() {
+        std::env::set_var(RENDERER, "1");
+    }
+}
+
 fn main() -> anyhow::Result<()> {
     // The AppImage mount only exists for this invocation. Resolve its bundled sibling at launch.
     #[cfg(target_os = "linux")]
@@ -130,6 +145,14 @@ fn main() -> anyhow::Result<()> {
     }
 
     let autostart = std::env::args_os().skip(1).any(|arg| arg == autostart::ARG);
+
+    // GTK3 cannot report minimization, position windows or keep them on top under Wayland.
+    // Prefer XWayland for the desktop widget. An explicit GDK_BACKEND still takes precedence.
+    #[cfg(target_os = "linux")]
+    {
+        gtk::gdk::set_allowed_backends("x11,*");
+        disable_broken_renderer();
+    }
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {

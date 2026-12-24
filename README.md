@@ -59,7 +59,7 @@ Interface sounds are on by default. You can turn them off in **Settings → Gene
 
 Start the timer or stopwatch and minimize iNote. A small floating panel shows both active clocks. Drag its header to move it. Pause, resume, reset or repeat a finished timer from the panel. Resetting the stopwatch clears its laps. Click the time to reopen the tool. Closing the panel keeps the clocks running and hides it until the next time you minimize iNote.
 
-Each clock has separate controls for the in-app mini widget and the desktop widget. Both clocks appear on the desktop by default when active. On Linux, placement and always-on-top behavior depend on the window manager.
+Each clock has separate controls for the in-app mini widget and the desktop widget. Both clocks appear on the desktop by default when active. On Linux, placement and always-on-top behavior depend on the window manager. In a Wayland session iNote runs through XWayland, without which the widget does not appear on minimize.
 
 Enable **Settings → General → Start iNote when I sign in** to start minimized on the taskbar. This setting defaults to off and applies to all iNote profiles for your OS account. Automatic profile sign-in is independent. Closing the main window quits iNote.
 
