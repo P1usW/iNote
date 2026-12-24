@@ -140,6 +140,12 @@ pub fn set_minimized(app: &AppHandle, minimized: bool) {
     {
         let widget = app.state::<Widget>();
         let mut state = widget.state.lock().unwrap();
+
+        // Linux reports the same transition twice. A repeat must not undo a dismissal.
+        if state.minimized == minimized {
+            return;
+        }
+
         state.minimized = minimized;
         state.dismissed = false;
     }
@@ -204,6 +210,19 @@ pub fn widget_rendered(window: WebviewWindow, revision: u32, height: f64) -> tau
 
     if let Some(position) = position {
         window.set_position(position)?;
+    }
+
+    // GTK shrinks a fixed-size window to its size request and ignores the requested size.
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::WidgetExt;
+
+        let target = window.clone();
+        window.run_on_main_thread(move || {
+            if let Ok(gtk_window) = target.gtk_window() {
+                gtk_window.set_size_request(size.width as i32, size.height.ceil() as i32);
+            }
+        })?;
     }
 
     window.set_size(size)?;
