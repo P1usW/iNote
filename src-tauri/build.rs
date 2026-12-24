@@ -1,3 +1,18 @@
 fn main() {
-    tauri_build::build()
+    // App commands are otherwise available to every local webview.
+    let manifest = tauri_build::AppManifest::new().commands(&[
+        "workspace",
+        "save_export",
+        "open_link",
+        "send_http",
+        "cancel_http",
+        "autostart",
+        "sync_widget",
+        "widget_ready",
+        "widget_rendered",
+        "widget_action",
+    ]);
+
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
+        .expect("failed to build iNote")
 }

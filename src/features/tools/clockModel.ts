@@ -15,3 +15,80 @@ export function displayTime(ms: number, fine = false) {
     (fine ? '.' + pad(Math.floor(ms / 10) % 100) : '')
   )
 }
+
+type Counter = ReturnType<typeof counter>
+type ClockMode = 'countdown' | 'watch'
+export type DesktopRow = Counter & {
+  mode: ClockMode
+  duration: number
+  done: boolean
+}
+export type ClockSnapshot = {
+  revision: number
+  rows: DesktopRow[]
+  appearance: { theme: 'light' | 'dark'; language: 'ru' | 'en'; uiAnimations: boolean }
+}
+export type ClockAction = {
+  revision: number
+  mode: ClockMode
+  action: 'open' | 'hide' | 'pause' | 'resume' | 'repeat' | 'reset' | 'expire'
+}
+
+export function desktopRows(
+  clocks: Record<ClockMode, Counter>,
+  prefs: { desktopTimer?: boolean; desktopWatch?: boolean },
+  duration: number,
+  done: boolean,
+) {
+  const rows: DesktopRow[] = []
+
+  for (const mode of ['countdown', 'watch'] as const) {
+    const timer = mode === 'countdown'
+    const enabled = timer ? prefs.desktopTimer : prefs.desktopWatch
+    const clock = clocks[mode]
+
+    if (
+      enabled !== false &&
+      (clock.started !== null || clock.elapsed > 0 || (timer && done))
+    ) {
+      rows.push({ mode, ...clock, duration: timer ? duration : 0, done: timer && done })
+    }
+  }
+
+  return rows
+}
+
+export function rowTime(row: DesktopRow, now: number) {
+  const ms = elapsed(row, now)
+
+  return row.mode === 'countdown' ? Math.max(0, row.duration - ms) : ms
+}
+
+export function acceptsAction(snapshot: ClockSnapshot | null, command: ClockAction) {
+  if (!snapshot || snapshot.revision !== command.revision) {
+    return false
+  }
+
+  const row = snapshot.rows.find((item) => item.mode === command.mode)
+
+  if (!row) {
+    return false
+  }
+
+  switch (command.action) {
+    case 'open':
+    case 'hide':
+    case 'reset':
+      return true
+    case 'pause':
+      return row.started !== null
+    case 'resume':
+      return row.started === null && !row.done
+    case 'expire':
+      return row.mode === 'countdown' && row.started !== null
+    case 'repeat':
+      return row.done
+    default:
+      return false
+  }
+}

@@ -16,10 +16,12 @@ import {
   type Mode,
 } from './clocks'
 import { displayTime } from './clockModel'
+import { useDesktopClocks } from './useDesktopClocks'
 
 const { l } = useKit()
 
 useClocks()
+useDesktopClocks()
 const route = useRoute()
 const router = useRouter()
 const visible = computed(() =>

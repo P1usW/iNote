@@ -1,0 +1,13 @@
+{
+  "identifier": "desktop-widget",
+  "description": "Clock display and controls",
+  "windows": ["desktop-widget"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "allow-widget-ready",
+    "allow-widget-rendered",
+    "allow-widget-action"
+  ]
+}

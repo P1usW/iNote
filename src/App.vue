@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import './workspace.css'
 import { RouterView } from 'vue-router'
 import { pendingRoute } from './router'
 import { useAppUpdates } from './features/settings/updates'

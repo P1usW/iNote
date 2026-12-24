@@ -1,4 +1,4 @@
-use crate::files;
+use crate::{desktop_widget, files};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -37,7 +37,7 @@ impl Placement {
             && y + 32 <= i64::from(area.size.height)
     }
 
-    fn restore(&self, window: &WebviewWindow) {
+    fn restore(&self, window: &WebviewWindow, minimized: bool) {
         if let Ok(monitors) = window.available_monitors() {
             if monitors
                 .iter()
@@ -54,7 +54,7 @@ impl Placement {
             }
         }
 
-        if self.maximized {
+        if self.maximized && !minimized {
             let _ = window.maximize();
         }
     }
@@ -82,9 +82,38 @@ impl Placement {
     }
 }
 
-pub fn track(path: PathBuf) -> impl FnMut(&AppHandle, RunEvent) {
+pub fn restore_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn show_minimized(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMINNOACTIVE};
+
+        // Showing and then minimizing flashes the main window and takes focus.
+        // SAFETY: this live webview owns the HWND on the event loop thread.
+        unsafe {
+            ShowWindow(window.hwnd()?.0, SW_SHOWMINNOACTIVE);
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        window.minimize()?;
+        window.show()
+    }
+}
+
+pub fn track(path: PathBuf, autostart: bool) -> impl FnMut(&AppHandle, RunEvent) {
     let mut state = Placement::default();
     let mut changed = false;
+    let mut minimized = false;
+    let mut deferred = autostart;
 
     move |app, event| match event {
         RunEvent::Ready => {
@@ -92,16 +121,33 @@ pub fn track(path: PathBuf) -> impl FnMut(&AppHandle, RunEvent) {
 
             if let Some(saved) = Placement::load(&path) {
                 state = saved;
-                state.restore(&window);
+                state.restore(&window, autostart);
             }
 
-            window.show().expect("failed to show main window");
+            deferred = autostart && show_minimized(&window).is_ok();
+
+            if !deferred {
+                window.show().expect("failed to show main window");
+            }
             changed = true;
         }
         RunEvent::WindowEvent {
             label,
+            event: WindowEvent::Destroyed,
+            ..
+        } if label == "main" => {
+            desktop_widget::shutdown(app);
+        }
+        RunEvent::WindowEvent { label, event, .. } if label == desktop_widget::LABEL => {
+            desktop_widget::handle_event(app, event);
+        }
+        RunEvent::WindowEvent {
+            label,
             event:
-                WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::CloseRequested { .. },
+                WindowEvent::Moved(_)
+                | WindowEvent::Resized(_)
+                | WindowEvent::Focused(_)
+                | WindowEvent::CloseRequested { .. },
             ..
         } if label == "main" => changed = true,
         // On Windows a move can arrive before the maximized flag changes.
@@ -109,6 +155,33 @@ pub fn track(path: PathBuf) -> impl FnMut(&AppHandle, RunEvent) {
             changed = false;
 
             if let Some(window) = app.get_webview_window("main") {
+                let current = window.is_minimized().unwrap_or(minimized);
+
+                // GTK may acknowledge the initial minimize after the first event batch.
+                if deferred && !minimized && !current && !window.is_focused().unwrap_or(false) {
+                    return;
+                }
+
+                if current != minimized {
+                    minimized = current;
+                    desktop_widget::set_minimized(app, minimized);
+                }
+
+                if minimized {
+                    return;
+                }
+
+                if deferred {
+                    deferred = false;
+                    // Synchronize Tauri's visibility flag after a native minimized launch.
+                    let _ = window.show();
+
+                    if state.maximized {
+                        let _ = window.maximize();
+                        return;
+                    }
+                }
+
                 let _ = state.capture(&window);
             }
         }

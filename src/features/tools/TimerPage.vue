@@ -144,6 +144,13 @@ function change() {
             <input type="checkbox" v-model="prefs[timer ? 'showTimer' : 'showWatch']" />
             {{ l('widget') }}
           </label>
+          <label>
+            <input
+              type="checkbox"
+              v-model="prefs[timer ? 'desktopTimer' : 'desktopWatch']"
+            />
+            {{ l('desktopWidget') }}
+          </label>
         </div>
         <div v-if="!timer && laps.length" class="panel">
           <button type="button" @click="copyLaps">{{ l('copy') }}</button>

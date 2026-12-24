@@ -1269,6 +1269,39 @@ fn studio_links_rebase_on_repeated_import_and_keep_recents_local() -> Result<()>
 }
 
 #[test]
+fn desktop_clock_preferences_are_optional_and_profile_scoped() -> Result<()> {
+    let temp = tempdir()?;
+    let path = temp.path().join("app");
+    let mut store = Store::open(path.clone())?;
+    login(&mut store, "One");
+
+    let kind = "timer_preferences";
+    let mut prefs =
+        json!({"id":"prefs","sound":true,"showTimer":false,"showWatch":true,"volume":0.45});
+    store.save_record(kind, prefs.clone())?;
+
+    for key in ["desktopTimer", "desktopWatch"] {
+        let mut bad = prefs.clone();
+        bad[key] = json!("false");
+        assert!(store.save_record(kind, bad).is_err());
+    }
+
+    prefs["desktopTimer"] = json!(true);
+    prefs["desktopWatch"] = json!(false);
+    store.save_record(kind, prefs.clone())?;
+    call(&mut store, json!({"op":"logout"}))?;
+    drop(store);
+
+    let mut store = Store::open(path)?;
+    login(&mut store, "Two");
+    assert_eq!(store.list_records(kind)?, json!([]));
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "One");
+    assert_eq!(store.list_records(kind)?, json!([prefs]));
+    Ok(())
+}
+
+#[test]
 fn typing_texts_survive_restart_and_belong_to_one_profile() -> Result<()> {
     let temp = tempdir()?;
     let path = temp.path().join("app");
