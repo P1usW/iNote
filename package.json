@@ -29,8 +29,14 @@
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,ts,mts,cts,vue,css,html,json}\" && cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check"
   },
   "dependencies": {
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@fontsource-variable/inter": "^5.3.1",
     "@internationalized/date": "^3.12.4",
+    "@lezer/highlight": "^1.2.5",
     "@lucide/vue": "^1.89.0",
     "@milkdown/crepe": "7.25.0",
     "@milkdown/kit": "7.25.0",
@@ -41,6 +47,7 @@
     "@xyflow/vue": "^2.0.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "codemirror": "^6.0.2",
     "jsonc-parser": "^3.3.1",
     "mermaid": "^12.4.1",
     "node-sql-parser": "^5.4.0",

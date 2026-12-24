@@ -351,6 +351,9 @@ const ru = {
   italic: 'Курсив',
   strike: 'Зачёркнутый',
   inlineCode: 'Код',
+  searchCodeLanguage: 'Поиск языка…',
+  noCodeLanguage: 'Язык не найден',
+  plainText: 'Обычный текст',
   link: 'Ссылка',
   pasteLink: 'Вставьте ссылку…',
   loginTitle: 'Ваше рабочее пространство',
@@ -1079,6 +1082,9 @@ const en: typeof ru = {
   italic: 'Italic',
   strike: 'Strikethrough',
   inlineCode: 'Inline code',
+  searchCodeLanguage: 'Search languages…',
+  noCodeLanguage: 'No matching language',
+  plainText: 'Plain text',
   link: 'Link',
   pasteLink: 'Paste a link…',
   loginTitle: 'Your workspace',
@@ -1455,6 +1461,29 @@ export const i18n = createI18n({
   fallbackLocale: 'en',
   messages: { ru, en },
 })
+
+// CodeMirror looks up phrases by their English text.
+export const codeMirrorRu = {
+  Find: 'Найти',
+  Replace: 'Заменить',
+  next: 'Далее',
+  previous: 'Назад',
+  all: 'Все',
+  'match case': 'Учитывать регистр',
+  regexp: 'Регулярное выражение',
+  'by word': 'Слово целиком',
+  replace: 'Заменить',
+  'replace all': 'Заменить всё',
+  close: 'Закрыть',
+  'Go to line': 'Перейти к строке',
+  go: 'Перейти',
+  Completions: 'Подсказки',
+  'current match': 'Текущее совпадение',
+  'on line': 'в строке',
+  'replaced match on line $': 'Замена в строке $',
+  'replaced $ matches': 'Заменено совпадений — $',
+}
+
 const workspaceRu = {
   add: 'Добавить',
   save: 'Сохранить',

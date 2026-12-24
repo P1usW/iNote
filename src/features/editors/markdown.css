@@ -1,0 +1,223 @@
+.md-shell {
+  --md-padding: 28px clamp(24px, 5vw, 66px);
+  --md-mono: Consolas, 'Liberation Mono', monospace;
+  --md-keyword: #0000ff;
+  --md-type: #267f99;
+  --md-string: #a31515;
+  --md-number: #098658;
+  --md-comment: #008000;
+  --md-function: #795e26;
+  --md-variable: #001080;
+  --md-link: #0969da;
+  --md-code-background: #f6f8fa;
+  --md-selection: color-mix(in srgb, #6096dc 40%, var(--background));
+  min-width: 0;
+}
+.dark .md-shell {
+  --md-keyword: #569cd6;
+  --md-type: #4ec9b0;
+  --md-string: #ce9178;
+  --md-number: #b5cea8;
+  --md-comment: #6a9955;
+  --md-function: #dcdcaa;
+  --md-variable: #9cdcfe;
+  --md-link: #4daafc;
+  --md-code-background: #171717;
+}
+.markdown-source,
+.prose-host {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  width: 100%;
+}
+.prose-host .milkdown {
+  --crepe-font-default: 'Inter Variable', Inter, 'Segoe UI', sans-serif;
+  --crepe-font-title: var(--crepe-font-default);
+  --crepe-color-background: var(--background);
+  --crepe-color-on-background: var(--foreground);
+  --crepe-color-surface: var(--secondary);
+  --crepe-color-surface-low: var(--popover);
+  --crepe-color-on-surface: var(--foreground);
+  --crepe-color-on-surface-variant: var(--muted-foreground);
+  --crepe-color-primary: var(--md-link);
+  --crepe-color-secondary: var(--secondary);
+  --crepe-color-hover: var(--accent);
+  --crepe-color-outline: var(--muted-foreground);
+  --crepe-color-inline-code: var(--primary);
+  --crepe-color-inline-area: color-mix(in srgb, var(--foreground) 15%, var(--background));
+  --crepe-color-selected: var(--md-selection);
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+}
+.prose-host .milkdown .ProseMirror {
+  padding: var(--md-padding);
+  min-height: 240px;
+
+  :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1.2em 0 0.4em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+  & > :is(h1, h2, h3, h4, h5, h6):first-child {
+    margin-top: 0;
+  }
+  :is(h1, h2) {
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 {
+    font-size: 1.8em;
+  }
+  h2 {
+    font-size: 1.45em;
+  }
+  h3 {
+    font-size: 1.2em;
+  }
+  h4 {
+    font-size: 1.05em;
+  }
+  h5 {
+    font-size: 1em;
+  }
+  h6 {
+    font-size: 0.95em;
+    color: var(--muted-foreground);
+  }
+  a[href] {
+    color: var(--md-link);
+    text-underline-offset: 0.15em;
+    text-decoration: underline;
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  blockquote {
+    margin: 0.75em 0;
+    padding: 0.15em 1em;
+    background: color-mix(in srgb, var(--md-link) 6%, transparent);
+    border-radius: 3px;
+    &::before {
+      top: 0;
+      bottom: 0;
+      background: color-mix(in srgb, var(--md-link) 70%, transparent);
+    }
+  }
+  hr {
+    background-color: var(--border);
+    margin: 0.8em 0;
+  }
+  :is(ul, ol) {
+    margin: 0.4em 0;
+    & :is(ul, ol) {
+      margin: 0;
+    }
+  }
+  .milkdown-table-block {
+    margin: 1em 0;
+    :is(th, td) {
+      border-color: color-mix(in srgb, var(--foreground) 22%, var(--background));
+      padding: 4px 12px;
+    }
+    th {
+      background: var(--secondary);
+      font-weight: 600;
+    }
+    tr:nth-child(even) td {
+      background: color-mix(in srgb, var(--foreground) 4%, var(--background));
+    }
+  }
+}
+
+/* Crepe's code blocks and the Markdown source share the same CodeMirror theme. */
+.md-shell .cm-editor {
+  color: var(--foreground);
+  background: transparent;
+  &.cm-focused {
+    outline: none;
+  }
+  .cm-scroller {
+    font: 14px/1.5 var(--md-mono);
+  }
+  .cm-content {
+    caret-color: var(--foreground);
+  }
+  .cm-cursor {
+    border-left-color: var(--foreground);
+  }
+  .cm-selectionBackground,
+  &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+    background: var(--md-selection);
+  }
+  .cm-activeLine {
+    background: transparent;
+  }
+  &.cm-focused .cm-activeLine {
+    background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  }
+  .cm-tooltip {
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border-color: var(--border);
+  }
+}
+.markdown-source .cm-editor {
+  height: 100%;
+  .cm-scroller {
+    line-height: 1.75;
+  }
+  .cm-content {
+    padding: var(--md-padding);
+  }
+}
+.prose-host .milkdown .milkdown-code-block {
+  margin: 0.85em 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--md-code-background);
+  .cm-gutters {
+    display: none;
+  }
+  .milkdown-code-block-placeholder {
+    padding-top: 30px;
+    background: transparent;
+    code {
+      font: 14px/1.5 var(--md-mono);
+    }
+  }
+  .tools {
+    gap: 8px;
+    .language-button,
+    .tools-button-group .copy-button {
+      margin: 0;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted-foreground);
+      opacity: 1;
+      transition: none;
+      &:hover,
+      &:focus-visible {
+        color: var(--foreground);
+        background: var(--accent);
+      }
+    }
+    .language-button {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .list-wrapper {
+      border: 1px solid var(--border);
+      background: var(--popover);
+      color: var(--popover-foreground);
+    }
+    .language-list {
+      height: auto;
+      max-height: min(300px, 35vh);
+    }
+  }
+}
