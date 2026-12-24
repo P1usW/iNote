@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { report, run, notice } from '@/ui/feedback'
+import { playUiSound } from '@/ui/sounds'
 
 const { t, locale } = useI18n()
 const profile = active.value!
@@ -61,10 +62,22 @@ const formats = computed(() =>
 )
 const policy = ref<AgentPolicy>({ sections: {}, folders: {} })
 const grant = (): AgentGrant => ({ mode: 'none', delete: false, formats: [] })
+const folderGrant = (): AgentGrant => ({
+  ...grant(),
+  formats: Object.keys(documentKinds),
+})
+let commonRule: AgentGrant
+const folderOptions = computed(() =>
+  folders.value.map((f) => ({ value: f.uid, label: f.path })),
+)
 const roots = computed(() => [
   { value: '*', label: t('mcp.root') },
-  ...folders.value.map((f) => ({ value: f.uid, label: f.path })),
+  ...folderOptions.value,
 ])
+const allFolders = computed(() => !!policy.value.folders['*'])
+const selectedFolders = computed(() =>
+  Object.keys(policy.value.folders).filter((id) => id !== '*'),
+)
 const groups = computed(() => [
   {
     label: t('mcp.folders'),
@@ -174,23 +187,28 @@ function open(action: 'edit' | 'rotate' | 'revoke', connection?: AgentConnection
     policy.value.sections[key] ??= grant()
   }
 
-  chooseRoots(
-    connection
-      ? Object.keys(policy.value.folders).filter((id) =>
-          roots.value.some((o) => o.value === id),
-        )
-      : ['*'],
+  commonRule = policy.value.folders['*'] ?? folderGrant()
+  chooseFolders(
+    folderOptions.value.filter((o) => policy.value.folders[o.value]).map((o) => o.value),
   )
   step.value = action
 }
 
-function chooseRoots(keys: string[]) {
-  policy.value.folders = Object.fromEntries(
-    keys.map((id) => [
-      id,
-      policy.value.folders[id] ?? { ...grant(), formats: Object.keys(documentKinds) },
-    ]),
+function chooseFolders(keys: string[], all = allFolders.value) {
+  const rules = Object.fromEntries(
+    keys.map((id) => [id, policy.value.folders[id] ?? folderGrant()]),
   )
+
+  if (all) {
+    rules['*'] = commonRule
+  }
+
+  policy.value.folders = rules
+}
+
+function toggleAllFolders(enabled: boolean) {
+  chooseFolders(selectedFolders.value, enabled)
+  playUiSound(enabled ? 'toggleOn' : 'toggleOff')
 }
 
 function setMode(g: AgentGrant, mode: AgentGrant['mode']) {
@@ -202,7 +220,7 @@ function setMode(g: AgentGrant, mode: AgentGrant['mode']) {
 }
 
 function applyAll(mode: AgentGrant['mode']) {
-  chooseRoots(['*'])
+  chooseFolders([], true)
 
   for (const g of [
     ...Object.values(policy.value.sections),
@@ -434,27 +452,48 @@ async function copy() {
           </div>
           <p>{{ t('mcp.hint') }}</p>
           <div class="line">
-            {{ t('mcp.all') }}
+            <span>{{ t('mcp.all') }}</span>
             <AppSelect
               :options="options"
               :aria-label="t('mcp.all')"
               @change="applyAll($event as AgentGrant['mode'])"
             />
           </div>
-          <div class="line">
-            {{ t('mcp.folders') }}
-            <AppSelect
-              multiple
-              :aria-label="t('mcp.folders')"
-              :model-value="Object.keys(policy.folders)"
-              :options="roots"
-              @change="chooseRoots($event as string[])"
-            />
-          </div>
-          <p>{{ t('mcp.scope') }}</p>
         </template>
         <div v-for="group in groups" :key="group.label">
-          <strong>{{ group.label }}</strong>
+          <div class="line">
+            <strong>{{ group.label }}</strong>
+            <label v-if="group.folders && !reviewing" class="all-folders">
+              {{ t('mcp.commonRule') }}
+              <Switch
+                class="after:inset-x-0"
+                :model-value="allFolders"
+                @update:model-value="toggleAllFolders"
+              />
+            </label>
+          </div>
+          <div v-if="group.folders && !reviewing" class="folder-picker">
+            <div class="line">
+              <label for="agent-folders">
+                {{ t(allFolders ? 'mcp.overrides' : 'mcp.selectedFolders') }}
+              </label>
+              <AppSelect
+                id="agent-folders"
+                multiple
+                aria-describedby="agent-folders-hint"
+                :model-value="selectedFolders"
+                :options="folderOptions"
+                :disabled="!folderOptions.length"
+                :placeholder="
+                  t(folderOptions.length ? 'mcp.chooseFolders' : 'mcp.noFolders')
+                "
+                @change="chooseFolders($event)"
+              />
+            </div>
+            <p id="agent-folders-hint">
+              {{ t(allFolders ? 'mcp.scopeAll' : 'mcp.scope') }}
+            </p>
+          </div>
           <template v-for="row in group.rows" :key="row.key">
             <div
               v-if="!reviewing || group.folders || row.grant.mode !== 'none'"
@@ -466,7 +505,7 @@ async function copy() {
                   {{ t('mcp.' + row.grant.mode) }}
                   {{ row.grant.delete ? ' + ' + t('mcp.delete') : '' }}
                 </span>
-                <template v-else>
+                <div v-else class="grant-controls">
                   <AppSelect
                     :aria-label="row.label"
                     :model-value="row.grant.mode"
@@ -491,7 +530,7 @@ async function copy() {
                     />
                     {{ t('mcp.delete') }}
                   </label>
-                </template>
+                </div>
               </div>
               <div v-if="group.folders" class="line">
                 <span>{{ t('mcp.types') }}</span>
@@ -500,6 +539,7 @@ async function copy() {
                   v-else
                   v-model="row.grant.formats"
                   multiple
+                  :all-label="t('mcp.allTypes')"
                   :options="formats"
                   :aria-label="t('mcp.types')"
                 />
@@ -588,10 +628,32 @@ small {
   flex: 1;
   min-width: 96px;
 }
-.line :deep([data-slot='select-trigger']) {
+.line > :deep([data-slot='select-trigger']),
+.line > #agent-name,
+.grant-controls {
   min-width: 0;
-  max-width: min(100%, 290px);
+  width: min(100%, 320px);
   margin-inline-start: auto;
+}
+.grant-controls,
+.all-folders,
+.delete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.grant-controls :deep([data-slot='select-trigger']) {
+  flex: 1;
+}
+.all-folders {
+  font-size: 13px;
+  cursor: pointer;
+}
+.folder-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-block: 12px 4px;
 }
 .card,
 .empty {
@@ -633,12 +695,12 @@ small {
   font-size: 13px;
 }
 .delete {
+  gap: 5px;
   white-space: nowrap;
   font-size: 12px;
 }
 input[type='checkbox'] {
   accent-color: var(--primary);
-  vertical-align: middle;
 }
 code,
 textarea {

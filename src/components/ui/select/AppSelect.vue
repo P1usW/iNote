@@ -13,6 +13,8 @@ const props = defineProps<{
   disabled?: boolean
   required?: boolean
   multiple?: boolean
+  placeholder?: string
+  allLabel?: string
   cell?: boolean
   range?: boolean
 }>()
@@ -35,16 +37,19 @@ const selected = computed(() =>
     ? props.modelValue.map((v) => JSON.stringify(v))
     : JSON.stringify(props.modelValue),
 )
-const title = computed(() =>
-  items.value
-    .filter((item) =>
-      Array.isArray(selected.value)
-        ? selected.value.includes(item.key)
-        : selected.value === item.key,
-    )
-    .map((item) => item.label)
-    .join(', '),
-)
+const title = computed(() => {
+  const choices = items.value.filter((item) =>
+    Array.isArray(selected.value)
+      ? selected.value.includes(item.key)
+      : selected.value === item.key,
+  )
+
+  if (props.allLabel && choices.length && choices.length === items.value.length) {
+    return props.allLabel
+  }
+
+  return choices.map((item) => item.label).join(', ')
+})
 
 function sound(effect: 'menu' | 'select') {
   if (label.value?.closest('[data-ui-sounds]') && !label.value.closest('[data-quiet]')) {
@@ -111,12 +116,13 @@ function click(e: MouseEvent) {
       @pointerdown="press"
       @click="click"
     >
-      <span ref="label" class="truncate min-w-0">{{ title || '—' }}</span>
+      <span ref="label" class="truncate min-w-0">{{ title || placeholder || '—' }}</span>
     </SelectTrigger>
     <SelectContent
       v-if="prepared"
       position="popper"
       align="start"
+      :aria-multiselectable="multiple || undefined"
       :collision-padding="8"
       class="p-1"
     >
@@ -124,6 +130,7 @@ function click(e: MouseEvent) {
         v-for="item in items"
         :key="item.key"
         :value="item.key"
+        :checkbox="multiple && !cell"
         :disabled="item.disabled"
         :style="item.style"
       >

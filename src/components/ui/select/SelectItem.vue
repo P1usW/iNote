@@ -7,9 +7,11 @@ import { reactiveOmit } from '@vueuse/core'
 import { cn } from 'cn'
 import { SelectItem, SelectItemIndicator, SelectItemText, useForwardProps } from 'reka-ui'
 
-const props = defineProps<SelectItemProps & { class?: HTMLAttributes['class'] }>()
+const props = defineProps<
+  SelectItemProps & { class?: HTMLAttributes['class']; checkbox?: boolean }
+>()
 
-const delegatedProps = reactiveOmit(props, 'class')
+const delegatedProps = reactiveOmit(props, 'class', 'checkbox')
 
 const forwardedProps = useForwardProps(delegatedProps)
 </script>
@@ -27,6 +29,7 @@ const forwardedProps = useForwardProps(delegatedProps)
   >
     <span
       class="pointer-events-none absolute right-2 flex size-4 items-center justify-center"
+      :class="{ 'rounded-sm border border-muted-foreground/60': checkbox }"
     >
       <SelectItemIndicator>
         <slot name="indicator-icon">

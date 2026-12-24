@@ -698,6 +698,9 @@ h2 {
   --crepe-color-surface: var(--secondary);
   --crepe-color-on-surface: var(--foreground);
   --crepe-color-outline: var(--muted-foreground);
+  --crepe-color-inline-code: var(--primary);
+  --crepe-color-inline-area: color-mix(in srgb, var(--foreground) 15%, var(--background));
+  --crepe-color-selected: color-mix(in srgb, #6096dc 40%, var(--background));
   min-height: 100%;
   background: var(--background);
   color: var(--foreground);
