@@ -17,6 +17,7 @@ import { playUiSound } from '@/ui/sounds'
 import license from '../../../LICENSE?raw'
 import AgentSettings from './AgentSettings.vue'
 import UpdateSetting from './UpdateSetting.vue'
+import AutostartSetting from './AutostartSetting.vue'
 
 const [licenseTitle, ...licenseParagraphs] = license.trim().split(/\r?\n\r?\n/)
 const props = defineProps<{ settings: Settings; login?: string }>()
@@ -114,6 +115,7 @@ function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMR
             @update:model-value="set('uiSounds', $event)"
           />
         </div>
+        <AutostartSetting />
         <UpdateSetting
           :auto-check="settings.autoCheckUpdates"
           @update:auto-check="set('autoCheckUpdates', $event)"

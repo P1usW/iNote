@@ -50,7 +50,7 @@ fn template(kind: &str) -> Result<Value> {
         "language_decks" => json!({"name":"","from":"","to":""}),
         "language_cards" => json!({"parent":"","front":"","back":""}),
         "timer_preferences" => {
-            json!({"sound":true,"showTimer":true,"showWatch":true,"volume":0.45})
+            json!({"sound":true,"showTimer":true,"showWatch":true,"desktopTimer":true,"desktopWatch":true,"volume":0.45})
         }
         "today_preferences" => {
             json!({"auto":true,"order":["calendar","timeTracking","timer","recent","diary","finance","library","cards","typing"],"enabled":["calendar","timeTracking","timer","recent","diary"]})

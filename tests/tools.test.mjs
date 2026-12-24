@@ -19,7 +19,14 @@ import {
   cents,
   totals,
 } from '../src/features/tools/lifeModel.ts'
-import { elapsed, displayTime } from '../src/features/tools/clockModel.ts'
+import {
+  acceptsAction,
+  counter,
+  desktopRows,
+  elapsed,
+  displayTime,
+  rowTime,
+} from '../src/features/tools/clockModel.ts'
 
 test('all unit pairs round-trip, SI and IEC prefixes differ', () => {
   for (const [kind, factors] of Object.entries(units)) {
@@ -69,6 +76,53 @@ test('clock includes suspended time and excludes pauses', () => {
   assert.equal(displayTime(3599999, true), '00:59:59.99')
   assert.equal(displayTime(-500), '00:00:00')
 })
+test('desktop clocks default on for older profiles and ignore internal mini widget settings', () => {
+  const clocks = { countdown: counter(), watch: counter() }
+  const prefs = { showTimer: false, showWatch: false }
+  const rows = () => desktopRows(clocks, prefs, 10000, false)
+
+  assert.deepEqual(rows(), [])
+  clocks.countdown.started = 100
+  clocks.watch.elapsed = 5000
+  assert.deepEqual(
+    rows().map((row) => row.mode),
+    ['countdown', 'watch'],
+  )
+  assert.equal(rowTime(rows()[0], 5100), 5000)
+  assert.equal(rowTime(rows()[0], 90100), 0)
+  assert.equal(rowTime(rows()[1], 90100), 5000)
+  prefs.desktopTimer = false
+  assert.deepEqual(
+    rows().map((row) => row.mode),
+    ['watch'],
+  )
+  prefs.desktopWatch = false
+  assert.deepEqual(rows(), [])
+  prefs.desktopTimer = true
+  assert.deepEqual(
+    rows().map((row) => row.mode),
+    ['countdown'],
+  )
+})
+
+test('widget commands only affect the displayed clock in the current revision', () => {
+  const clocks = { countdown: { started: 100, elapsed: 0 }, watch: counter() }
+  const snapshot = { revision: 3, rows: desktopRows(clocks, {}, 2000, false) }
+  const command = { revision: 3, mode: 'countdown', action: 'pause' }
+
+  assert.equal(acceptsAction(snapshot, command), true)
+  assert.equal(acceptsAction(null, command), false)
+  assert.equal(acceptsAction(snapshot, { ...command, revision: 1 }), false)
+  assert.equal(acceptsAction(snapshot, { ...command, mode: 'watch' }), false)
+  assert.equal(acceptsAction(snapshot, { ...command, action: 'resume' }), false)
+  clocks.countdown = { started: null, elapsed: 2000 }
+  snapshot.rows = desktopRows(clocks, {}, 2000, true)
+  assert.equal(acceptsAction(snapshot, command), false)
+  assert.equal(acceptsAction(snapshot, { ...command, action: 'expire' }), false)
+  assert.equal(acceptsAction(snapshot, { ...command, action: 'repeat' }), true)
+  assert.equal(acceptsAction(snapshot, { ...command, action: 'reset' }), true)
+})
+
 test('encodings keep UTF-8 data and reject invalid bytes', () => {
   for (const t of ['HEX', 'URL', 'Base64', 'Base64URL', 'Unicode']) {
     const s = '🌿 Привет & café'

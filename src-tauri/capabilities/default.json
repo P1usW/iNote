@@ -3,6 +3,13 @@
   "description": "iNote main window",
   "windows": ["main"],
   "permissions": [
+    "allow-workspace",
+    "allow-save-export",
+    "allow-open-link",
+    "allow-send-http",
+    "allow-cancel-http",
+    "allow-sync-widget",
+    "allow-autostart",
     "core:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-destroy",

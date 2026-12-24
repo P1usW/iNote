@@ -151,6 +151,9 @@ fn validate(kind: &str, row: &Value) -> Result<()> {
                 && ["sound", "showTimer", "showWatch"]
                     .iter()
                     .all(|k| row[*k].is_boolean())
+                && ["desktopTimer", "desktopWatch"]
+                    .iter()
+                    .all(|key| row.get(key).is_none_or(Value::is_boolean))
         }
         "diary_entries" => {
             date("id") && row["body"].is_string() && row["mood"].as_u64().is_some_and(|n| n <= 5)

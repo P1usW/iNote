@@ -11,6 +11,8 @@ const initial = () => ({
   id: 'prefs',
   showTimer: true,
   showWatch: true,
+  desktopTimer: true,
+  desktopWatch: true,
   sound: true,
   volume: 0.45,
 })
@@ -63,7 +65,7 @@ export async function playMelody() {
   }
 }
 
-function tick() {
+export function tick() {
   now.value = Date.now()
 
   if (clocks.countdown.started !== null && !remaining.value) {
@@ -87,9 +89,16 @@ export function reset(mode: Mode) {
 }
 
 export function toggle(mode: Mode) {
+  const finished = done.value
+
   tick()
 
   if (mode === 'countdown' && done.value) {
+    // A pause that arrived exactly at the deadline must not repeat the timer.
+    if (!finished) {
+      return
+    }
+
     reset(mode)
   }
 

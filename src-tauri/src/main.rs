@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod autostart;
+mod desktop_widget;
 mod http;
 use inote_core::{files, store};
 mod window_state;
@@ -127,13 +129,19 @@ fn main() -> anyhow::Result<()> {
             .into());
     }
 
+    let autostart = std::env::args_os().skip(1).any(|arg| arg == autostart::ARG);
+
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if !args.iter().skip(1).any(|arg| arg == autostart::ARG) {
+                window_state::restore_main(app);
             }
         }))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(autostart::ARG)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -142,6 +150,11 @@ fn main() -> anyhow::Result<()> {
             workspace,
             save_export,
             open_link,
+            autostart::autostart,
+            desktop_widget::sync_widget,
+            desktop_widget::widget_ready,
+            desktop_widget::widget_rendered,
+            desktop_widget::widget_action,
             http::send_http,
             http::cancel_http
         ])
@@ -149,6 +162,7 @@ fn main() -> anyhow::Result<()> {
 
     let directory = app.path().app_local_data_dir()?;
     let window_path = directory.join("window.json");
+    app.manage(desktop_widget::Widget::load(directory.join("widget.json")));
     let mut store = Store::open(directory)?;
     let active = store.active_profile().ok().map(str::to_owned);
     store.run(
@@ -160,6 +174,6 @@ fn main() -> anyhow::Result<()> {
     )?;
     app.manage(Arc::new(Mutex::new(store)));
 
-    app.run(window_state::track(window_path));
+    app.run(window_state::track(window_path, autostart));
     Ok(())
 }
