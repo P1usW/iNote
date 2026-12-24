@@ -12,6 +12,8 @@ The **Today** page opens at sign-in, including automatic sign-in. Reopen it from
 
 ### Documents
 
+Markdown notes highlight code offline in both **Document** and **Source** modes. Type a language such as `rust`, `py` or `ts` after the opening triple backticks, or select it above the block in Document mode. Use **Copy** to copy just the code. Blocks without a language stay in plain text.
+
 Use **Create** in a folder to add any of these documents.
 
 | Document | Getting started |

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
+import { defineAsyncComponent, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { EditorState } from '@codemirror/state'
 import { CrepeBuilder } from '@milkdown/crepe/builder'
+import { codeMirror } from '@milkdown/crepe/feature/code-mirror'
 import { placeholder } from '@milkdown/crepe/feature/placeholder'
 import { listItem } from '@milkdown/crepe/feature/list-item'
 import { table } from '@milkdown/crepe/feature/table'
@@ -14,15 +16,21 @@ import '@milkdown/crepe/theme/common/reset.css'
 import '@milkdown/crepe/theme/common/list-item.css'
 import '@milkdown/crepe/theme/common/table.css'
 import '@milkdown/crepe/theme/common/placeholder.css'
+import '@milkdown/crepe/theme/common/code-mirror.css'
 import '@milkdown/crepe/theme/classic.css'
+import './markdown.css'
 import { Code2, Text } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { openLink } from '@/api'
+import { codeMirrorRu } from '@/i18n'
 import { markdownLinks } from './markdownLinks'
+import { markdownBlocks } from './markdownBlocks'
+import { codeLanguages, languageLabel, markdownHighlighting } from './markdownCode'
 
+const MarkdownSource = defineAsyncComponent(() => import('./MarkdownSource.vue'))
 const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [text: string]; error: [message: string] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const visual = ref(true)
 const host = ref<HTMLElement>()
 const source = ref(props.initial)
@@ -36,6 +44,11 @@ function read() {
 }
 
 defineExpose({ read })
+
+function changeSource(text: string) {
+  source.value = text
+  emit('change', text)
+}
 
 async function mountEditor() {
   const gen = ++generation
@@ -54,6 +67,15 @@ async function mountEditor() {
     .addFeature(placeholder, { text: t('write'), mode: 'doc' })
     .addFeature(listItem)
     .addFeature(table)
+    .addFeature(codeMirror, {
+      languages: codeLanguages,
+      theme: markdownHighlighting,
+      extensions: locale.value === 'ru' ? [EditorState.phrases.of(codeMirrorRu)] : [],
+      copyText: t('copy'),
+      searchPlaceholder: t('searchCodeLanguage'),
+      noResultText: t('noCodeLanguage'),
+      renderLanguage: (name) => (name === 'text' ? t('plainText') : languageLabel(name)),
+    })
     .addFeature(linkTooltip, { inputPlaceholder: t('pasteLink') })
     .addFeature(toolbar, {
       boldLabel: t('bold'),
@@ -63,7 +85,7 @@ async function mountEditor() {
       linkLabel: t('link'),
     })
 
-  instance.editor.use(
+  instance.editor.use(markdownBlocks).use(
     markdownLinks((href) => {
       openLink(href).catch(() => emit('error', t('errors.openLink')))
     }),
@@ -89,7 +111,7 @@ async function mountEditor() {
 
     ready = true
   } catch (e) {
-    if (!disposed) {
+    if (!disposed && gen === generation) {
       visual.value = false
       emit('error', String(e))
     }
@@ -147,13 +169,6 @@ onBeforeUnmount(() => {
       </Button>
     </div>
     <div v-if="visual" ref="host" class="prose-host"></div>
-    <textarea
-      v-else
-      v-model="source"
-      class="markdown-source"
-      :aria-label="t('source')"
-      spellcheck="false"
-      @input="emit('change', ($event.target as HTMLTextAreaElement).value)"
-    />
+    <MarkdownSource v-else :initial="source" @change="changeSource" />
   </div>
 </template>
