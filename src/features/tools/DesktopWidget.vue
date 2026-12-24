@@ -191,6 +191,9 @@ function control(row: DesktopRow) {
   user-select: none;
 }
 main {
+  /* A hidden GTK webview may have no width yet, but its height is measured before showing. */
+  box-sizing: border-box;
+  width: 312px;
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--card-foreground);

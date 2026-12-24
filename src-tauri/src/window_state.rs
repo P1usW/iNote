@@ -109,6 +109,27 @@ fn show_minimized(window: &WebviewWindow) -> tauri::Result<()> {
     }
 }
 
+// GTK reports minimization separately from focus, and tao does not forward that event.
+#[cfg(target_os = "linux")]
+fn watch_minimized(window: &WebviewWindow) -> tauri::Result<()> {
+    use gtk::{gdk::WindowState, glib::Propagation, prelude::*};
+
+    let app = window.app_handle().clone();
+
+    window
+        .gtk_window()?
+        .connect_window_state_event(move |_, event| {
+            if event.changed_mask().contains(WindowState::ICONIFIED) {
+                let minimized = event.new_window_state().contains(WindowState::ICONIFIED);
+                desktop_widget::set_minimized(&app, minimized);
+            }
+
+            Propagation::Proceed
+        });
+
+    Ok(())
+}
+
 pub fn track(path: PathBuf, autostart: bool) -> impl FnMut(&AppHandle, RunEvent) {
     let mut state = Placement::default();
     let mut changed = false;
@@ -118,6 +139,11 @@ pub fn track(path: PathBuf, autostart: bool) -> impl FnMut(&AppHandle, RunEvent)
     move |app, event| match event {
         RunEvent::Ready => {
             let window = app.get_webview_window("main").expect("missing main window");
+
+            #[cfg(target_os = "linux")]
+            if let Err(error) = watch_minimized(&window) {
+                eprintln!("Failed to watch the main window state: {error}");
+            }
 
             if let Some(saved) = Placement::load(&path) {
                 state = saved;
