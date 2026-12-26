@@ -37,7 +37,7 @@ fn check_range(start: &str, end: &str, all_day: bool) -> Result<()> {
     Ok(())
 }
 
-fn validate_avatar(avatar: &str) -> Result<()> {
+pub(super) fn validate_avatar(avatar: &str) -> Result<()> {
     ensure!(avatar.len() <= 512 * 1024, "invalidAvatar");
     let bytes = BASE64_STANDARD.decode(avatar)?;
     let mut reader = png::Decoder::new(Cursor::new(bytes)).read_info()?;
@@ -144,6 +144,13 @@ impl Store {
         order: &[String],
         favorites: &[String],
     ) -> Result<Value> {
+        let tx = self.db.unchecked_transaction()?;
+        self.write_layout(order, favorites)?;
+        tx.commit()?;
+        self.snapshot()
+    }
+
+    pub(super) fn write_layout(&self, order: &[String], favorites: &[String]) -> Result<()> {
         let profile = self.active_profile()?.to_owned();
         ensure!(
             order.len() == TOOLS.len()
@@ -159,7 +166,7 @@ impl Store {
             "unknownTool"
         );
 
-        let tx = self.db.transaction()?;
+        let tx = &self.db;
         tx.execute("DELETE FROM tool_order WHERE profile=?", [&profile])?;
         tx.execute("DELETE FROM favorite_tools WHERE profile=?", [&profile])?;
 
@@ -178,8 +185,7 @@ impl Store {
             }
         }
 
-        tx.commit()?;
-        self.snapshot()
+        Ok(())
     }
 
     pub(super) fn set_tool_favorite(&mut self, tool: &str, favorite: bool) -> Result<Value> {
@@ -222,6 +228,13 @@ impl Store {
     }
 
     pub(super) fn save_event(&self, id: Option<String>, event: EventInput) -> Result<Value> {
+        let update = id.is_some();
+        let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        self.write_event(&id, event, update)?;
+        Ok(json!(id))
+    }
+
+    pub(super) fn write_event(&self, id: &str, event: EventInput, update: bool) -> Result<()> {
         let profile = self.active_profile()?;
         let title = event.title.trim();
         ensure!(
@@ -236,14 +249,13 @@ impl Store {
         );
         check_range(&event.start, &event.end, event.all_day)?;
 
-        let sql = if id.is_some() {
+        let sql = if update {
             "UPDATE calendar_events SET title=?,description=?,start=?,end=?,all_day=?,color=?
              WHERE profile=? AND id=?"
         } else {
             "INSERT INTO calendar_events(title,description,start,end,all_day,color,profile,id)
              VALUES(?,?,?,?,?,?,?,?)"
         };
-        let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
         let count = self.db.execute(
             sql,
             params![
@@ -259,7 +271,7 @@ impl Store {
         )?;
         ensure!(count == 1, "missingEvent");
 
-        Ok(json!(id))
+        Ok(())
     }
 
     pub(super) fn delete_event(&self, id: &str) -> Result<Value> {

@@ -1,0 +1,330 @@
+use super::super::transfer::ProfileData;
+use super::*;
+
+fn copy(data: &Value) -> Result<ProfileData> {
+    Ok(serde_json::from_value(data.clone())?)
+}
+
+#[test]
+fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()> {
+    let temp = tempdir()?;
+    let mut source = Store::open(temp.path().join("a"))?;
+    let id = login(&mut source, "Иван");
+    populate(&mut source);
+    call(
+        &mut source,
+        json!({"op":"createFolder","parent":"Empty","name":"Nested"}),
+    )?;
+    for name in [
+        "File.mmd",
+        "File.table.json",
+        "File.erd.json",
+        "File.canvas.json",
+        "File.gantt.json",
+        "File.mind.json",
+        "File.slides.json",
+    ] {
+        call(
+            &mut source,
+            json!({"op":"createDocument","folder":"Проект","name":name}),
+        )?;
+    }
+    let uid: String = source.db.query_row(
+        "SELECT uid FROM items WHERE profile=? AND name='A.md'",
+        [&id],
+        |r| r.get(0),
+    )?;
+    let canvas = json!({"version":1,"objects":[{"id":"a","kind":"file","link":uid,
+        "x":1,"y":1,"width":200,"height":120,"size":12,"stroke":"#222222","fill":"#ffffff",
+        "text":"","group":"","angle":0,"src":"","bold":false}]});
+    call(
+        &mut source,
+        json!({"op":"save","folder":"Проект","name":"File.canvas.json","content":canvas.to_string()}),
+    )?;
+    call(
+        &mut source,
+        json!({"op":"setFolderPinned","folder":"Проект","pinned":true}),
+    )?;
+    call(
+        &mut source,
+        json!({"op":"setFolderPreferences","folder":"Проект","preferences":{"sort":"name","view":"list"}}),
+    )?;
+    call(
+        &mut source,
+        json!({"op":"setToolFavorite","tool":"diary","favorite":true}),
+    )?;
+    call(
+        &mut source,
+        json!({"op":"setAvatar","avatar":avatar_data()?}),
+    )?;
+    call(
+        &mut source,
+        json!({"op":"createCalendarEvent","event":test_event()}),
+    )?;
+    for (kind, row) in [
+        (
+            "timer_preferences",
+            json!({"id":"prefs","volume":0.5,"sound":true,"showTimer":false,"showWatch":true,"desktopTimer":false}),
+        ),
+        (
+            "today_preferences",
+            json!({"id":"prefs","auto":false,"enabled":["calendar"],"order":[
+                "calendar","timeTracking","timer","recent","diary","finance","library","cards","typing"
+            ]}),
+        ),
+        (
+            "library_items",
+            json!({"id":"book","kind":"book","name":"Book","status":"current","rating":5,"progress":6,"total":138,"season":0}),
+        ),
+        (
+            "typing_texts",
+            json!({"id":"text","name":"Title","body":"hello","lang":"en"}),
+        ),
+        (
+            "typing_preferences",
+            json!({"id":"prefs","lang":"en","mode":"custom","keys":true,"textEn":"text","count":25,"length":60}),
+        ),
+        (
+            "typing_results",
+            json!({"id":"res","at":1200,"speed":15,"accuracy":99,"seconds":35,"errors":{},"lang":"en"}),
+        ),
+        (
+            "contacts",
+            json!({"id":"c","name":"Аня","birthday":"1990-02-01"}),
+        ),
+        ("finance_categories", json!({"id":"food","name":"Food"})),
+        ("http_collections", json!({"id":"api","name":"API"})),
+        (
+            "http_requests",
+            json!({"id":"get","parent":"api","name":"list","url":"{{baseUrl}}","params":[],"fields":[],"headers":[]}),
+        ),
+        (
+            "time_projects",
+            json!({"id":"p","name":"Project","color":"#6699ff","archived":false}),
+        ),
+        (
+            "time_entries",
+            json!({"id":"t","parent":"p","start":1000,"end":null,"notes":"running"}),
+        ),
+        (
+            "diary_entries",
+            json!({"id":"2026-01-03","body":"diary","mood":1}),
+        ),
+        (
+            "language_decks",
+            json!({"id":"deck","name":"Russian","from":"ru","to":"en"}),
+        ),
+        (
+            "language_cards",
+            json!({"id":"card","parent":"deck","front":"привет","back":"hello"}),
+        ),
+        (
+            "finance_settings",
+            json!({"id":"settings","opening":10,"currency":"EUR"}),
+        ),
+        (
+            "finance_transactions",
+            json!({"id":"tx","category":"food","cents":-21,"date":"2026-12-01"}),
+        ),
+        ("http_environments", json!({"id":"dev","name":"env"})),
+        (
+            "http_variables",
+            json!({"id":"token","parent":"dev","name":"token","secret":true,"value":""}),
+        ),
+    ] {
+        call(
+            &mut source,
+            json!({"op":"saveRecord","kind":kind,"row":row}),
+        )?;
+    }
+    source
+        .db
+        .execute("UPDATE mcp_state SET enabled=1 WHERE profile=?", [&id])?;
+    let (data, local) = source.export_profile(&id, 9)?;
+    assert!(local.tracking);
+    let json = serde_json::to_value(&data)?;
+    assert_eq!(
+        json["records"].as_object().unwrap().len(),
+        records::TABLES.len()
+    );
+    assert_eq!(json["items"].as_array().unwrap().len(), 13);
+    for &(kind, _) in records::TABLES {
+        assert!(json["records"][kind][0]["id"].is_string(), "{kind}");
+    }
+    assert!(json["records"]["time_entries"][0]["end"].as_i64().unwrap() > 1000);
+    assert!(source.list_records("active_time")?[0]["end"].is_null());
+    assert!(!json.to_string().contains("mcp_state"));
+    let blocked = source.import_profile(Some(&id), copy(&json)?, None, local.revision, 9, "a1");
+    assert_eq!(blocked.unwrap_err().to_string(), "tracking");
+    assert!(source.list_records("active_time")?[0]["end"].is_null());
+
+    let mut target = Store::open(temp.path().join("b"))?;
+    let other = login(&mut target, "Other");
+    populate(&mut target);
+    let before = serde_json::to_value(target.export_profile(&other, 9)?.0)?;
+    call(&mut target, json!({"op":"logout"}))?;
+    target.import_profile(None, data, None, None, 9, "a1")?;
+    assert_eq!(login(&mut target, "Иван"), id);
+    let restored_uid: String = target.db.query_row(
+        "SELECT uid FROM items WHERE profile=? AND name='A.md'",
+        [&id],
+        |r| r.get(0),
+    )?;
+    let canvas: Value = serde_json::from_slice(&fs::read(
+        target.directory.join(&id).join("Проект/File.canvas.json"),
+    )?)?;
+    assert_eq!(canvas["objects"][0]["link"], restored_uid);
+    let (restored, local) = target.export_profile(&id, 9)?;
+    assert_eq!(serde_json::to_value(restored)?, json);
+    assert!(!local.tracking && !local.possibly_changed);
+    assert_eq!(local.base.as_deref(), Some("a1"));
+    assert!(target.export_profile(&other, 9).is_err());
+    let root = target.directory.join(&id);
+    fs::write(root.join("Проект/unmanaged.bin"), b"keep")?;
+    fs::write(root.join("Проект/.private"), b"keep")?;
+    call(
+        &mut target,
+        json!({"op":"save","folder":"Проект","name":"A.md","content":"new"}),
+    )?;
+    assert!(target
+        .import_profile(Some(&id), copy(&json)?, None, local.revision, 9, "b")
+        .is_err());
+    let dirty = target.transfer_state(Some(&id), &id, 9)?;
+    assert!(dirty.possibly_changed);
+    target
+        .db
+        .execute("UPDATE mcp_state SET enabled=1 WHERE profile=?", [&id])?;
+    target.import_profile(Some(&id), copy(&json)?, None, dirty.revision, 9, "b")?;
+    let enabled: bool = target.db.query_row(
+        "SELECT enabled FROM mcp_state WHERE profile=?",
+        [&id],
+        |r| r.get(0),
+    )?;
+    assert!(!enabled);
+    assert_eq!(fs::read(root.join("Проект/unmanaged.bin"))?, b"keep");
+    assert_eq!(fs::read(root.join("Проект/.private"))?, b"keep");
+    assert_eq!(fs::read_to_string(root.join("Проект/A.md"))?, "# Ёж\r\n");
+    assert!(!fs::read_dir(&target.directory)?
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().starts_with('.')));
+    call(&mut target, json!({"op":"logout"}))?;
+    login(&mut target, "Other");
+    assert_eq!(
+        serde_json::to_value(target.export_profile(&other, 9)?.0)?,
+        before
+    );
+    Ok(())
+}
+
+#[test]
+fn malformed_or_stale_import_never_replaces_files_or_records() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("one"))?;
+    let id = login(&mut store, "A");
+    populate(&mut store);
+    let (data, local) = store.export_profile(&id, 1)?;
+    let baseline = serde_json::to_value(data)?;
+    let mut invalid = baseline.clone();
+    invalid["items"][0]["path"] = json!("../out");
+    assert!(store
+        .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
+        .is_err());
+    invalid = baseline.clone();
+    invalid["records"]["http_variables"] =
+        json!([{"id":"x","parent":"missing","name":"bad","secret":true,"value":"forbidden"}]);
+    assert!(store
+        .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
+        .is_err());
+    assert_eq!(
+        serde_json::to_value(store.export_profile(&id, 1)?.0)?,
+        baseline
+    );
+    assert!(!store.directory.join("out").exists());
+    assert!(store.transfer_state(Some(&id), &id, 1)?.base.is_none());
+    store.bump(&id, true)?;
+    assert!(store
+        .import_profile(Some(&id), copy(&baseline)?, None, local.revision, 1, "x")
+        .is_err());
+    call(&mut store, json!({"op":"logout"}))?;
+    assert!(store
+        .import_profile(Some(&id), copy(&baseline)?, None, local.revision, 1, "x")
+        .is_err());
+
+    let mut new = Store::open(temp.path().join("two"))?;
+    let other = login(&mut new, "a");
+    assert!(new
+        .import_profile(Some(&other), copy(&baseline)?, None, None, 1, "x")
+        .is_err());
+    new.import_profile(Some(&other), copy(&baseline)?, Some("copy"), None, 1, "x")?;
+    assert_eq!(new.active_profile()?, other);
+    Ok(())
+}
+
+#[test]
+fn full_database_rolls_back_import_and_allows_retry() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().to_owned())?;
+    let id = login(&mut store, "A");
+    populate(&mut store);
+    let (data, local) = store.export_profile(&id, 1)?;
+    let baseline = serde_json::to_value(data)?;
+    let mut large = baseline.clone();
+    large["records"]["diary_entries"] = json!([{
+        "id":"2026-03-05", "mood":1, "body":"a".repeat(512 * 1024)
+    }]);
+
+    // Restrict only this temporary SQLite database. No real disk is filled.
+    let pages: u32 = store
+        .db
+        .query_row("PRAGMA page_count", [], |row| row.get(0))?;
+    store
+        .db
+        .execute_batch(&format!("PRAGMA max_page_count={pages}"))?;
+    let outcome = store.import_profile(Some(&id), copy(&large)?, None, local.revision, 1, "new");
+    let error = outcome.unwrap_err().downcast::<rusqlite::Error>()?;
+    assert_eq!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DiskFull)
+    );
+    drop(store);
+
+    let mut store = Store::open(temp.path().to_owned())?;
+    assert_eq!(login(&mut store, "A"), id);
+    let (data, state) = store.export_profile(&id, 1)?;
+    assert_eq!(serde_json::to_value(data)?, baseline);
+    assert!(state.base.is_none());
+    store.import_profile(Some(&id), copy(&large)?, None, state.revision, 1, "new")?;
+    assert_eq!(
+        serde_json::to_value(store.export_profile(&id, 1)?.0)?,
+        large
+    );
+    Ok(())
+}
+
+#[test]
+fn interrupted_publication_follows_sqlite_commit_on_restart() -> Result<()> {
+    for committed in [false, true] {
+        let temp = tempdir()?;
+        let mut store = Store::open(temp.path().to_owned())?;
+        let id = login(&mut store, "A");
+        let root = store.directory.join(&id);
+        let stage = files::stage(&root)?.keep();
+        let name = stage.file_name().unwrap().to_string_lossy();
+        store.db.execute(
+            "INSERT INTO sync_import VALUES(1,?,?,1,?)",
+            params![id, name, committed],
+        )?;
+        fs::write(root.join("note"), "old")?;
+        fs::rename(&root, stage.join("old"))?;
+        fs::create_dir(&root)?;
+        fs::write(root.join("note"), "new")?;
+        drop(store);
+        let _reopened = Store::open(temp.path().to_owned())?;
+        assert_eq!(
+            fs::read_to_string(root.join("note"))?,
+            if committed { "new" } else { "old" }
+        );
+        assert!(!stage.exists());
+    }
+    Ok(())
+}

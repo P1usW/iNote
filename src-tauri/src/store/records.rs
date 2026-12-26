@@ -56,7 +56,7 @@ pub(super) fn table(kind: &str) -> Result<&'static str> {
         .ok_or_else(|| anyhow::anyhow!("unknownTool"))
 }
 
-fn validate(kind: &str, row: &Value) -> Result<()> {
+pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
     let text = |key: &str| row[key].as_str().unwrap_or("").trim();
     let date = |key: &str| {
         let raw = row[key].as_str().unwrap_or("");

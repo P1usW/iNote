@@ -190,7 +190,7 @@ pub fn import(catalog: &Catalog<'_>, path: &Path) -> Result<()> {
     files::replace(root, staged)
 }
 
-fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         files::checked(&entry.path())?;

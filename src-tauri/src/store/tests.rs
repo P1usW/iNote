@@ -3,6 +3,8 @@ use std::io::Write;
 use tempfile::tempdir;
 use zip::{write::SimpleFileOptions, ZipWriter};
 
+mod transfer;
+
 fn call(store: &mut Store, input: Value) -> Result<Value> {
     let active = store.active.clone();
     store.run(active.as_deref(), serde_json::from_value(input)?, None)

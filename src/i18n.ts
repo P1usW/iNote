@@ -2,6 +2,106 @@ import { createI18n } from 'vue-i18n'
 import { computed } from 'vue'
 
 const ru = {
+  sync: {
+    title: 'Синхронизация',
+    intro:
+      'Переносите профили между устройствами через личный приватный репозиторий. Передача данных запускается вручную.',
+    working: 'Подождите, выполняется операция…',
+    temporary:
+      'Системное хранилище недоступно. После перезапуска потребуется повторный вход.',
+    connect: 'Подключить GitHub',
+    disconnect: 'Отключить GitHub',
+    disconnectHint:
+      'Удалить сохранённые данные подключения с этого устройства? Локальные профили и репозиторий останутся на месте.',
+    confirm: 'Подтвердите вход в браузере',
+    codeHint:
+      'Введите этот код только на странице github.com/login/device. Проверьте имя приложения перед подтверждением.',
+    configuration:
+      'В этой сборке подключение GitHub не настроено. Все локальные функции доступны.',
+    connectHint:
+      'Откроется GitHub. Введите там одноразовый код из iNote и подтвердите вход.',
+    firstInstall:
+      'Установите приложение iNote в личном аккаунте GitHub. Когда вы вернётесь в iNote, мы проверим доступ.',
+    versions: 'Версии профилей',
+    checked: 'Последняя проверка {date}',
+    checkHint: 'Проверяем при входе и открытии этой вкладки.',
+    check: 'Проверить сейчас',
+    repo: 'Приватный репозиторий',
+    installHint:
+      'Установите GitHub App в личном аккаунте. Если inote-data уже существует, разрешите приложению доступ к нему и повторите проверку.',
+    install: 'Настроить доступ',
+    create: 'Создать inote-data',
+    createHint:
+      'Создать приватный репозиторий {login}/inote-data? Профили будут отправлены только после команды экспорта.',
+    protect: 'Защита хранилища',
+    unlock: 'Разблокировать',
+    passwordHint:
+      'Задайте отдельный пароль от 10 символов для всех профилей в этом репозитории. Данные шифруются на устройстве до отправки.',
+    unlockHint:
+      'Введите пароль синхронизации или ключ восстановления от этого репозитория.',
+    password: 'Пароль синхронизации',
+    key: 'Ключ восстановления',
+    saveKey:
+      'Сохраните ключ отдельно от GitHub. Любой, у кого есть этот ключ и доступ к репозиторию, может открыть все профили. Без пароля и ключа на новом устройстве данные восстановить не удастся.',
+    generate: 'Получить ключ восстановления',
+    saved: 'Ключ сохранён, продолжить',
+    usePassword: 'Ввести пароль',
+    useKey: 'Ввести ключ',
+    profiles: 'Зашифрованные профили',
+    choose: 'Выберите профиль для импорта.',
+    active: 'Для экспорта выбран профиль «{name}».',
+    empty: 'Пока нет опубликованных профилей.',
+    export: 'Экспортировать',
+    import: 'Импортировать',
+    publishTitle: 'Экспортировать профиль «{name}»?',
+    publishHint: 'Отправить полный зашифрованный снимок в {login}/inote-data?',
+    publishWarning:
+      'На GitHub уже есть другая версия v{version} от {date}. Экспорт заменит её локальными данными без объединения. Предыдущий снимок останется в истории Git.',
+    sent: 'Экспорт завершён.',
+    received: 'Профиль импортирован.',
+    importTitle: 'Импортировать «{name}» v{version}?',
+    replaceHint:
+      'Данные профиля «{name}» на этом устройстве будут заменены. Все локальные изменения, которых нет в снимке, будут потеряны. Отменить импорт нельзя. Доступ агентов MCP будет приостановлен.',
+    replace: 'Заменить профиль',
+    rename: 'Имя занято другим профилем. Введите новое имя для импортируемого профиля.',
+    newProfile:
+      'Будет создан новый профиль. Существующие профили останутся без изменений.',
+    remote: 'На GitHub v{version} · {date}',
+    absent: 'На этом устройстве профиля нет.',
+    unknown: 'Нет общей версии для сравнения.',
+    base: 'На устройстве v{version}',
+    newer: 'Новых версий — {count}',
+    current: 'Новых версий нет',
+    edited: 'Возможны локальные изменения после последнего обмена.',
+    errors: {
+      configuration:
+        'Не удалось подключиться. Проверьте конфигурацию GitHub App для этой сборки.',
+      expired: 'Код истёк. Начните вход заново.',
+      denied: 'Вход отменён.',
+      network: 'Нет ответа от GitHub. Проверьте соединение и повторите проверку.',
+      signIn: 'Подключите GitHub заново.',
+      access: 'Проверьте установку GitHub App и права на запись.',
+      notFound: 'Нет доступа к подключённому репозиторию.',
+      rate: 'Достигнут лимит запросов GitHub. Повторите позже.',
+      changed: 'Версия изменилась или имя занято. Обновите список перед повтором.',
+      unsafeRepo:
+        'Репозиторий не прошёл проверку владельца, приватности или формата. Запись остановлена.',
+      unlock:
+        'Не удалось расшифровать данные. Проверьте пароль, ключ или целостность снимка.',
+      unsupportedFormat: 'Формат хранилища не поддерживается.',
+      password: 'Используйте не менее 10 символов.',
+      size: 'Превышен размер снимка или ответа GitHub.',
+      sessionChanged: 'Профиль изменился. Повторите проверку.',
+      externalConflict: 'Появились новые локальные изменения. Повторите проверку.',
+      loginTaken: 'Это имя уже занято.',
+      invalidLogin: 'Некорректное имя профиля.',
+      tracking: 'Перед заменой завершите активный интервал учёта времени.',
+      keyring: 'Не удалось очистить системное хранилище. Разблокируйте его и повторите.',
+      storageBusy: 'Хранилище занято. Повторите позже.',
+      failed:
+        'Не удалось обработать снимок. Проверьте формат, свободное место и доступ к файлам.',
+    },
+  },
   mcp: {
     title: 'AI-агенты и MCP',
     enable: 'Разрешить подключения',
@@ -734,6 +834,103 @@ const ru = {
   },
 }
 const en: typeof ru = {
+  sync: {
+    title: 'Sync',
+    intro:
+      'Transfer profiles between devices using a private repository in your account. You choose when to transfer data.',
+    working: 'Working…',
+    temporary:
+      'System credential storage is unavailable. Sign in again after restarting iNote.',
+    connect: 'Connect GitHub',
+    disconnect: 'Disconnect GitHub',
+    disconnectHint:
+      'Remove the saved connection from this device? Your local profiles and repository will be kept.',
+    confirm: 'Confirm sign-in in your browser',
+    codeHint:
+      'Enter this code only at github.com/login/device. Verify the app name before authorizing.',
+    configuration:
+      'GitHub sign-in is unavailable in this build. All local features still work.',
+    connectHint:
+      'GitHub will open in your browser. Enter the one-time code from iNote and confirm sign-in.',
+    firstInstall:
+      'Install the iNote app on your personal GitHub account. We’ll check access when you return to iNote.',
+    versions: 'Profile versions',
+    checked: 'Last checked {date}',
+    checkHint: 'Checked at sign-in and when opening this tab.',
+    check: 'Check now',
+    repo: 'Private repository',
+    installHint:
+      'Install the GitHub App on your personal account. If inote-data already exists, grant access to it and check again.',
+    install: 'Manage access',
+    create: 'Create inote-data',
+    createHint:
+      'Create the private repository {login}/inote-data? Profiles will only be uploaded when you export them.',
+    protect: 'Protect your repository',
+    unlock: 'Unlock',
+    passwordHint:
+      'Choose a separate password of at least 10 characters for all profiles in this repository. Data is encrypted on this device before upload.',
+    unlockHint: 'Enter the sync password or recovery key for this repository.',
+    password: 'Sync password',
+    key: 'Recovery key',
+    saveKey:
+      'Keep this key separate from GitHub. Anyone with this key and repository access can open all profiles. Without the password or key you cannot recover data on a new device.',
+    generate: 'Generate recovery key',
+    saved: 'I saved the key, continue',
+    usePassword: 'Use password',
+    useKey: 'Use recovery key',
+    profiles: 'Encrypted profiles',
+    choose: 'Choose a profile to import.',
+    active: 'Selected for export — {name}.',
+    empty: 'No profiles have been published yet.',
+    export: 'Export',
+    import: 'Import',
+    publishTitle: 'Export profile “{name}”?',
+    publishHint: 'Upload a complete encrypted snapshot to {login}/inote-data?',
+    publishWarning:
+      'GitHub has a different version v{version} from {date}. Exporting will replace it with local data without merging. The previous snapshot will remain in Git history.',
+    sent: 'Export complete.',
+    received: 'Profile imported.',
+    importTitle: 'Import “{name}” v{version}?',
+    replaceHint:
+      'This will replace “{name}” on this device. Local changes missing from the snapshot will be lost. You cannot undo the import. MCP agent access will be paused.',
+    replace: 'Replace profile',
+    rename:
+      'A different profile uses this name. Choose a new name for the imported profile.',
+    newProfile: 'A new profile will be created. Existing profiles will stay unchanged.',
+    remote: 'GitHub v{version} · {date}',
+    absent: 'Not on this device.',
+    unknown: 'No shared version to compare.',
+    base: 'On device v{version}',
+    newer: 'New versions — {count}',
+    current: 'No newer versions',
+    edited: 'There may be local changes since the last transfer.',
+    errors: {
+      configuration:
+        'Could not connect. Check the GitHub App configuration for this build.',
+      expired: 'The code expired. Start sign-in again.',
+      denied: 'Sign-in canceled.',
+      network: 'GitHub is unavailable. Check your connection and try again.',
+      signIn: 'Reconnect GitHub.',
+      access: 'Check GitHub App installation and write permissions.',
+      notFound: 'The connected repository is unavailable.',
+      rate: 'GitHub rate limit reached. Try again later.',
+      changed: 'The version changed or the name is taken. Refresh before trying again.',
+      unsafeRepo: 'Repository owner, privacy or format check failed. Write stopped.',
+      unlock: 'Unable to decrypt. Check the password, key or snapshot integrity.',
+      unsupportedFormat: 'Unsupported repository format.',
+      password: 'Use at least 10 characters.',
+      size: 'Snapshot or GitHub response is too large.',
+      sessionChanged: 'Profile changed. Check again.',
+      externalConflict: 'Local changes detected. Check again.',
+      loginTaken: 'This name is taken.',
+      invalidLogin: 'Invalid profile name.',
+      tracking: 'Stop time tracking before replacing this profile.',
+      keyring: 'Could not clear the system keychain. Unlock it and try again.',
+      storageBusy: 'Storage busy. Try again later.',
+      failed:
+        'Could not process the snapshot. Check the format, free space and file permissions.',
+    },
+  },
   mcp: {
     title: 'AI agents & MCP',
     enable: 'Allow connections',

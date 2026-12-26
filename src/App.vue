@@ -3,6 +3,7 @@ import './workspace.css'
 import { RouterView } from 'vue-router'
 import { pendingRoute } from './router'
 import { useAppUpdates } from './features/settings/updates'
+import { useVersionChecks } from './features/settings/sync'
 import { busy } from './ui/feedback'
 import AppFeedback from './ui/AppFeedback.vue'
 import StartupPage from './ui/StartupPage.vue'
@@ -15,6 +16,7 @@ import PersonalWidgets from './features/tools/PersonalWidgets.vue'
 useMotion()
 useDesktopWindow()
 useAppUpdates()
+useVersionChecks()
 useUiSounds()
 </script>
 

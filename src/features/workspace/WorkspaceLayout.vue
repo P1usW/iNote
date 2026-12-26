@@ -13,6 +13,7 @@ import { active, user, externalGeneration } from '@/features/profiles/session'
 import ProfileAvatar from '@/features/profiles/ProfileAvatar.vue'
 import { favoriteTools, tools } from '@/features/tools/registry'
 import { availableVersion } from '@/features/settings/updates'
+import { availableSnapshots } from '@/features/settings/sync'
 import { homeRoute, personalRoute, folderRoute } from '@/navigation'
 import { breadcrumbs } from './folderModel'
 import FolderTree from './FolderTree.vue'
@@ -79,7 +80,7 @@ const currentTool = computed(() => tools.find((tool) => tool.id === route.name))
 const profilePage = computed(() => route.name === 'profile')
 const documentName = computed(() => String(route.params.name ?? ''))
 
-function openSettings() {
+function openSettings(tab?: 'sync') {
   const personal = currentTool.value?.id ?? (profilePage.value ? 'profile' : undefined)
   const query = personal
     ? { profile: active.value, personal }
@@ -87,7 +88,7 @@ function openSettings() {
       ? { profile: active.value, folder: selected.value }
       : {}
 
-  return router.push({ name: 'settings', query })
+  return router.push({ name: 'settings', query: { ...query, tab } })
 }
 
 function goToFolder() {
@@ -173,9 +174,17 @@ function goToFolder() {
       </template>
       <div class="side-bottom">
         <button
+          v-if="availableSnapshots && !settingsPage"
+          data-sound="open"
+          @click="openSettings('sync')"
+        >
+          <Download />
+          {{ t('sync.newer', { count: availableSnapshots }) }}
+        </button>
+        <button
           v-if="availableVersion && !settingsPage"
           data-sound="updateAvailable"
-          @click="openSettings"
+          @click="openSettings()"
         >
           <Download />
           {{ t('updateAvailable', { version: availableVersion }) }}
@@ -183,7 +192,7 @@ function goToFolder() {
         <button
           :class="{ current: settingsPage }"
           data-sound="open"
-          @click="openSettings"
+          @click="openSettings()"
         >
           <Settings2 />
           {{ t('settings') }}
