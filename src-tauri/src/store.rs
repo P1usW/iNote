@@ -2,6 +2,7 @@ pub mod agents;
 pub(crate) mod catalog;
 mod personal;
 mod records;
+pub mod transfer;
 mod versions;
 
 use crate::{archive, files};
@@ -292,6 +293,7 @@ impl Store {
             )?;
         }
         agents::init(&db)?;
+        transfer::init(&db)?;
         let has_preferences: bool = db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='preferences')",
             [],
@@ -318,6 +320,8 @@ impl Store {
     }
 
     fn recover(&self) -> Result<()> {
+        self.recover_transfer()?;
+
         for entry in fs::read_dir(&self.directory)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();

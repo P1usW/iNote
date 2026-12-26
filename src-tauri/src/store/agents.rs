@@ -324,6 +324,8 @@ impl Session {
             digest: hash(token),
         };
         session.access()?;
+        // A standalone MCP server can start before the upgraded desktop app.
+        super::transfer::init(&session.store.db)?;
         session.store.recover()?;
         Ok(session)
     }

@@ -34,7 +34,9 @@ pub(super) fn draft_version(uid: &str, content: &str) -> String {
 
 impl Store {
     pub(super) fn lock(&self) -> Result<fs::File> {
-        lock(self.directory.parent().unwrap())
+        let guard = lock(self.directory.parent().unwrap())?;
+        self.recover_transfer()?;
+        Ok(guard)
     }
 
     pub(super) fn external_revision(&self) -> Result<i64> {

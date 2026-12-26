@@ -29,7 +29,11 @@ serde_json = "1"
 tempfile = "3"
 anyhow = "1"
 tauri-plugin-opener = "2"
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "multipart"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "multipart", "blocking", "json", "form"] }
+ring = "0.17"
+zeroize = "1"
+flate2 = "1"
+keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 tokio = { version = "1", features = ["sync", "macros"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

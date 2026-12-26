@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import process from 'node:process'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { parseEnv } from 'node:util'
 
 const args = process.argv.slice(2)
 const command = args[0]
@@ -52,6 +53,16 @@ if (['dev', 'build', 'bundle'].includes(command)) {
     '--config',
     JSON.stringify({ bundle: { externalBin: ['binaries/inote-mcp'] } }),
   )
+}
+
+if (command === 'dev' && existsSync('.env')) {
+  const local = parseEnv(readFileSync('.env', 'utf8'))
+
+  for (const name of ['INOTE_GITHUB_CLIENT_ID', 'INOTE_GITHUB_APP_SLUG']) {
+    if (local[name] !== undefined) {
+      process.env[name] ??= local[name]
+    }
+  }
 }
 
 const cli = join(

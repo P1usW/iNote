@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import SyncSettings from './SyncSettings.vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -28,6 +30,7 @@ const emit = defineEmits<{
   archive: [op: 'importZip' | 'exportZip']
 }>()
 const { t } = useI18n()
+const route = useRoute()
 
 function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMRect) {
   emit('update', { ...props.settings, [key]: value }, key, origin)
@@ -37,15 +40,20 @@ function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMR
 <template>
   <section class="page settings-page">
     <h1>{{ t('settings') }}</h1>
-    <Tabs default-value="general" @update:model-value="playUiSound('tab')">
-      <TabsList>
+    <Tabs
+      :default-value="route.query.tab === 'sync' ? 'sync' : 'general'"
+      @update:model-value="playUiSound('tab')"
+    >
+      <TabsList class="max-w-full flex-wrap justify-start !h-auto">
         <TabsTrigger value="general">{{ t('general') }}</TabsTrigger>
         <template v-if="login">
           <TabsTrigger value="account">{{ t('account') }}</TabsTrigger>
           <TabsTrigger value="data">{{ t('data') }}</TabsTrigger>
           <TabsTrigger value="agents">{{ t('mcp.title') }}</TabsTrigger>
         </template>
+        <TabsTrigger value="sync">{{ t('sync.title') }}</TabsTrigger>
       </TabsList>
+      <TabsContent value="sync"><SyncSettings /></TabsContent>
       <TabsContent v-if="login" value="agents"><AgentSettings /></TabsContent>
       <TabsContent value="general">
         <div class="setting-row">

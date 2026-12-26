@@ -54,10 +54,15 @@ jobs:
       - name: Build signed desktop packages
         shell: bash
         env:
+          INOTE_GITHUB_CLIENT_ID: ${{ vars.INOTE_GITHUB_CLIENT_ID }}
+          INOTE_GITHUB_APP_SLUG: ${{ vars.INOTE_GITHUB_APP_SLUG }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           : "${TAURI_SIGNING_PRIVATE_KEY:?Set the TAURI_SIGNING_PRIVATE_KEY repository secret}"
+          if [[ -z "$INOTE_GITHUB_CLIENT_ID" || -z "$INOTE_GITHUB_APP_SLUG" ]]; then
+            echo "::warning::GitHub sync is disabled in this build. Set both INOTE_GITHUB_CLIENT_ID and INOTE_GITHUB_APP_SLUG repository variables."
+          fi
           npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json -- --locked
       - name: Collect packages and signatures
         shell: bash

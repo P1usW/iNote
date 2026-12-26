@@ -127,6 +127,8 @@ Tauri type-checks and builds the frontend, compiles the Rust executable, and pac
 
 ## Publish a signed release
 
+For GitHub sign-in, set the Actions repository variables `INOTE_GITHUB_CLIENT_ID` and `INOTE_GITHUB_APP_SLUG` before building. See the [GitHub App setup guide in Russian](docs/GITHUB_SYNC.md). Builds without these settings keep all local features and disable GitHub sign-in.
+
 1. In the repository settings, open **Pages → Build and deployment → Source** and select **GitHub Actions**. If the `github-pages` environment restricts deployment branches and tags, allow `v*` tags. Users must be able to access the site and installer without signing in.
 2. Under **Secrets and variables → Actions**, set the repository secret `TAURI_SIGNING_PRIVATE_KEY` to the contents of `myapp.key`. For a password-protected key, also set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public key is embedded in `src-tauri/tauri.conf.json`.
 3. Install dependencies with `npm ci` and commit the changes for the release. From the branch you want to publish, run:

@@ -3,6 +3,7 @@
 mod autostart;
 mod desktop_widget;
 mod http;
+mod sync;
 use inote_core::{files, store};
 mod window_state;
 
@@ -171,6 +172,7 @@ fn main() -> anyhow::Result<()> {
         .manage(http::Pending::default())
         .invoke_handler(tauri::generate_handler![
             workspace,
+            sync::github_sync,
             save_export,
             open_link,
             autostart::autostart,
@@ -184,6 +186,7 @@ fn main() -> anyhow::Result<()> {
         .build(tauri::generate_context!())?;
 
     let directory = app.path().app_local_data_dir()?;
+    app.manage(sync::SyncService::new(&directory));
     let window_path = directory.join("window.json");
     app.manage(desktop_widget::Widget::load(directory.join("widget.json")));
     let mut store = Store::open(directory)?;
