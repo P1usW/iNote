@@ -5,6 +5,7 @@ fn main() {
         "github_sync",
         "save_export",
         "open_link",
+        "is_installed_macos_app",
         "send_http",
         "cancel_http",
         "autostart",

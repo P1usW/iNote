@@ -16,7 +16,7 @@
 | --- | --- |
 | [Codex](https://developers.openai.com/codex/mcp/) | `~/.codex/config.toml`, учитывается `CODEX_HOME` |
 | [Claude Code](https://code.claude.com/docs/en/mcp) | `~/.claude.json`, при переопределении каталога используется `CLAUDE_CONFIG_DIR` |
-| [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | `%APPDATA%/Claude/claude_desktop_config.json` в Windows или `~/.config/Claude/claude_desktop_config.json` в Linux |
+| [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | `%APPDATA%/Claude/claude_desktop_config.json` в Windows, `~/.config/Claude/claude_desktop_config.json` в Linux, `~/Library/Application Support/Claude/claude_desktop_config.json` в macOS |
 | Другие локальные клиенты | Ручной перенос параметров command, args и env из блока mcpServers |
 
 При автоматической настройке iNote добавляет уникальную секцию `inote-<id>`. Перед заменой существующего файла создаётся последняя резервная копия `.inote-<клиент>.bak` рядом с ним. Закройте клиент на время настройки, если он параллельно меняет файл. При конфликте проверьте файл и используйте ручной режим. Не заменяйте весь существующий файл скопированным блоком.
@@ -57,5 +57,9 @@
 Открытое окно проверяет изменения каждые две секунды и при возврате фокуса. При конфликте в документе сравните версии, сохраните копию или загрузите актуальную версию. В дневнике можно перенести черновик в Markdown. Перед перезагрузкой заполненной формы скопируйте нужные поля. Журнал в настройках показывает последние 100 действий, хранилище ограничено 1000 записями на профиль. В него не записываются содержимое документов, текст поиска и ключи.
 
 ## Сборка
+
+В macOS сначала установите iNote в «Программы», затем подключайте клиентов. Сервер находится в `/Applications/iNote.app/Contents/MacOS/inote-mcp`. Если переместить приложение, потребуется обновить путь в настройках клиента. Обновление iNote по прежнему пути заменяет и сервер. После обновления перезапустите клиент, если он не восстановил подключение.
+
+При сборке с `--target universal-apple-darwin` скрипт собирает сервер для Apple Silicon и Intel, сохраняет файлы обеих архитектур для Tauri и объединяет их через `lipo` в `inote-mcp-universal-apple-darwin`.
 
 `npm run tauri dev` и `npm run tauri build` собирают отдельный Rust-сервер через `scripts/tauri.mjs`, передают его Tauri как externalBin и оставляют пакеты в обычном каталоге. В AppImage команда запуска использует путь к самому AppImage и аргумент `--mcp`. Проверки общего ядра и транспорта запускаются командой `cargo test --locked --workspace --manifest-path src-tauri/Cargo.toml`.

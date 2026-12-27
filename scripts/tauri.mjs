@@ -8,6 +8,37 @@ import { parseEnv } from 'node:util'
 const args = process.argv.slice(2)
 const command = args[0]
 
+function buildMcp(target, debug) {
+  const suffix = target.includes('windows') ? '.exe' : ''
+  const output = join(
+    'src-tauri',
+    'target',
+    target,
+    debug ? 'debug' : 'release',
+    'inote-mcp' + suffix,
+  )
+  const binary = 'src-tauri/binaries/inote-mcp-' + target + suffix
+
+  execFileSync(
+    'cargo',
+    [
+      'build',
+      '--locked',
+      '--manifest-path',
+      'src-tauri/mcp/Cargo.toml',
+      '--target',
+      target,
+      '--target-dir',
+      'src-tauri/target',
+      ...(debug ? [] : ['--release']),
+    ],
+    { stdio: 'inherit' },
+  )
+  copyFileSync(output, binary)
+
+  return binary
+}
+
 if (['dev', 'build', 'bundle'].includes(command)) {
   const debug = command === 'dev' ? !args.includes('--release') : args.includes('--debug')
   const targetArg = args.findIndex((a) => a === '--target' || a === '-t')
@@ -21,32 +52,28 @@ if (['dev', 'build', 'bundle'].includes(command)) {
     throw Error('A Rust target triple is required for the iNote MCP server')
   }
 
-  const suffix = triple.includes('windows') ? '.exe' : ''
-  const output = join(
-    'src-tauri',
-    'target',
-    triple,
-    debug ? 'debug' : 'release',
-    'inote-mcp' + suffix,
-  )
-
-  execFileSync(
-    'cargo',
-    [
-      'build',
-      '--locked',
-      '--manifest-path',
-      'src-tauri/mcp/Cargo.toml',
-      '--target',
-      triple,
-      '--target-dir',
-      'src-tauri/target',
-      ...(debug ? [] : ['--release']),
-    ],
-    { stdio: 'inherit' },
-  )
   mkdirSync('src-tauri/binaries', { recursive: true })
-  copyFileSync(output, 'src-tauri/binaries/inote-mcp-' + triple + suffix)
+
+  if (triple.endsWith('-apple-darwin')) {
+    const config = JSON.parse(readFileSync('src-tauri/tauri.macos.conf.json', 'utf8'))
+
+    process.env.MACOSX_DEPLOYMENT_TARGET ??= config.bundle.macOS.minimumSystemVersion
+  }
+
+  if (triple === 'universal-apple-darwin') {
+    // tauri-build needs each native sidecar. The bundler needs the combined one.
+    const arm = buildMcp('aarch64-apple-darwin', debug)
+    const intel = buildMcp('x86_64-apple-darwin', debug)
+
+    execFileSync(
+      'lipo',
+      ['-create', arm, intel, '-output', 'src-tauri/binaries/inote-mcp-' + triple],
+      { stdio: 'inherit' },
+    )
+  } else {
+    buildMcp(triple, debug)
+  }
+
   args.splice(
     1,
     0,

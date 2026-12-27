@@ -2,6 +2,7 @@ import { access, copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promis
 import { URL } from 'node:url'
 import { argv, env } from 'node:process'
 import { join } from 'node:path'
+import { macPackages } from './update-manifest.mjs'
 
 const repo =
   (env.GITHUB_SERVER_URL ?? 'https://github.com') +
@@ -31,6 +32,39 @@ async function packageLink(output, platforms, platform) {
   return './' + encodeURIComponent(filename)
 }
 
+async function macInstaller(output, { platforms, version }) {
+  if (!platforms) {
+    return repo + '/releases/latest'
+  }
+
+  const arm = platforms['darwin-aarch64']
+  const intel = platforms['darwin-x86_64']
+
+  if (!arm && !intel) {
+    return ''
+  }
+
+  if (arm?.url !== intel?.url || arm?.signature !== intel?.signature) {
+    throw new Error('Both Mac architectures must use the same signed update')
+  }
+
+  const { dmg, archive } = macPackages(version)
+  const update = await packageLink(output, platforms, 'darwin-aarch64')
+
+  if (update !== './' + encodeURIComponent(archive)) {
+    throw new Error('Unexpected macOS updater archive')
+  }
+
+  await access(join(output, dmg))
+  const signature = await readFile(join(output, dmg + '.sig'), 'utf8')
+
+  if (!signature.trim()) {
+    throw new Error('Missing signature for ' + dmg)
+  }
+
+  return './' + encodeURIComponent(dmg)
+}
+
 export async function buildLanding(output, release) {
   const metadata = JSON.parse(
     await readFile(release ? join(output, 'latest.json') : 'package.json', 'utf8'),
@@ -40,6 +74,7 @@ export async function buildLanding(output, release) {
     throw new Error('Missing update platforms')
   }
 
+  const macos = await macInstaller(output, metadata)
   const values = {
     repo,
     version: metadata.version,
@@ -47,6 +82,8 @@ export async function buildLanding(output, release) {
     windows: await packageLink(output, metadata.platforms, 'windows-x86_64'),
     appimage: await packageLink(output, metadata.platforms, 'linux-x86_64-appimage'),
     deb: await packageLink(output, metadata.platforms, 'linux-x86_64-deb'),
+    macos,
+    macHidden: macos ? '' : 'hidden',
   }
 
   const template = await readFile('landing/index.html', 'utf8')

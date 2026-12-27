@@ -7,6 +7,7 @@
     "allow-github-sync",
     "allow-save-export",
     "allow-open-link",
+    "allow-is-installed-macos-app",
     "allow-send-http",
     "allow-cancel-http",
     "allow-sync-widget",

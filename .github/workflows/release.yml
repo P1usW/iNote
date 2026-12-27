@@ -21,8 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      MACOS_BUNDLE: src-tauri/target/universal-apple-darwin/release/bundle
     steps:
       - uses: actions/checkout@v6
         with:
@@ -48,7 +50,11 @@ jobs:
             libxdo-dev libssl-dev librsvg2-dev patchelf libfuse2 \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-alsa gstreamer1.0-pulseaudio
+      - name: Install both macOS Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: npm ci
+      - run: npm run test:landing
       - name: Test storage and MCP
         run: cargo test --locked --workspace --manifest-path src-tauri/Cargo.toml
       - name: Build signed desktop packages
@@ -63,8 +69,51 @@ jobs:
           if [[ -z "$INOTE_GITHUB_CLIENT_ID" || -z "$INOTE_GITHUB_APP_SLUG" ]]; then
             echo "::warning::GitHub sync is disabled in this build. Set both INOTE_GITHUB_CLIENT_ID and INOTE_GITHUB_APP_SLUG repository variables."
           fi
-          npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json -- --locked
-      - name: Collect packages and signatures
+          set -- --ci --config src-tauri/tauri.release.conf.json
+          if [[ "$RUNNER_OS" == 'macOS' ]]; then
+            set -- "$@" --target universal-apple-darwin
+          fi
+          npm run tauri build -- "$@" -- --locked
+          if [[ "$RUNNER_OS" == 'macOS' ]]; then
+            # Tauri signs the updater archive automatically. Sign the installer too.
+            version="${RELEASE_TAG#v}"
+            images=("$MACOS_BUNDLE"/dmg/*.dmg)
+            [[ ${#images[@]} -eq 1 ]]
+            npm run tauri signer sign -- --app-version "$version" "${images[0]}"
+          fi
+      - name: Verify and collect universal macOS packages
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          name="iNote_${RELEASE_TAG#v}_universal"
+          images=("$MACOS_BUNDLE"/dmg/*.dmg)
+          archives=("$MACOS_BUNDLE"/macos/*.app.tar.gz)
+          [[ ${#images[@]} -eq 1 && ${#archives[@]} -eq 1 ]]
+          hdiutil verify "${images[0]}"
+
+          # Check the app that the updater will actually extract, including the MCP server.
+          tar -xzf "${archives[0]}" -C "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/iNote.app"
+          plist="$app/Contents/Info.plist"
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" == "${RELEASE_TAG#v}" ]]
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
+          for binary in "$executable" inote-mcp; do
+            file="$app/Contents/MacOS/$binary"
+            test -x "$file"
+            lipo "$file" -verify_arch arm64 x86_64
+            codesign --verify --strict "$file"
+          done
+          codesign --verify --deep --strict "$app"
+
+          mkdir artifacts
+          for suffix in '' .sig; do
+            cp "${images[0]}$suffix" "artifacts/$name.dmg$suffix"
+            cp "${archives[0]}$suffix" "artifacts/$name.app.tar.gz$suffix"
+          done
+      - name: Collect Windows and Linux packages and signatures
+        if: runner.os != 'macOS'
         shell: bash
         run: |
           set -euo pipefail
@@ -82,7 +131,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: packages-${{ runner.os }}-x64
+          name: packages-${{ runner.os }}-${{ runner.os == 'macOS' && 'universal' || 'x64' }}
           path: artifacts/
           if-no-files-found: error
 
@@ -97,7 +146,7 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@v4
         with:
-          pattern: packages-*-x64
+          pattern: packages-*
           merge-multiple: true
           path: bundle
       - name: Verify signatures and publish the packages
@@ -107,7 +156,9 @@ jobs:
           set -euo pipefail
           version="${RELEASE_TAG#v}"
           shopt -s failglob
-          packages=(bundle/*-setup.exe bundle/*.deb bundle/*.AppImage)
+          mac="bundle/iNote_${version}_universal"
+          packages=(bundle/*-setup.exe bundle/*.deb bundle/*.AppImage "$mac.dmg" "$mac.app.tar.gz")
+          [[ ${#packages[@]} -eq 5 ]]
           sudo apt-get update -qq
           sudo apt-get install -y minisign
           jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json | base64 -d > "$RUNNER_TEMP/updater.pub"

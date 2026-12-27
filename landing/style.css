@@ -283,15 +283,12 @@ h1 span {
   color: var(--bg);
   border-color: var(--ink);
 }
-.platform:disabled {
-  color: var(--muted);
-  background: var(--soft);
-  box-shadow: none;
-  border-color: transparent;
+.platform[hidden] {
+  display: none;
 }
 .primary:hover,
-summary:hover,
-details[open] summary {
+.platform:hover,
+details[open] .platform {
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
@@ -352,6 +349,32 @@ details[open] .icon {
 }
 .release > span {
   order: -1;
+}
+.mac-guide {
+  margin: 10px auto 0;
+  max-width: 560px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mac-guide summary {
+  display: inline-block;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.mac-guide summary:hover,
+.mac-guide[open] summary {
+  color: var(--ink);
+}
+.mac-guide ol {
+  margin: 12px 0 0;
+  padding: 14px 18px 14px 34px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.mac-guide li + li {
+  margin-top: 8px;
 }
 
 #tour {
@@ -699,12 +722,14 @@ footer .brand {
   .hero p {
     max-width: 370px;
   }
+}
+@media (max-width: 700px) {
   .downloads {
     flex-direction: column;
     gap: 9px;
   }
   .platform,
-  details {
+  .downloads details {
     width: min(100%, 330px);
   }
   .platform {
@@ -731,6 +756,8 @@ footer .brand {
   summary .icon {
     width: 16px;
   }
+}
+@media (max-width: 590px) {
   .slide {
     width: 84vw;
   }
@@ -775,8 +802,8 @@ footer .brand {
     scroll-behavior: auto;
   }
   .primary:hover,
-  summary:hover,
-  details[open] summary {
+  .platform:hover,
+  details[open] .platform {
     transform: none;
   }
 }
