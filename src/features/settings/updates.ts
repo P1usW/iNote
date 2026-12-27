@@ -1,5 +1,5 @@
 import { BundleType, getBundleType, getVersion } from '@tauri-apps/api/app'
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
@@ -17,6 +17,7 @@ export const updateStatus = ref<'checkingUpdate' | 'installingUpdate' | null>(nu
 export const supportsUpdates = computed(
   () =>
     bundle.value === BundleType.Nsis ||
+    bundle.value === BundleType.App ||
     bundle.value === BundleType.Deb ||
     bundle.value === BundleType.AppImage,
 )
@@ -25,7 +26,19 @@ export function useAppUpdates() {
   onMounted(async () => {
     if (isTauri()) {
       appVersion.value = await getVersion().catch(() => version)
-      bundle.value = await getBundleType().catch(() => undefined)
+      const type = await getBundleType().catch(() => undefined)
+
+      if (type === BundleType.App) {
+        const installed = await invoke<boolean>('is_installed_macos_app').catch(
+          () => false,
+        )
+
+        if (!installed) {
+          return
+        }
+      }
+
+      bundle.value = type
     }
   })
 

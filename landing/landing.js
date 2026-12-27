@@ -39,7 +39,7 @@ const zoomView = dialog.querySelector('.zoom-view')
 const zoom = zoomView.querySelector('button')
 const dark = matchMedia('(prefers-color-scheme: dark)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const packages = document.querySelector('details')
+const packages = document.querySelector('.downloads details')
 const storageKey = 'inote.landing.language'
 
 function initialLanguage() {
@@ -165,7 +165,7 @@ document.querySelector('.languages').hidden = false
 tour.hidden = false
 
 document.addEventListener('click', (event) => {
-  if (!event.target.closest('summary')) {
+  if (!event.target.closest('.downloads summary')) {
     packages.open = false
   }
 })

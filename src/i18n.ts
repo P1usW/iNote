@@ -497,8 +497,9 @@ const ru = {
   appVersion: 'Версия {version}',
   autoCheckUpdates: 'Проверять обновления при запуске',
   autostart: 'Запускать iNote при входе в систему',
-  autostartHint: 'Приложение запустится свёрнутым на панели задач.',
-  packagedUpdatesOnly: 'Проверка доступна в сборках для Windows и Linux.',
+  autostartHint: 'Приложение запустится свёрнутым.',
+  packagedUpdatesOnly:
+    'Проверка доступна в установленных сборках для Windows, Linux и macOS. На Mac перенесите iNote в «Программы».',
   updateAvailable: 'Доступна версия {version}',
   checkUpdates: 'Проверить обновления',
   checkingUpdate: 'Проверяем…',
@@ -1325,9 +1326,9 @@ const en: typeof ru = {
   appVersion: 'Version {version}',
   autoCheckUpdates: 'Check for updates on startup',
   autostart: 'Start iNote when I sign in',
-  autostartHint: 'iNote will start minimized on the taskbar.',
+  autostartHint: 'iNote will start minimized.',
   packagedUpdatesOnly:
-    'Update checks are available in packaged Windows and Linux builds.',
+    'Update checks are available in packaged Windows, Linux and macOS builds. On Mac, move iNote to Applications.',
   updateAvailable: 'Version {version} available',
   checkUpdates: 'Check for updates',
   checkingUpdate: 'Checking…',

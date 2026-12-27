@@ -63,7 +63,7 @@ Start the timer or stopwatch and minimize iNote. A small floating panel shows bo
 
 Each clock has separate controls for the in-app mini widget and the desktop widget. Both clocks appear on the desktop by default when active. On Linux, placement and always-on-top behavior depend on the window manager. In a Wayland session iNote runs through XWayland, without which the widget does not appear on minimize.
 
-Enable **Settings → General → Start iNote when I sign in** to start minimized on the taskbar. This setting defaults to off and applies to all iNote profiles for your OS account. Automatic profile sign-in is independent. Closing the main window quits iNote.
+Enable **Settings → General → Start iNote when I sign in** to start minimized. This setting defaults to off and applies to all iNote profiles for your OS account. Automatic profile sign-in is independent. Closing the main window quits iNote.
 
 ### Connect AI agents
 
@@ -83,6 +83,14 @@ Download the Windows x64 installer from the [iNote releases page](https://p1usw.
 ## Run on Linux
 
 Download a Linux x86-64 package from the [release page](https://p1usw.github.io/iNote/). On Debian or Ubuntu, open a terminal in your downloads folder and run `sudo apt install ./filename.deb` with the downloaded filename. For the AppImage, run `chmod +x filename.AppImage` and launch the file. Starting with 0.2.2, both packages support **Settings → General → Check for updates**.
+
+## Run on macOS
+
+1. Download the universal DMG from the [release page](https://p1usw.github.io/iNote/). It runs on Apple Silicon and Intel Macs with macOS 13.3 or later.
+2. Open the image, drag iNote to Applications, eject the image and launch iNote from Applications.
+3. iNote uses ad-hoc signing without a Developer ID certificate or Apple notarization. If macOS cannot verify the developer, continue only if you trust the download source. After the first launch attempt, choose **System Settings → Privacy & Security → Open Anyway** for iNote and confirm. See [Apple's instructions](https://support.apple.com/en-us/102445).
+
+Under **Settings → General**, select **Check for updates** or enable the optional startup check, which defaults to off. Once you confirm installation, iNote verifies the archive signature and version, replaces the app and restarts. Profile data stays in `~/Library/Application Support/app.inote.desktop/`. macOS may ask you to approve the app or allow Keychain access again after an update.
 
 ## Build prerequisites
 
@@ -125,6 +133,18 @@ Tauri type-checks and builds the frontend, compiles the Rust executable, and pac
 - Application executable at `src-tauri/target/release/inote.exe`
 - NSIS installer at `src-tauri/target/release/bundle/nsis/iNote_0.2.2_x64-setup.exe`
 
+## Build the universal macOS app
+
+On a Mac with Xcode Command Line Tools, Node.js 24 LTS and stable Rust, run the following commands from the repository root.
+
+```sh
+npm ci
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm run tauri build -- --target universal-apple-darwin
+```
+
+Both iNote and its `inote-mcp` server include both architectures. Find the app in `macos/` and the installer in `dmg/` under `src-tauri/target/universal-apple-darwin/release/bundle/`. Use `npm run tauri build` for the host architecture alone.
+
 ## Publish a signed release
 
 For GitHub sign-in, set the Actions repository variables `INOTE_GITHUB_CLIENT_ID` and `INOTE_GITHUB_APP_SLUG` before building. See the [GitHub App setup guide in Russian](docs/GITHUB_SYNC.md). Builds without these settings keep all local features and disable GitHub sign-in.
@@ -139,7 +159,9 @@ For GitHub sign-in, set the Actions repository variables `INOTE_GITHUB_CLIENT_ID
 
    You can also pass `v0.4.0`. The command updates the npm, Cargo and Tauri versions and both lockfiles, builds the frontend, and runs the Rust tests. It then commits the version changes, tags the commit, and pushes the current branch and the tag to `origin` together. The working tree must be clean when you start.
 
-GitHub Actions builds Windows and Linux packages, verifies every signature and archives the packages in GitHub Releases. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The app downloads the update matching its installed package format.
+GitHub Actions publishes a release only after the Windows, Linux and macOS packages build and pass verification. A failed build leaves the previous version available on GitHub Pages. No Apple secrets are required. The Tauri key signs the downloads independently of macOS ad-hoc code signing.
+
+GitHub Releases archives packages and signatures. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The macOS download button serves the `.dmg`. Both `darwin-aarch64` and `darwin-x86_64` use the same `.app.tar.gz` update archive and its `.sig` signature.
 
 ## Website
 

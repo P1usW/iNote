@@ -33,7 +33,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "m
 ring = "0.17"
 zeroize = "1"
 flate2 = "1"
-keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust", "vendored"] }
 tokio = { version = "1", features = ["sync", "macros"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

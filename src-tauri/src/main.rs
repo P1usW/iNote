@@ -118,6 +118,25 @@ async fn open_link(url: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(parsed.as_str(), None::<&str>).map_err(|_| "openLink".into())
 }
 
+// Tauri also reports BundleType::App for a bare macOS executable. The updater
+// would replace its parent directory instead of an application bundle.
+fn installed_app_path(exe: &std::path::Path) -> bool {
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+
+    dir.ends_with("Contents/MacOS")
+        && dir.ancestors().nth(2).and_then(std::path::Path::extension) == Some("app".as_ref())
+        && !exe.starts_with("/Volumes")
+        && !exe.iter().any(|part| part == "AppTranslocation")
+}
+
+#[tauri::command]
+fn is_installed_macos_app() -> bool {
+    cfg!(target_os = "macos")
+        && tauri::utils::platform::current_exe().is_ok_and(|exe| installed_app_path(&exe))
+}
+
 // WebKitGTK's DMABUF renderer leaves the window blank on X11 with the NVIDIA driver.
 // Call this before any thread starts, since it changes the process environment.
 #[cfg(target_os = "linux")]
@@ -167,14 +186,22 @@ fn main() -> anyhow::Result<()> {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
+    let app = if !cfg!(target_os = "macos") || is_installed_macos_app() {
+        app.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        app
+    };
+
+    let app = app
         .manage(http::Pending::default())
         .invoke_handler(tauri::generate_handler![
             workspace,
             sync::github_sync,
             save_export,
             open_link,
+            is_installed_macos_app,
             autostart::autostart,
             desktop_widget::sync_widget,
             desktop_widget::widget_ready,
@@ -202,4 +229,26 @@ fn main() -> anyhow::Result<()> {
 
     app.run(window_state::track(window_path, autostart));
     Ok(())
+}
+
+#[test]
+fn updates_only_target_installed_mac_bundles() {
+    use std::path::Path;
+
+    for path in [
+        "/Applications/iNote.app/Contents/MacOS/inote",
+        "/Users/test/Applications/iNote Beta.app/Contents/MacOS/inote",
+    ] {
+        assert!(installed_app_path(Path::new(path)), "{path}");
+    }
+
+    for path in [
+        "/src/target/debug/inote",
+        "/src/target/release/inote",
+        "/src/Contents/MacOS/inote",
+        "/Volumes/iNote/iNote.app/Contents/MacOS/inote",
+        "/private/var/folders/x/AppTranslocation/abc/d/iNote.app/Contents/MacOS/inote",
+    ] {
+        assert!(!installed_app_path(Path::new(path)), "{path}");
+    }
 }
