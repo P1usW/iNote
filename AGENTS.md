@@ -8,17 +8,18 @@ iNote хранит локальные документы десяти типов
 - `npm run tauri dev` открывает приложение с горячей перезагрузкой.
 - `npm run build` проверяет типы Vue и собирает фронтенд.
 - `npm run preview:landing` собирает отдельный сайт из `landing/` в `site/` и запускает предпросмотр. `npm run test:landing` проверяет ресурсы и ссылки. Workflow `.github/workflows/pages.yml` вызывается после релиза или вручную. Сохраняйте в корне Pages пакеты, подписи и `latest.json` для обновлений приложения.
-- `npm run test:folders` проверяет пути, дерево папок и сортировку.
+- `npm run test:folders` проверяет пути, дерево папок, сортировку и раскладку вкладок.
 - `npm run test:calendar` проверяет расчёт периодов, сортировку и размещение событий.
 - `npm run test:tools` проверяет модели личных инструментов, формулы, кодировки, суммы, повторение слов и модели новых редакторов из tests/studio.test.mjs.
 - `npm run test:sequence` проверяет синтаксис примеров Mermaid в обеих локалях.
-- `npm run test:markdown` проверяет вставку ссылок, соответствие меток языков и подсветку Markdown и кода.
+- `npm run test:markdown` проверяет примеры справки в обеих локалях, вставку ссылок, соответствие меток языков и подсветку Markdown и кода.
 - `npm run format` применяет автоисправления ESLint, форматирует фронтенд через Prettier и Rust через rustfmt.
 - `npm run format:check` проверяет форматирование. `npm run lint` запускает ESLint и Clippy. Отдельно доступны `npm run lint:web` и `npm run lint:rust`.
 - `cargo test --manifest-path src-tauri/Cargo.toml` проверяет хранилище во временных каталогах.
 - `npm run tauri build` собирает NSIS в Windows, AppImage и deb в Linux, приложение и DMG в macOS. Пакеты находятся в `src-tauri/target/release/bundle/`. Цели для Linux заданы в `src-tauri/tauri.linux.conf.json`. Там же `bundleMediaFramework` включает в AppImage плагины GStreamer, без которых WebKitGTK не воспроизводит звук. Плагины берутся со сборочной машины, поэтому в CI они устанавливаются явно.
 - В macOS установите цели Rust `aarch64-apple-darwin` и `x86_64-apple-darwin`. Команда `npm run tauri build -- --target universal-apple-darwin` собирает iNote и сервер MCP для обеих архитектур в `src-tauri/target/universal-apple-darwin/release/bundle/`. В `tauri.macos.conf.json` задана подпись ad-hoc. Сохраняйте проверку пути установленного приложения перед обновлением, Tauri возвращает тип App и для запуска из каталога сборки.
-- `npm run release X.Y.Z` обновляет версию, запускает проверки и отправляет коммит и тег в `origin`. Тег `vX.Y.Z` запускает общий релиз Windows x64, Linux x86-64 и macOS Universal через `.github/workflows/release.yml`. GitHub Releases хранит выпущенные версии, а GitHub Pages раздаёт актуальные пакеты и `latest.json`. В `scripts/update-manifest.mjs` обе архитектуры macOS используют один подписанный архив `.app.tar.gz`. Для установки с сайта используется DMG. Подготовка описана в [README.ru.md](README.ru.md#публикация-подписанного-релиза).
+- `npm run release X.Y.Z` обновляет версию, запускает проверки и отправляет коммит и тег в `origin`. Тег `vX.Y.Z` запускает обязательный релиз Windows x64 и Linux x86-64 через `.github/workflows/release.yml`. После публикации Pages отдельный запуск с `macos_only=true` добавляет macOS Universal к релизу. Автоматический запрос можно отключить переменной Actions `INOTE_BUILD_MACOS=false`. Не ставьте основной релиз в зависимость от очереди Mac.
+- `scripts/update-manifest.mjs` выбирает стабильные версии для `latest.json` и `latest-macos.json` независимо. Для Mac нужны DMG, архив `.app.tar.gz` для обеих архитектур и обе подписи. В общий манифест добавляйте записи Mac только при совпадении версий. Подготовка описана в [README.ru.md](README.ru.md#публикация-подписанного-релиза).
 
 ## Стиль кода
 
@@ -41,7 +42,14 @@ iNote хранит локальные документы десяти типов
 - Независимое окно `desktop-widget` запускает только DesktopWidget.vue. При сворачивании `desktop_widget.rs` передаёт снимки из useDesktopClocks, позиция хранится в widget.json. Счётчики и уведомление остаются в clocks.ts. В Linux `main.rs` предпочитает GDK-бэкенд X11, потому что GTK3 в Wayland не сообщает о сворачивании, а `window_state.rs` получает это состояние из window-state-event. Для драйвера NVIDIA на X11 `main.rs` отключает DMABUF-рендер WebKitGTK, иначе окно остаётся пустым. Профильные desktopTimer и desktopWatch по умолчанию включены и независимы от showTimer и showWatch.
 - При входе router.ts читает today_preferences и открывает страницу инструмента «Сегодня», если включён автопоказ. PersonalWidgets.vue восстанавливает активный интервал. Отдельный счётчик учёта времени восстанавливается из SQLite. Новые редакторы находятся в src/features/editors/studio, их версии и валидация в src-tauri/src/documents.rs.
 - При работе над любыми редакторами и сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
+- На время просмотра справки по Markdown `WorkspaceLayout.vue` сохраняет редакторы и дневник через `KeepAlive`. При изменениях переходов проверьте возврат к тому же режиму, позиции прокрутки, карточке или дате дневника.
 - [Промт для крупной функции](.agents/prompts/feature.md) и [промт проверки перед завершением](.agents/prompts/review.md) можно использовать как заготовки задачи.
+
+## Системные функции
+
+- В `src/features/workspace/tabs.ts` находятся раскладка профиля, обмен сообщениями между окнами и согласование открытых документов по UID. Для состояния конкретного редактора используйте `ownDocument()`. Перед операциями над всеми окнами вызывайте `flushAll()`. Вкладки редакторов работают без звуков.
+- Диалог поиска, «Входящие», корзина и быстрая заметка находятся в `src/features/system`. В Rust команды и права окон `document-*` и `quick` определены в `system_windows.rs` и capabilities. При добавлении типа документа проверьте извлечение текста в `store/search.rs`.
+- `store/system.rs` обслуживает локальные настройки, корзину и входящие записи. Журнал `file_operation` восстанавливается под общей блокировкой до работы с файлами. Корзина, индекс и раскладка локальные. Снимки профиля формата 2 включают входящие, при чтении версии 1 локальные входящие сохраняются.
 
 ## Синхронизация профилей
 

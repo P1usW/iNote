@@ -9,7 +9,7 @@ import {
   type DocumentExtension,
   type WorkspaceItem,
 } from '@/api'
-import { activeDocument } from '@/features/editors/useDocument'
+import { flushAll } from './tabs'
 import { active } from '@/features/profiles/session'
 import { documentRoute, folderRoute, homeRoute } from '@/navigation'
 import { ask } from '@/ui/pageActions'
@@ -67,6 +67,8 @@ export function useFileActions() {
       replace: true,
       confirm: t(rename ? 'apply' : 'remove'),
       async submit(to) {
+        await flushAll()
+
         if (rename) {
           await api(active.value, { op: 'renameFolder', name: path, to })
         } else {
@@ -86,7 +88,7 @@ export function useFileActions() {
   async function moveItem(item: WorkspaceItem, destination: string) {
     const profile = active.value
 
-    await activeDocument.flush()
+    await flushAll()
     await api(profile, { op: 'moveItem', ...item, destination: destination || null })
     movingItem.value = undefined
     await loadFolders()
@@ -128,6 +130,7 @@ export function useFileActions() {
       replace: true,
       confirm: t(rename ? 'apply' : 'remove'),
       async submit(base) {
+        await flushAll()
         const ext = extension(name)
         const to = base.endsWith(ext) ? base : base + ext
 

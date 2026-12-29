@@ -74,7 +74,23 @@ export async function buildLanding(output, release) {
     throw new Error('Missing update platforms')
   }
 
-  const macos = await macInstaller(output, metadata)
+  let mac = metadata
+
+  if (
+    release &&
+    !metadata.platforms['darwin-aarch64'] &&
+    !metadata.platforms['darwin-x86_64']
+  ) {
+    try {
+      mac = JSON.parse(await readFile(join(output, 'latest-macos.json'), 'utf8'))
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw error
+      }
+    }
+  }
+
+  const macos = await macInstaller(output, mac)
   const values = {
     repo,
     version: metadata.version,
@@ -84,6 +100,7 @@ export async function buildLanding(output, release) {
     deb: await packageLink(output, metadata.platforms, 'linux-x86_64-deb'),
     macos,
     macHidden: macos ? '' : 'hidden',
+    macVersion: mac.version === metadata.version ? '' : ' v' + mac.version,
   }
 
   const template = await readFile('landing/index.html', 'utf8')

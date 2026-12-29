@@ -35,7 +35,7 @@ export function applySnapshot(snapshot: Snapshot) {
 export async function restoreSession() {
   applySnapshot(await api(null, { op: 'bootstrap' }))
 
-  if (session.value.settings.fullscreen) {
+  if (session.value.settings.fullscreen && getCurrentWindow().label === 'main') {
     const main = getCurrentWindow()
     // Applying fullscreen to a minimized window can restore it during autostart.
     let restored = false

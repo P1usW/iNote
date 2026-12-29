@@ -1,11 +1,14 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, inject, type InjectionKey } from 'vue'
+import type { LocationQuery } from 'vue-router'
 import { readDraft, writeDraft, type DraftFile } from '@/api'
 import { folderIndex } from '@/features/workspace/folders'
 import { report } from '@/ui/feedback'
 
 type Location = { profile: string; folder: string; name: string }
 
-function useDocument() {
+export function useDocument() {
+  const query = shallowRef<LocationQuery>({})
+  const failure = ref(false)
   const location = shallowRef<Location | null>(null)
   const editor = shallowRef<{ read(): string } | null>(null)
   const initial = ref('')
@@ -18,7 +21,13 @@ function useDocument() {
   const saved = ref('')
   const writing = ref(false)
   const status = computed(() =>
-    writing.value ? 'saving' : draft.value !== saved.value ? 'changed' : 'saved',
+    failure.value || conflict.value
+      ? 'system.error'
+      : writing.value
+        ? 'saving'
+        : draft.value !== saved.value
+          ? 'changed'
+          : 'saved',
   )
   let timer: ReturnType<typeof setTimeout> | undefined
   let pending: Promise<void> = Promise.resolve()
@@ -39,6 +48,10 @@ function useDocument() {
 
     if (!target) {
       return pending
+    }
+
+    if (conflict.value) {
+      return Promise.reject('externalConflict')
     }
 
     if (editor.value) {
@@ -65,6 +78,8 @@ function useDocument() {
             version,
           )
           saved.value = content
+          initial.value = content
+          failure.value = false
 
           const entry = folderIndex.value.byPath
             .get(target.folder)
@@ -74,6 +89,8 @@ function useDocument() {
             entry.size = new TextEncoder().encode(content).byteLength
           }
         } catch (e) {
+          failure.value = true
+
           if (String(e) === 'externalConflict' && location.value === target) {
             await checkExternal(true)
           }
@@ -99,6 +116,7 @@ function useDocument() {
   }
 
   function activate(target: Location, file: DraftFile) {
+    failure.value = false
     clearTimeout(timer)
     initial.value = draft.value = saved.value = file.content
     uid.value = file.uid
@@ -131,7 +149,7 @@ function useDocument() {
       next.uid === uid.value &&
       draft.value === saved.value &&
       !writing.value &&
-      !document.querySelector('[role=dialog]')
+      !failure.value
     ) {
       activate(target, next)
 
@@ -144,6 +162,9 @@ function useDocument() {
   }
 
   return {
+    query,
+    failure,
+    focused: computed((): boolean => currentDocument.value?.uid.value === uid.value),
     location,
     editor,
     initial,
@@ -161,4 +182,23 @@ function useDocument() {
   }
 }
 
-export const activeDocument = useDocument()
+export type EditorSession = ReturnType<typeof useDocument>
+export const documentKey: InjectionKey<EditorSession> = Symbol('document')
+export const ownDocument = () => inject(documentKey)!
+export const currentDocument = shallowRef<EditorSession>()
+export const documents = new Map<string, EditorSession>()
+export async function flushLocal() {
+  const errors = await Promise.allSettled(
+    [...documents.values()].map((doc) => doc.flush()),
+  )
+  const failure = errors.find((result) => result.status === 'rejected')
+
+  if (failure) {
+    throw failure.reason
+  }
+}
+
+export const activeDocument = {
+  location: computed(() => currentDocument.value?.location.value),
+  flush: () => currentDocument.value?.flush() ?? Promise.resolve(),
+}

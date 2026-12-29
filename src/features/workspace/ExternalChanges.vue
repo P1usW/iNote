@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { api, observedRevision, writeDraft } from '@/api'
 import { active, applySnapshot, externalGeneration } from '@/features/profiles/session'
-import { activeDocument as doc } from '@/features/editors/useDocument'
+import { detached, reconcile } from './tabs'
 import { diaryDraft } from '@/features/tools/drafts'
 import { todayPrefs, initialPrefs } from '@/features/tools/personal'
 import { busy, report, notice } from '@/ui/feedback'
@@ -91,10 +91,12 @@ async function sync(force = false) {
 
     const [snapshot, prefs] = await Promise.all([
       api(profile, { op: 'bootstrap' }),
-      api<ReturnType<typeof initialPrefs>>(profile, {
-        op: 'listRecords',
-        kind: 'today_preferences',
-      }),
+      detached
+        ? Promise.resolve([])
+        : api<ReturnType<typeof initialPrefs>>(profile, {
+            op: 'listRecords',
+            kind: 'today_preferences',
+          }),
       loadFolders(),
     ])
 
@@ -115,9 +117,9 @@ async function sync(force = false) {
     compare.value = false
     externalGeneration.value++
 
-    if (doc.location.value) {
-      await doc.checkExternal()
-    } else if (
+    await reconcile()
+
+    if (
       route.name === 'folder' &&
       !folderIndex.value.byPath.has(String(route.params.folder))
     ) {

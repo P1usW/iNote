@@ -1,0 +1,149 @@
+.settings-page .setting-match {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.system-nav {
+  display: grid;
+  gap: 2px;
+  margin: -12px 0 16px;
+}
+.system-nav button,
+.background-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  font-size: 13px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.system-nav svg,
+.background-tabs svg {
+  height: 16px;
+  width: 16px;
+}
+.system-nav kbd {
+  font-size: 10px;
+  color: var(--muted-foreground);
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.system-nav button:hover,
+.background-tabs button:hover,
+.hit-row.highlight {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.background-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  padding: 3px 20px;
+  scrollbar-width: thin;
+  flex: none;
+}
+.background-tabs button {
+  white-space: nowrap;
+  max-width: 230px;
+  overflow: hidden;
+  font-size: 12px;
+}
+.hit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+.hit-row mark {
+  background: color-mix(in srgb, #eab308 34%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+.system-page {
+  padding: clamp(18px, 3vw, 40px);
+  overflow: auto;
+  font-size: 14px;
+}
+.system-page header,
+.system-bar,
+.trash-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.system-page header {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.system-page h1 {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.system-empty {
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  color: var(--muted-foreground);
+  padding: 14vh 0;
+}
+.system-empty svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.4;
+}
+.system-bar {
+  margin-bottom: 16px;
+}
+.system-bar label {
+  margin-right: auto;
+}
+.trash-row,
+.inbox-row {
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.system-page small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.trash-row {
+  cursor: pointer;
+}
+.trash-row:hover {
+  background: var(--muted);
+}
+.inbox-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+}
+.inbox-row small {
+  grid-column: 1/-1;
+}
+.inbox-row p {
+  line-height: 1.6;
+}
+@media (max-height: 680px) {
+  .sidebar {
+    overflow-y: auto;
+    padding-top: 12px;
+  }
+  .sidebar .profile-chip {
+    margin: 12px 0 16px;
+  }
+  .sidebar .folder-nav {
+    min-height: 75px;
+  }
+  .system-nav {
+    margin: 0 0 6px;
+  }
+}

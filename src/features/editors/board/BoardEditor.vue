@@ -2,7 +2,8 @@
 import { useRetained } from '@/ui/useRetained'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { ownDocument } from '../useDocument'
 import { useI18n } from 'vue-i18n'
 import { Plus, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ import './board.css'
 const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [content: string] }>()
 const { t } = useI18n()
-const route = useRoute()
+const doc = ownDocument()
 const cryptoId = () => crypto.randomUUID()
 const router = useRouter()
 const model = useBoard(props.initial, user.value!.login)
@@ -38,13 +39,13 @@ const creation = ref<{ column: Column | null } | null>(null)
 const { shown: displayCreation, release } = useRetained(creation)
 
 watch(
-  () => route.fullPath,
+  () => doc.query.value,
   () => {
     creation.value = null
   },
 )
 const tab = computed(() => {
-  const view = route.query.view
+  const view = doc.query.value.view
 
   return view === 'backlog' ||
     view === 'settings' ||
@@ -53,7 +54,7 @@ const tab = computed(() => {
     ? view
     : 'board'
 })
-const selected = computed(() => byNumber.value.get(Number(route.query.card)))
+const selected = computed(() => byNumber.value.get(Number(doc.query.value.card)))
 const detail = ref<InstanceType<typeof CardDetail>>()
 const dragging = ref<number | null>(null)
 const dropAt = ref<{ column: string; before: number | null } | null>(null)
@@ -90,7 +91,7 @@ function read() {
 defineExpose({ read })
 
 function navigate(view: string, number?: number) {
-  const target = documentRoute(String(route.params.folder), String(route.params.name))
+  const target = documentRoute(doc.location.value!.folder, doc.location.value!.name)
 
   return router.push({
     ...target,

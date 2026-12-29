@@ -2,6 +2,8 @@ pub mod agents;
 pub(crate) mod catalog;
 mod personal;
 mod records;
+mod search;
+mod system;
 pub mod transfer;
 mod versions;
 
@@ -54,6 +56,47 @@ impl Default for Settings {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
+    QuickContext,
+    LocalState {
+        key: String,
+    },
+    SaveLocal {
+        key: String,
+        data: Value,
+    },
+    Trash,
+    RestoreTrash {
+        id: String,
+        destination: Option<String>,
+        rename: bool,
+    },
+    PurgeTrash {
+        ids: Vec<String>,
+    },
+    ExpireTrash,
+    Inbox,
+    Capture {
+        id: String,
+        text: String,
+    },
+    ConvertNote {
+        id: String,
+        folder: String,
+        name: String,
+        content: String,
+        version: Option<String>,
+    },
+    ConvertEvent {
+        id: String,
+        event: EventInput,
+    },
+    IndexBatch,
+    Search {
+        query: String,
+        source: String,
+        folder: String,
+        extension: String,
+    },
     Bootstrap,
     Agents {
         action: Value,
@@ -294,6 +337,7 @@ impl Store {
         }
         agents::init(&db)?;
         transfer::init(&db)?;
+        system::init(&db)?;
         let has_preferences: bool = db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='preferences')",
             [],
@@ -321,6 +365,7 @@ impl Store {
 
     fn recover(&self) -> Result<()> {
         self.recover_transfer()?;
+        self.recover_system()?;
 
         for entry in fs::read_dir(&self.directory)? {
             let entry = entry?;
@@ -431,7 +476,40 @@ impl Store {
         );
 
         match req {
+            Request::LocalState { key } => self.local_state_value(&key),
+            Request::SaveLocal { key, data } => self.save_local(&key, data),
+            Request::Trash => self.trash(),
+            Request::RestoreTrash {
+                id,
+                destination,
+                rename,
+            } => self.restore_trash(&id, destination, rename),
+            Request::PurgeTrash { ids } => self.purge(&ids),
+            Request::ExpireTrash => self.expire(),
+            Request::Inbox => self.inbox(),
+            Request::Capture { id, text } => self.capture(&id, &text),
+            Request::ConvertNote {
+                id,
+                folder,
+                name,
+                content,
+                version,
+            } => self.convert_note(&id, &folder, &name, &content, version),
+            Request::ConvertEvent { id, event } => self.convert_event(&id, event),
+            Request::IndexBatch => self.index_batch(),
+            Request::Search {
+                query,
+                source,
+                folder,
+                extension,
+            } => self.search(&query, &source, &folder, &extension),
+            Request::DeleteFolder { name } => self.discard(&name, None),
+            Request::DeleteDocument { folder, name } => self.discard(&folder, Some(&name)),
+            Request::Clear => self.clear_files(),
             Request::Bootstrap => self.snapshot(),
+            Request::QuickContext => {
+                Ok(json!({"profile":self.active_profile()?,"settings":self.settings()?}))
+            }
             Request::CompareRecord {
                 kind,
                 id,
@@ -539,17 +617,7 @@ impl Store {
                 let known: String =
                     self.db
                         .query_row("SELECT id FROM profiles WHERE id=?", [id], |r| r.get(0))?;
-                let root = self.directory.join(&known);
-                let old = files::backup(&root);
-                files::checked(&root)?;
-                fs::rename(&root, &old)?;
-
-                if let Err(e) = self.db.execute("DELETE FROM profiles WHERE id=?", [&known]) {
-                    fs::rename(&old, root)?;
-                    return Err(e.into());
-                }
-
-                fs::remove_dir_all(old)?;
+                self.remove_tree(&known, true)?;
                 self.snapshot()
             }
             Request::Settings { settings } => {
@@ -672,15 +740,6 @@ impl Store {
                     Request::RenameFolder { name, to } => {
                         catalog.relocate_folder(&name, files::parent(&name), &to)?;
                     }
-                    Request::DeleteFolder { name } => {
-                        let path = files::directory(&root, Some(&name))?;
-                        catalog.forget_folder(&name)?;
-                        fs::remove_dir_all(path)?
-                    }
-                    Request::Clear => {
-                        tx.execute("DELETE FROM items WHERE profile=?", [profile])?;
-                        files::replace(&root, files::stage(&root)?)?;
-                    }
                     Request::ImportZip | Request::ExportZip => {
                         let path = zip.ok_or_else(|| anyhow::anyhow!("invalidPath"))?;
                         let parent = path
@@ -734,17 +793,10 @@ impl Store {
                         let path = files::item_path(&root, &folder, Some(&name))?;
                         catalog.metadata(&folder, &name)?;
                         files::write(&path, &content, false)?;
+                        search::dirty(&tx, profile, &folder, &name)?;
                     }
                     Request::RenameDocument { folder, name, to } => {
                         catalog.relocate_document(&folder, &name, &folder, &to)?;
-                    }
-                    Request::DeleteDocument { folder, name } => {
-                        files::suffix(&name)?;
-                        tx.execute(
-                            "DELETE FROM items WHERE profile=? AND folder=? AND name=?",
-                            params![profile, folder, name],
-                        )?;
-                        fs::remove_file(files::item_path(&root, &folder, Some(&name))?)?;
                     }
                     _ => bail!("unknownOperation"),
                 }

@@ -1,3 +1,4 @@
+import { detached, shutdownDesks, closeChild } from '@/features/workspace/tabs'
 import { nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { activeDocument } from '@/features/editors/useDocument'
@@ -8,6 +9,10 @@ export function useDesktopWindow() {
   let unlisten: (() => void) | undefined
 
   function saveShortcut(event: KeyboardEvent) {
+    if (event.target instanceof Element && event.target.closest('[data-recording]')) {
+      return
+    }
+
     if (
       (event.ctrlKey || event.metaKey) &&
       (event.code === 'KeyS' || event.key.toLowerCase() === 's')
@@ -33,8 +38,15 @@ export function useDesktopWindow() {
 
         await run(async () => {
           await nextTick()
-          await activeDocument.flush()
           await flushDraft()
+
+          if (detached) {
+            await closeChild()
+
+            return
+          }
+
+          await shutdownDesks()
           await getCurrentWindow().destroy()
         })
       })

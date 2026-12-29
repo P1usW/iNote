@@ -1,4 +1,9 @@
 {
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://p1usw.github.io/iNote/latest-macos.json"]
+    }
+  },
   "bundle": {
     "targets": ["app", "dmg"],
     "icon": ["icons/icon.icns", "icons/icon.png"],

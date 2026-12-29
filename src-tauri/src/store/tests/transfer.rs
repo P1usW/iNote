@@ -140,9 +140,20 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
     source
         .db
         .execute("UPDATE mcp_state SET enabled=1 WHERE profile=?", [&id])?;
+    let note = Uuid::new_v4().to_string();
+    call(
+        &mut source,
+        json!({"op":"capture","id":note,"text":"Разобрать материалы"}),
+    )?;
+    call(
+        &mut source,
+        json!({"op":"saveLocal","key":"preferences","data":{"days":7,"contacts":false,"diary":true,"calendar":true}}),
+    )?;
     let (data, local) = source.export_profile(&id, 9)?;
     assert!(local.tracking);
     let json = serde_json::to_value(&data)?;
+    assert_eq!(json["format"], 2);
+    assert_eq!(json["inbox"][0]["id"], note);
     assert_eq!(
         json["records"].as_object().unwrap().len(),
         records::TABLES.len()
@@ -165,6 +176,8 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
     call(&mut target, json!({"op":"logout"}))?;
     target.import_profile(None, data, None, None, 9, "a1")?;
     assert_eq!(login(&mut target, "Иван"), id);
+    assert_eq!(target.inbox()?, json["inbox"]);
+    assert!(target.local_state_value("preferences")?.is_null());
     let restored_uid: String = target.db.query_row(
         "SELECT uid FROM items WHERE profile=? AND name='A.md'",
         [&id],
@@ -225,6 +238,11 @@ fn malformed_or_stale_import_never_replaces_files_or_records() -> Result<()> {
     let (data, local) = store.export_profile(&id, 1)?;
     let baseline = serde_json::to_value(data)?;
     let mut invalid = baseline.clone();
+    invalid["inbox"] = Value::Null;
+    assert!(store
+        .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
+        .is_err());
+    invalid = baseline.clone();
     invalid["items"][0]["path"] = json!("../out");
     assert!(store
         .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import './workspace.css'
+import { detached } from './features/workspace/tabs'
+import SystemActions from './features/system/SystemActions.vue'
 import { RouterView } from 'vue-router'
 import { pendingRoute } from './router'
 import { useAppUpdates } from './features/settings/updates'
@@ -15,8 +17,12 @@ import PersonalWidgets from './features/tools/PersonalWidgets.vue'
 
 useMotion()
 useDesktopWindow()
-useAppUpdates()
-useVersionChecks()
+
+if (!detached) {
+  useAppUpdates()
+  useVersionChecks()
+}
+
 useUiSounds()
 </script>
 
@@ -30,8 +36,11 @@ useUiSounds()
       <component :is="Component" v-if="Component" />
       <StartupPage v-else />
     </RouterView>
-    <ClockWidget />
-    <PersonalWidgets />
+    <template v-if="!detached">
+      <ClockWidget />
+      <PersonalWidgets />
+    </template>
+    <SystemActions />
   </div>
   <AppFeedback />
 </template>

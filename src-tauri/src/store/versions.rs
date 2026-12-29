@@ -36,6 +36,7 @@ impl Store {
     pub(super) fn lock(&self) -> Result<fs::File> {
         let guard = lock(self.directory.parent().unwrap())?;
         self.recover_transfer()?;
+        self.recover_system()?;
         Ok(guard)
     }
 
@@ -57,6 +58,15 @@ impl Store {
         !matches!(
             req,
             Request::Bootstrap
+                | Request::QuickContext
+                | Request::LocalState { .. }
+                | Request::SaveLocal { .. }
+                | Request::IndexBatch
+                | Request::Search { .. }
+                | Request::Trash
+                | Request::Inbox
+                | Request::ExpireTrash
+                | Request::PurgeTrash { .. }
                 | Request::Agents { .. }
                 | Request::Revision
                 | Request::Login { .. }

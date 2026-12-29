@@ -15,7 +15,9 @@ import {
 import { folderIndex } from '@/features/workspace/folders'
 import { report } from '@/ui/feedback'
 import MarkdownEditor from '../MarkdownEditor.vue'
-import { activeDocument } from '../useDocument'
+import { ownDocument } from '../useDocument'
+
+const activeDocument = ownDocument()
 
 const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [text: string]; blur: [] }>()

@@ -1,7 +1,85 @@
 import { createI18n } from 'vue-i18n'
 import { computed } from 'vue'
 
+function example(title: string, hint: string, code: string) {
+  return { title, hint, code }
+}
+
 const ru = {
+  system: {
+    copyName: 'копия',
+    search: 'Поиск',
+    hint: 'Поиск или > для команд',
+    empty: 'Ничего не найдено',
+    reset: 'Сбросить фильтры',
+    source: 'Все источники',
+    folder: 'Папки',
+    document: 'Документы',
+    task: 'Задачи',
+    diary: 'Дневник',
+    calendar: 'Календарь',
+    contacts: 'Контакты',
+    types: 'Все типы',
+    folders: 'Все папки',
+    recent: 'Недавние документы',
+    create: 'Создать заметку',
+    start: 'Запустить таймер',
+    next: 'Открыть рядом',
+    commands: 'Команды',
+    tool: 'Инструменты',
+    settings: 'Настройки',
+    index: 'Обновляем поиск…',
+    inbox: 'Входящие',
+    quick: 'Быстрая заметка',
+    discard: 'Закрыть без сохранения быстрой заметки?',
+    placeholder: 'Запишите мысль или вставьте ссылку…',
+    shortcut: 'Сочетание для быстрой заметки',
+    press: 'Нажмите сочетание клавиш',
+    off: 'Отключить',
+    new: 'Новый Markdown',
+    append: 'Дополнить заметку',
+    card: 'Задача на доске',
+    event: 'Событие календаря',
+    due: 'Срок',
+    board: 'Доска',
+    column: 'Столбец',
+    backlog: 'Бэклог',
+    destination: 'Куда перенести',
+    move: 'Перенести',
+    title: 'Заголовок',
+    noNotes: 'Новых записей нет',
+    noDestination: 'Сначала создайте подходящую папку или документ.',
+    trash: 'Корзина',
+    noTrash: 'Корзина пуста',
+    expires: 'Удаление',
+    removed: 'В корзине с',
+    days: 'Срок хранения в корзине, дней',
+    restore: 'Восстановить',
+    original: 'Исходное расположение',
+    conflict:
+      'В этой папке уже есть объект с таким именем. Сохраните оба или выберите другое расположение.',
+    both: 'Сохранить оба',
+    root: 'Корень профиля',
+    purge: 'Удалить навсегда',
+    emptyTrash: 'Очистить корзину',
+    confirm: 'Безвозвратно удалить {count} объектов общим размером {size}?',
+    selectAll: 'Выбрать всё',
+    tabs: 'Открытые документы',
+    pin: 'Закрепить',
+    unpin: 'Открепить',
+    left: 'Сдвинуть влево',
+    right: 'Сдвинуть вправо',
+    other: 'В другую область',
+    horizontal: 'Разделить по горизонтали',
+    vertical: 'Разделить по вертикали',
+    join: 'Объединить области',
+    detach: 'В отдельное окно',
+    attach: 'В главное окно',
+    reopen: 'Вернуть закрытую вкладку',
+    personal: 'Личные разделы в поиске',
+    error: 'Не удалось сохранить',
+    split: 'Изменить ширину или высоту области',
+  },
   sync: {
     title: 'Синхронизация',
     intro:
@@ -721,12 +799,186 @@ const ru = {
   profileWarning:
     'Профиль «{name}», фотография, избранное, данные всех личных инструментов, папки и документы будут удалены безвозвратно.',
   clearWarning:
-    'Все папки и документы пользователя «{name}» будут удалены безвозвратно. Сам профиль сохранится.',
-  folderWarning:
-    'Папка «{name}» со всеми вложенными папками и документами будет удалена безвозвратно.',
-  docWarning: 'Документ «{name}» будет удалён безвозвратно.',
+    'Все папки, документы и содержимое корзины пользователя «{name}» будут удалены безвозвратно. Профиль и входящие записи сохранятся.',
+  folderWarning: 'Переместить папку «{name}» и всё её содержимое в корзину?',
+  docWarning: 'Переместить документ «{name}» в корзину?',
   visual: 'Документ',
   source: 'Исходник',
+  markdownHelp: {
+    title: 'Справка по Markdown',
+    intro:
+      'В «Документе» попробуйте набрать знак в начале строки и нажать пробел. В «Исходник» можно скопировать любой пример целиком. Переключитесь обратно, чтобы увидеть результат.',
+    search: 'Найти правило или символ',
+    contents: 'Разделы',
+    top: 'К началу страницы',
+    input: 'Как написать',
+    result: 'Результат',
+    copied: 'Скопировано',
+    copy: 'Скопировать пример «{title}»',
+    empty: 'Таких примеров нет. Попробуйте «список» или символ #.',
+    sections: [
+      {
+        title: 'Заголовки и абзацы',
+        examples: [
+          example(
+            'Заголовки от H1 до H6',
+            'Наберите # и пробел перед названием. Чем больше решёток, тем ниже уровень заголовка.',
+            '# План поездки\n## Маршрут\n### Первый день\n#### Утро\n##### Завтрак\n###### Кафе',
+          ),
+          example(
+            'Заголовок с подчёркиванием',
+            'В исходнике под названием можно поставить строку из знаков равенства для H1 или дефисов для H2.',
+            'План поездки\n===\n\nМаршрут\n---',
+          ),
+          example(
+            'Абзацы и переносы строк',
+            'Оставьте пустую строку между абзацами. Для переноса внутри абзаца поставьте в конце строки обратную косую черту или два пробела.',
+            'Встречаемся у вокзала.\\\nОтправление в 9 утра.\n\nБилеты у меня.',
+          ),
+          example(
+            'Горизонтальный разделитель',
+            'Наберите три дефиса на пустой строке. В исходнике отделите их от текста пустой строкой, иначе получится заголовок. Подойдут также *** или ___.',
+            'Утро\n\n---\n\nВечер',
+          ),
+        ],
+      },
+      {
+        title: 'Списки и задачи',
+        examples: [
+          example(
+            'Маркированный список',
+            'Введите дефис и пробел в начале строки. Нажмите Enter для следующего пункта. Ещё один Enter на пустом пункте завершит список. Можно использовать + или *.',
+            '- Билеты\n- Паспорт\n- Зарядка',
+          ),
+          example(
+            'Нумерованный список',
+            'Введите 1, точку и пробел. Первое число задаёт начало нумерации. В исходнике после числа можно также поставить закрывающую скобку.',
+            '1. Купить билеты\n2. Собрать вещи\n3. Вызвать такси',
+          ),
+          example(
+            'Вложенный список',
+            'Сдвиньте маркер под начало текста родительского пункта. Вложенные списки могут быть другого типа.',
+            '1. Собрать рюкзак\n   - Вода\n   - Карта\n2. Проверить маршрут',
+          ),
+          example(
+            'Чек-лист',
+            'После дефиса и пробела введите [ ] и ещё один пробел. Для выполненной задачи поставьте внутри скобок латинскую x.',
+            '- [x] Выбрать поезд\n- [ ] Оплатить билеты',
+          ),
+          example(
+            'Несколько абзацев в пункте',
+            'После пустой строки выровняйте продолжение по началу текста пункта.',
+            '- Забронировать отель\n\n  Попросить тихий номер.\n\n- Проверить почту',
+          ),
+        ],
+      },
+      {
+        title: 'Оформление текста',
+        examples: [
+          example(
+            'Полужирный текст и курсив',
+            'Поставьте с обеих сторон слова одну звёздочку для курсива или две для полужирного текста. Подойдут и знаки подчёркивания. Три звёздочки объединяют оба стиля.',
+            '**Важно** и *интересно*\n\n__Время__ и _место_\n\n***Не опоздайте!***',
+          ),
+          example(
+            'Зачёркивание',
+            'Окружите фрагмент двумя тильдами с каждой стороны.',
+            'Выезд ~~в пятницу~~ в субботу.',
+          ),
+          example(
+            'Цитаты',
+            'Введите > и пробел. Повторите знак для цитаты внутри цитаты. Для нового абзаца в цитате оставьте между строками один знак >.',
+            '> Поезд уже на платформе.\n>\n> > Я у второго вагона.',
+          ),
+          example(
+            'Экранирование символов',
+            'Чтобы показать знак разметки как обычный символ, поставьте перед ним обратную косую черту.',
+            '\\# Это текст\n\n\\*Звёздочки\\* и \\[скобки\\]',
+          ),
+        ],
+      },
+      {
+        title: 'Ссылки и изображения',
+        examples: [
+          example(
+            'Ссылка в тексте',
+            'Текст заключите в квадратные скобки, адрес — в круглые. Подсказка в кавычках необязательна. В «Документе» можно выделить слова и вставить адрес. Чтобы перейти по ссылке, щёлкните по ней с Ctrl или ⌘ на Mac.',
+            '[Расписание](https://example.com "Время отправления")',
+          ),
+          example(
+            'Ссылки по метке',
+            'Укажите адрес один раз на отдельной строке. Повторно используйте метку для других ссылок с тем же адресом.',
+            '[Карта][путь] и [маршрут][путь]\n\n[путь]: https://example.com/map',
+          ),
+          example(
+            'Адреса и почта',
+            'Заключите адрес сайта или электронной почты в угловые скобки. В исходнике GFM распознаёт и обычные веб-адреса. iNote открывает в браузере ссылки HTTP и HTTPS.',
+            '<https://example.com>\n\n<hello@example.com>\n\nwww.example.com',
+          ),
+          example(
+            'Изображение',
+            'Перед ссылкой добавьте !. В квадратных скобках опишите картинку, в круглых укажите её адрес. В примере показан локальный значок iNote.',
+            '![Значок iNote](https://example.com/icon.png)',
+          ),
+          example(
+            'Сноска',
+            'Поставьте метку с ^ после слова. В отдельном абзаце повторите метку и добавьте пояснение после двоеточия.',
+            'Встреча у входа[^1].\n\n[^1]: Со стороны парка.',
+          ),
+        ],
+      },
+      {
+        title: 'Код',
+        examples: [
+          example(
+            'Код в строке',
+            'Окружите фрагмент обратными кавычками. Если внутри уже есть такая кавычка, используйте по две с каждой стороны.',
+            'Файл `plan.md` и символ `` ` ``.',
+          ),
+          example(
+            'Блок кода с подсветкой',
+            'Поставьте три обратные кавычки до и после кода. Укажите язык сразу после первых кавычек, например js, py или rust. В «Документе» нажмите пробел после метки языка.',
+            '```js\nconst days = 3\nconsole.log(days)\n```',
+          ),
+          example(
+            'Другие способы записать блок',
+            'В исходнике можно ограничить код тремя тильдами или начать каждую строку с четырёх пробелов после пустой строки.',
+            '~~~\n**текст как есть**\n~~~\n\n    # Это тоже код',
+          ),
+        ],
+      },
+      {
+        title: 'Таблицы',
+        examples: [
+          example(
+            'Строки и столбцы',
+            'Разделяйте ячейки вертикальной чертой. Под шапкой добавьте строку с дефисами. В «Документе» введите |2x3| и пробел, чтобы создать два столбца и три строки.',
+            '| День | Город |\n| --- | --- |\n| Пн | Омск |\n| Вт | Томск |',
+          ),
+          example(
+            'Выравнивание в столбцах',
+            'Двоеточия на строке с дефисами задают выравнивание по левому краю, центру или правому краю. Внутри ячейки пишите \\| для самой вертикальной черты.',
+            '| Место | Ряд | Цена |\n| :--- | :---: | ---: |\n| Окно | 5 | 900 |\n| Проход | 12 | 1 200 |',
+          ),
+        ],
+      },
+      {
+        title: 'Специальные символы и HTML',
+        examples: [
+          example(
+            'Именованные и числовые коды',
+            'В исходнике укажите имя или номер символа между & и точкой с запятой. Внутри блока кода запись останется буквальной.',
+            '&copy; iNote &mdash; 10 &#176;C',
+          ),
+          example(
+            'HTML в Markdown',
+            'Некоторые программы применяют встроенные теги HTML. В iNote виден сам текст тегов. Для оформления используйте Markdown.',
+            '<u>Заметка</u>',
+          ),
+        ],
+      },
+    ],
+  },
   write: 'Начните писать…',
   service: 'Сервис',
   database: 'База данных',
@@ -802,6 +1054,9 @@ const ru = {
   close: 'Закрыть',
   deleteBlock: 'Удалить выделенное',
   errors: {
+    shortcutUnavailable:
+      'Сочетание занято или недоступно. Назначьте другое в настройках.',
+    windowUnavailable: 'Окно редактора не ответило. Проверьте его и повторите.',
     autostart: 'Не удалось прочитать или изменить настройку автозапуска.',
     externalConflict: 'Данные уже изменены агентом. Проверьте текущую версию.',
     storageBusy: 'Хранилище занято. Повторите попытку.',
@@ -835,6 +1090,79 @@ const ru = {
   },
 }
 const en: typeof ru = {
+  system: {
+    copyName: 'copy',
+    search: 'Search',
+    hint: 'Search or > for commands',
+    empty: 'No results',
+    reset: 'Reset filters',
+    source: 'All sources',
+    folder: 'Folders',
+    document: 'Documents',
+    task: 'Tasks',
+    diary: 'Diary',
+    calendar: 'Calendar',
+    contacts: 'Contacts',
+    types: 'All types',
+    folders: 'All folders',
+    recent: 'Recent documents',
+    create: 'Create note',
+    start: 'Start timer',
+    next: 'Open beside',
+    commands: 'Commands',
+    tool: 'Tools',
+    settings: 'Settings',
+    index: 'Updating search…',
+    inbox: 'Inbox',
+    quick: 'Quick note',
+    discard: 'Close without saving the quick note?',
+    placeholder: 'Write a thought or paste a link…',
+    shortcut: 'Quick note shortcut',
+    press: 'Press a key combination',
+    off: 'Disable',
+    new: 'New Markdown',
+    append: 'Append to note',
+    card: 'Board task',
+    event: 'Calendar event',
+    due: 'Due date',
+    board: 'Board',
+    column: 'Column',
+    backlog: 'Backlog',
+    destination: 'Destination',
+    move: 'Transfer',
+    title: 'Title',
+    noNotes: 'No incoming notes',
+    noDestination: 'Create a suitable folder or document first.',
+    trash: 'Trash',
+    noTrash: 'The trash is empty',
+    expires: 'Expires',
+    removed: 'Trashed on',
+    days: 'Keep items in trash for days',
+    restore: 'Restore',
+    original: 'Original location',
+    conflict: 'This name is taken. Keep both or select a different location.',
+    both: 'Keep both',
+    root: 'Profile root',
+    purge: 'Delete permanently',
+    emptyTrash: 'Empty trash',
+    confirm: 'Permanently delete {count} items totalling {size}?',
+    selectAll: 'Select all',
+    tabs: 'Open documents',
+    pin: 'Pin',
+    unpin: 'Unpin',
+    left: 'Move left',
+    right: 'Move right',
+    other: 'Move to other pane',
+    horizontal: 'Split horizontally',
+    vertical: 'Split vertically',
+    join: 'Merge panes',
+    detach: 'Move to new window',
+    attach: 'Return to main window',
+    reopen: 'Reopen closed tab',
+    personal: 'Search personal data',
+    error: 'Could not save',
+    split: 'Resize pane',
+  },
   sync: {
     title: 'Sync',
     intro:
@@ -1547,12 +1875,186 @@ const en: typeof ru = {
   profileWarning:
     'The profile “{name}”, photo, favorites, all personal tool data, folders and documents will be permanently deleted.',
   clearWarning:
-    'All folders and documents belonging to “{name}” will be permanently deleted. The profile will remain.',
-  folderWarning:
-    'The folder “{name}” and all its subfolders and documents will be permanently deleted.',
-  docWarning: 'The document “{name}” will be permanently deleted.',
+    'All files, folders and trash of “{name}” will be permanently deleted. Your profile and inbox will remain.',
+  folderWarning: 'Move “{name}” and its contents to the trash?',
+  docWarning: 'Move “{name}” to the trash?',
   visual: 'Document',
   source: 'Source',
+  markdownHelp: {
+    title: 'Markdown guide',
+    intro:
+      'In Document, try typing a marker at the start of a line followed by a space. You can paste any complete example into Source and switch back to see the result.',
+    search: 'Find a rule or symbol',
+    contents: 'Sections',
+    top: 'Back to top',
+    input: 'What to type',
+    result: 'Result',
+    copied: 'Copied',
+    copy: 'Copy “{title}” example',
+    empty: 'No examples found. Try “list” or the # symbol.',
+    sections: [
+      {
+        title: 'Headings and paragraphs',
+        examples: [
+          example(
+            'Headings from H1 to H6',
+            'Type # and a space before the title. Add more hashes for lower heading levels.',
+            '# Trip plan\n## Route\n### Day one\n#### Morning\n##### Breakfast\n###### Café',
+          ),
+          example(
+            'Underlined headings',
+            'In Source, put a line of equal signs below a title for H1 or hyphens for H2.',
+            'Trip plan\n===\n\nRoute\n---',
+          ),
+          example(
+            'Paragraphs and line breaks',
+            'Leave a blank line between paragraphs. End a line with a backslash or two spaces for a break within the same paragraph.',
+            'Meet me at the station.\\\nWe leave at nine.\n\nI have the tickets.',
+          ),
+          example(
+            'Horizontal rule',
+            'Type three hyphens on an empty line. In Source, leave a blank line above them to avoid creating a heading. You can also use *** or ___.',
+            'Morning\n\n---\n\nEvening',
+          ),
+        ],
+      },
+      {
+        title: 'Lists and tasks',
+        examples: [
+          example(
+            'Bulleted list',
+            'Start a line with a hyphen and a space. Press Enter for the next item and Enter again on an empty item to finish. You can also use + or *.',
+            '- Tickets\n- Passport\n- Charger',
+          ),
+          example(
+            'Numbered list',
+            'Type 1 followed by a period and a space. The first number sets the starting point. In Source you can also use a closing parenthesis after the number.',
+            '1. Buy tickets\n2. Pack bags\n3. Call a taxi',
+          ),
+          example(
+            'Nested list',
+            'Indent the marker until it lines up with the parent item’s text. You can mix different types of lists.',
+            '1. Pack a bag\n   - Water\n   - Map\n2. Check the route',
+          ),
+          example(
+            'Task list',
+            'After the hyphen and space, type [ ] followed by another space. Put an x inside the brackets for a completed task.',
+            '- [x] Pick a train\n- [ ] Pay for tickets',
+          ),
+          example(
+            'Multiple paragraphs in a list item',
+            'Leave a blank line and indent the next paragraph to align with the start of the item’s text.',
+            '- Book a hotel\n\n  Ask for a quiet room.\n\n- Check email',
+          ),
+        ],
+      },
+      {
+        title: 'Text formatting',
+        examples: [
+          example(
+            'Bold and italic',
+            'Surround words with one asterisk for italics or two for bold. Underscores work too. Use three asterisks to combine the styles.',
+            '**Important** and *interesting*\n\n__Time__ and _place_\n\n***Be on time!***',
+          ),
+          example(
+            'Strikethrough',
+            'Put two tildes on either side of the text.',
+            'Leaving on ~~Friday~~ Saturday.',
+          ),
+          example(
+            'Blockquotes',
+            'Type > and a space. Repeat the marker to nest a quote. Use a line containing only > to start another paragraph in the quote.',
+            '> The train is here.\n>\n> > I’m by the second car.',
+          ),
+          example(
+            'Escaping characters',
+            'Put a backslash before a formatting character to show the symbol itself.',
+            '\\# Plain text\n\n\\*Asterisks\\* and \\[brackets\\]',
+          ),
+        ],
+      },
+      {
+        title: 'Links and images',
+        examples: [
+          example(
+            'Inline link',
+            'Put the text in brackets and the address in parentheses. The quoted title is optional. In Document, you can select words and paste a URL. Hold Ctrl or ⌘ on Mac while clicking to open a link.',
+            '[Timetable](https://example.com "Departure times")',
+          ),
+          example(
+            'Reference links',
+            'Define the address once on a separate line. Reuse its label for other links to the same address.',
+            '[Map][trip] and [route][trip]\n\n[trip]: https://example.com/map',
+          ),
+          example(
+            'Web and email addresses',
+            'Wrap a web or email address in angle brackets. GFM also recognizes bare web addresses in Source. iNote opens HTTP and HTTPS links in your browser.',
+            '<https://example.com>\n\n<hello@example.com>\n\nwww.example.com',
+          ),
+          example(
+            'Image',
+            'Add ! before a link. Describe the image in brackets and put its address in parentheses. The example uses a local copy of the iNote icon.',
+            '![iNote icon](https://example.com/icon.png)',
+          ),
+          example(
+            'Footnote',
+            'Add a label starting with ^ after a word. In a separate paragraph, repeat the label followed by a colon and the note.',
+            'Meet at the entrance[^1].\n\n[^1]: On the park side.',
+          ),
+        ],
+      },
+      {
+        title: 'Code',
+        examples: [
+          example(
+            'Inline code',
+            'Surround the code with backticks. Use two on either side if the code itself contains a backtick.',
+            'The file `plan.md` and the symbol `` ` ``.',
+          ),
+          example(
+            'Code block with syntax highlighting',
+            'Put three backticks before and after the code. Add a language such as js, py or rust immediately after the opening backticks. In Document, press space after the language name.',
+            '```js\nconst days = 3\nconsole.log(days)\n```',
+          ),
+          example(
+            'Other ways to write a code block',
+            'In Source, fence the code with three tildes or leave a blank line and indent each line of code by four spaces.',
+            '~~~\n**literal text**\n~~~\n\n    # This is code too',
+          ),
+        ],
+      },
+      {
+        title: 'Tables',
+        examples: [
+          example(
+            'Rows and columns',
+            'Separate cells with vertical bars. Add a row of hyphens under the header. In Document, type |2x3| and a space to create two columns and three rows.',
+            '| Day | City |\n| --- | --- |\n| Mon | Rome |\n| Tue | Turin |',
+          ),
+          example(
+            'Column alignment',
+            'Place colons on the row of hyphens to align text to the left, center or right. Use \\| for a literal vertical bar in a cell.',
+            '| Seat | Row | Fare |\n| :--- | :---: | ---: |\n| Window | 5 | 900 |\n| Aisle | 12 | 1 200 |',
+          ),
+        ],
+      },
+      {
+        title: 'Special characters and HTML',
+        examples: [
+          example(
+            'Named and numeric references',
+            'In Source, put the character’s name or number between & and a semicolon. Inside a code block the reference appears literally.',
+            '&copy; iNote &mdash; 10 &#176;C',
+          ),
+          example(
+            'HTML in Markdown',
+            'Some apps render embedded HTML tags. iNote shows the tags as text. Use Markdown to format your content.',
+            '<u>Note</u>',
+          ),
+        ],
+      },
+    ],
+  },
   write: 'Start writing…',
   service: 'Service',
   database: 'Database',
@@ -1623,6 +2125,8 @@ const en: typeof ru = {
   close: 'Close',
   deleteBlock: 'Delete selection',
   errors: {
+    shortcutUnavailable: 'Shortcut taken or unavailable. Choose another in Settings.',
+    windowUnavailable: 'The editor window did not respond. Check the window and retry.',
     autostart: 'Could not read or change the startup setting.',
     externalConflict: 'An agent changed this data. Check the latest version.',
     storageBusy: 'Storage is busy. Try again.',
@@ -1659,6 +2163,11 @@ export const i18n = createI18n({
   fallbackLocale: 'en',
   messages: { ru, en },
 })
+
+// Markdown pipes, braces and email addresses are literal text, not message syntax.
+export const markdownSections = computed(() =>
+  i18n.global.locale.value === 'ru' ? ru.markdownHelp.sections : en.markdownHelp.sections,
+)
 
 // CodeMirror looks up phrases by their English text.
 export const codeMirrorRu = {

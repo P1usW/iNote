@@ -20,6 +20,8 @@ import license from '../../../LICENSE?raw'
 import AgentSettings from './AgentSettings.vue'
 import UpdateSetting from './UpdateSetting.vue'
 import AutostartSetting from './AutostartSetting.vue'
+import SystemSettings from '../system/SystemSettings.vue'
+import { watch, nextTick } from 'vue'
 
 const [licenseTitle, ...licenseParagraphs] = license.trim().split(/\r?\n\r?\n/)
 const props = defineProps<{ settings: Settings; login?: string }>()
@@ -32,6 +34,30 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const route = useRoute()
 
+watch(
+  () => route.query.setting,
+  async (key) => {
+    if (typeof key !== 'string') {
+      return
+    }
+
+    await nextTick()
+    const label = t(key)
+    const field = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.settings-page .setting-row,.settings-page h3,.settings-page h2,.settings-page button',
+      ),
+    ].find((el) => el.textContent?.trim().startsWith(label))
+
+    if (field) {
+      field.scrollIntoView({ block: 'center' })
+      field.classList.add('setting-match')
+      setTimeout(() => field.classList.remove('setting-match'), 2000)
+    }
+  },
+  { immediate: true, flush: 'post' },
+)
+
 function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMRect) {
   emit('update', { ...props.settings, [key]: value }, key, origin)
 }
@@ -41,7 +67,12 @@ function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMR
   <section class="page settings-page">
     <h1>{{ t('settings') }}</h1>
     <Tabs
-      :default-value="route.query.tab === 'sync' ? 'sync' : 'general'"
+      :key="String(route.query.tab)"
+      :default-value="
+        ['sync', 'account', 'agents', 'data'].includes(String(route.query.tab))
+          ? String(route.query.tab)
+          : 'general'
+      "
       @update:model-value="playUiSound('tab')"
     >
       <TabsList class="max-w-full flex-wrap justify-start !h-auto">
@@ -124,6 +155,7 @@ function set<K extends keyof Settings>(key: K, value: Settings[K], origin?: DOMR
           />
         </div>
         <AutostartSetting />
+        <SystemSettings />
         <UpdateSetting
           :auto-check="settings.autoCheckUpdates"
           @update:auto-check="set('autoCheckUpdates', $event)"

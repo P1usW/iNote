@@ -250,11 +250,11 @@
   flex: none;
 }
 
-.shell:has(.task-detail) {
+.shell:has(.desk-editor.displayed .task-detail) {
   grid-template-columns: minmax(0, 1fr);
 }
-.shell:has(.task-detail) > .sidebar,
-.work:has(.task-detail) > .breadcrumbs {
+.shell:has(.desk-editor.displayed .task-detail) > .sidebar,
+.work:has(.desk-editor.displayed .task-detail) > .breadcrumbs {
   display: none;
 }
 .task-detail {

@@ -21,6 +21,7 @@ import {
   user,
 } from '@/features/profiles/session'
 import { loadFolders } from '@/features/workspace/folders'
+import { flushAll } from '../workspace/tabs'
 import { flushDraft } from '@/features/tools/drafts'
 import { todayPrefs, initialPrefs } from '@/features/tools/personal'
 import { ask, prompt } from '@/ui/pageActions'
@@ -242,6 +243,7 @@ function publish() {
       }
 
       await flushDraft()
+      await flushAll()
       await apply(() => syncCommand({ op: 'export', seen: row?.snapshot ?? null }))
       notice.value = t('sync.sent')
     },
@@ -270,6 +272,7 @@ function restore(row: Published) {
       }
 
       await flushDraft()
+      await flushAll()
       await apply(() =>
         syncCommand({
           op: 'import',

@@ -4,10 +4,22 @@ import {
   createWebHashHistory,
   type RouteLocationNormalized,
 } from 'vue-router'
-import { api, readDraft, type DraftFile } from '@/api'
+import { api, type DraftFile } from '@/api'
 import { active, restoreSession } from '@/features/profiles/session'
 import { folderIndex, loadFolders } from '@/features/workspace/folders'
-import { activeDocument } from '@/features/editors/useDocument'
+import { currentDocument, flushLocal } from '@/features/editors/useDocument'
+import {
+  activateTab,
+  layout,
+  prepareTab,
+  restoreDesk,
+  tabRoute,
+  selected,
+  detached,
+  redirectRemote,
+  resetDesk,
+  catalog,
+} from '@/features/workspace/tabs'
 import { busy, dismissFeedback, error, report } from '@/ui/feedback'
 import { prompt } from '@/ui/pageActions'
 import { todayPrefs, initialPrefs } from './features/tools/personal'
@@ -17,7 +29,8 @@ import { flushDraft } from '@/features/tools/drafts'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    initialContent?: DraftFile
+    initialContent?: DraftFile[]
+    uid?: string
   }
 }
 
@@ -53,6 +66,21 @@ export const router = createRouter({
           name: 'profile',
           component: () => import('@/features/profiles/ProfilePage.vue'),
         },
+        {
+          path: 'profiles/:profile/inbox',
+          name: 'inbox',
+          component: () => import('@/features/system/InboxPage.vue'),
+        },
+        {
+          path: 'profiles/:profile/trash',
+          name: 'trash',
+          component: () => import('@/features/system/TrashPage.vue'),
+        },
+        {
+          path: 'profiles/:profile/markdown-help',
+          name: 'markdownHelp',
+          component: () => import('@/features/editors/MarkdownHelpPage.vue'),
+        },
         ...tools.map((tool) => ({
           path: 'profiles/:profile/tools/' + tool.id,
           name: tool.id,
@@ -67,7 +95,7 @@ export const router = createRouter({
         {
           path: 'profiles/:profile/folders/:folder/documents/:name',
           name: 'document',
-          component: () => import('@/features/editors/DocumentPage.vue'),
+          component: () => import('@/features/workspace/DocumentDesk.vue'),
         },
       ],
     },
@@ -103,7 +131,7 @@ router.beforeEach(async (to, from) => {
     return { name: 'startup' }
   }
 
-  if (to.name === 'settings') {
+  if (to.name === 'settings' && !active.value) {
     return true
   }
 
@@ -111,23 +139,31 @@ router.beforeEach(async (to, from) => {
 
   if (!profile) {
     initializedProfile = null
+    resetDesk()
     todayPrefs.value = initialPrefs()
 
     return to.name === 'login' || { name: 'login' }
   }
 
   if (initializedProfile !== profile) {
-    const prefs = await api<ReturnType<typeof initialPrefs>>(profile, {
-      op: 'listRecords',
-      kind: 'today_preferences',
-    }).catch(report)
+    const prefs = detached
+      ? undefined
+      : await api<ReturnType<typeof initialPrefs>>(profile, {
+          op: 'listRecords',
+          kind: 'today_preferences',
+        }).catch(report)
 
     if (active.value !== profile) {
       return false
     }
 
     todayPrefs.value = prefs?.[0] ?? initialPrefs()
+    await restoreDesk(profile, todayPrefs.value.auto)
     initializedProfile = profile
+
+    if (detached) {
+      return selected.value ? tabRoute(selected.value) : false
+    }
 
     // Only choose a landing page at sign-in. Preserve explicit deep links.
     if (
@@ -136,6 +172,17 @@ router.beforeEach(async (to, from) => {
     ) {
       return personalRoute('today')
     }
+
+    if (
+      selected.value &&
+      (to.name === 'home' || to.name === 'login' || from.name === 'login')
+    ) {
+      return tabRoute(selected.value)
+    }
+  }
+
+  if (to.name === 'settings') {
+    return true
   }
 
   if (to.name === 'login' || to.name === 'home') {
@@ -148,7 +195,13 @@ router.beforeEach(async (to, from) => {
     return homeRoute()
   }
 
-  if (to.name === 'profile' || tools.some((tool) => tool.id === to.name)) {
+  if (
+    to.name === 'markdownHelp' ||
+    to.name === 'trash' ||
+    to.name === 'inbox' ||
+    to.name === 'profile' ||
+    tools.some((tool) => tool.id === to.name)
+  ) {
     return true
   }
 
@@ -171,30 +224,35 @@ router.beforeResolve(async (to, from) => {
     return false
   }
 
-  pendingRoute.value = to
+  const visible =
+    from.name === 'document' &&
+    to.name === 'document' &&
+    layout.panes.some((p) => {
+      const doc = catalog.value.get(p.selected)
+
+      return doc && doc.folder === to.params.folder && doc.name === to.params.name
+    })
+
+  if (!visible) {
+    pendingRoute.value = to
+  }
 
   try {
     await flushDraft()
 
-    if (to.path === from.path && from.matched.length) {
-      if (
-        to.name === 'document' &&
-        (to.query.card !== from.query.card || to.query.view !== from.query.view)
-      ) {
-        await activeDocument.flush()
-      }
-
-      return
-    }
-
-    await activeDocument.flush()
+    await flushLocal()
 
     if (to.name === 'document') {
-      to.meta.initialContent = await readDraft(
-        String(to.params.profile),
-        String(to.params.folder),
-        String(to.params.name),
+      const d = [...catalog.value.values()].find(
+        (d) => d.folder === to.params.folder && d.name === to.params.name,
       )
+
+      if (!d || (await redirectRemote(d.uid, to.query))) {
+        return false
+      }
+
+      to.meta.uid = d.uid
+      to.meta.initialContent = await prepareTab(d.uid)
     }
   } catch (cause) {
     report(cause)
@@ -208,17 +266,26 @@ router.afterEach((to, from, failure) => {
     pendingRoute.value = null
   }
 
-  if (failure || (from.matched.length && to.path === from.path)) {
+  if (failure) {
     return
   }
 
   prompt.value = null
-  activeDocument.close()
+
+  if (to.name !== 'document') {
+    currentDocument.value = undefined
+  }
 
   if (to.name === 'document') {
     const profile = String(to.params.profile)
     const folder = String(to.params.folder)
     const name = String(to.params.name)
+
+    activateTab(to.meta.uid!, to.query, to.meta.initialContent!)
+
+    if (to.path === from.path) {
+      return
+    }
 
     api(profile, { op: 'markOpened', folder, name })
       .then((at) => {
@@ -233,14 +300,6 @@ router.afterEach((to, from, failure) => {
         }
       })
       .catch(report)
-    activeDocument.activate(
-      {
-        profile: String(to.params.profile),
-        folder: String(to.params.folder),
-        name: String(to.params.name),
-      },
-      to.meta.initialContent!,
-    )
   }
 })
 

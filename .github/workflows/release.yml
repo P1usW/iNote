@@ -1,4 +1,5 @@
 name: Publish desktop release
+run-name: ${{ inputs.macos_only && 'Optional macOS' || 'Windows and Linux' }} · ${{ inputs.tag || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -7,6 +8,10 @@ on:
         description: Existing release tag (e.g. v0.2.2)
         required: true
         type: string
+      macos_only:
+        description: Add macOS packages to an already published release
+        type: boolean
+        default: false
   push:
     tags: ['v*.*.*']
 
@@ -21,8 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-latest]
+        os: ${{ fromJSON(inputs.macos_only && '["macos-latest"]' || '["windows-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ inputs.macos_only && 60 || 360 }}
     env:
       MACOS_BUNDLE: src-tauri/target/universal-apple-darwin/release/bundle
     steps:
@@ -138,6 +144,7 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    concurrency: inote-publish-${{ inputs.tag || github.ref_name }}
     permissions:
       contents: write
     steps:
@@ -152,13 +159,18 @@ jobs:
       - name: Verify signatures and publish the packages
         env:
           GH_TOKEN: ${{ github.token }}
+          MACOS_ONLY: ${{ inputs.macos_only || false }}
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
           shopt -s failglob
-          mac="bundle/iNote_${version}_universal"
-          packages=(bundle/*-setup.exe bundle/*.deb bundle/*.AppImage "$mac.dmg" "$mac.app.tar.gz")
-          [[ ${#packages[@]} -eq 5 ]]
+          if [[ "$MACOS_ONLY" == true ]]; then
+            mac="iNote_${version}_universal"
+            packages=("bundle/$mac.dmg" "bundle/$mac.app.tar.gz")
+          else
+            packages=(bundle/*-setup.exe bundle/*.deb bundle/*.AppImage)
+            [[ ${#packages[@]} -eq 3 ]]
+          fi
           sudo apt-get update -qq
           sudo apt-get install -y minisign
           jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json | base64 -d > "$RUNNER_TEMP/updater.pub"
@@ -169,7 +181,18 @@ jobs:
             assets+=("$package" "$package.sig")
           done
 
-          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
+          if [[ "$MACOS_ONLY" == true ]]; then
+            # Never create a Mac-only release or replace a complete set on a retry.
+            release=$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,assets)
+            jq -e '(.isDraft or .isPrerelease) | not' <<< "$release"
+            missing=$(jq -er --arg mac "$mac" '
+              [.assets[] | select(.size > 0) | .name] as $available |
+              [".dmg", ".dmg.sig", ".app.tar.gz", ".app.tar.gz.sig"] |
+              map($mac + .) - $available | length' <<< "$release")
+            if [[ "$missing" -gt 0 ]]; then
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+            fi
+          elif draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
             if [[ "$draft" == true ]]; then
               gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
               gh release edit "$RELEASE_TAG" --draft=false
@@ -185,3 +208,20 @@ jobs:
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
+
+  # A separate run keeps even an unassigned macOS job out of the release queue.
+  request-macos:
+    needs: pages
+    if: github.event_name == 'push' && vars.INOTE_BUILD_MACOS != 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Request optional macOS build without waiting for a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh workflow run release.yml --ref "$RELEASE_TAG" -f tag="$RELEASE_TAG" -f macos_only=true; then
+            echo "::warning::Could not request macOS build. Retry manually with macos_only enabled."
+          fi

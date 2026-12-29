@@ -5,6 +5,8 @@ import { ensureSyntaxTree, highlightingFor } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { highlightTree, tags } from '@lezer/highlight'
 import { pastedUrl } from '../src/features/editors/linkUrl.ts'
+import { createPreviewParser } from '../src/features/editors/markdownPreview.ts'
+import { i18n } from '../src/i18n.ts'
 import {
   codeLanguage,
   codeLanguages,
@@ -12,6 +14,73 @@ import {
   markdownHighlighting,
   markdownOptions,
 } from '../src/features/editors/markdownCode.ts'
+
+test('Markdown guide examples render with the same structure in both languages', async () => {
+  const { parse, destroy } = await createPreviewParser()
+  const structures = []
+
+  try {
+    for (const locale of i18n.global.availableLocales) {
+      const { sections } = i18n.global.getLocaleMessage(locale).markdownHelp
+      const topics = []
+
+      for (const section of sections) {
+        assert.ok(section.title && section.examples.length)
+        const examples = []
+
+        for (const { title, hint, code } of section.examples) {
+          assert.ok(title && hint && code)
+          const doc = parse(code)
+          const nodes = []
+
+          doc.check()
+          doc.descendants((node) => {
+            nodes.push(node.type.name, ...node.marks.map((mark) => mark.type.name))
+
+            if (node.attrs.checked != null) {
+              nodes.push(node.attrs.checked)
+            }
+          })
+          assert.ok(nodes.length, title)
+          examples.push(nodes)
+        }
+
+        topics.push(examples)
+      }
+
+      const types = new Set(topics.flat(2))
+
+      for (const type of [
+        'heading',
+        'bullet_list',
+        'ordered_list',
+        true,
+        false,
+        'blockquote',
+        'hr',
+        'link',
+        'image',
+        'strong',
+        'emphasis',
+        'strike_through',
+        'inlineCode',
+        'code_block',
+        'table',
+        'footnote_definition',
+        'footnote_reference',
+        'html',
+      ]) {
+        assert.ok(types.has(type), `${locale}: ${type}`)
+      }
+
+      structures.push(topics)
+    }
+
+    assert.deepEqual(structures[0], structures[1])
+  } finally {
+    await destroy()
+  }
+})
 
 test('accepts a single http or https URL', () => {
   assert.equal(pastedUrl('https://example.com'), 'https://example.com')

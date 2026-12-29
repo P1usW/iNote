@@ -4,6 +4,8 @@
   "windows": ["main"],
   "permissions": [
     "allow-workspace",
+    "allow-system-window",
+    "allow-set-shortcut",
     "allow-github-sync",
     "allow-save-export",
     "allow-open-link",

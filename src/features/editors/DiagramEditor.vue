@@ -12,7 +12,8 @@ import {
 } from '@xyflow/vue'
 import { useEventListener } from '@vueuse/core'
 import { words as w } from '@/i18n'
-import { files, openLinked } from './studio/studio'
+import { ownDocument } from './useDocument'
+import { linkTargets, openLinked } from './studio/studio'
 import { imageData } from './studio/media'
 import { report } from '@/ui/feedback'
 import DiagramExport from './DiagramExport.vue'
@@ -72,7 +73,10 @@ const edges = shallowRef(graph.edges)
 const viewport = shallowRef(graph.viewport)
 const canvas = ref<HTMLElement>()
 const shell = ref<HTMLElement>()
-const flow = setupVueFlow<FlowNode, FlowEdge>()
+
+const docSession = ownDocument()
+const files = linkTargets(docSession.uid)
+const flow = setupVueFlow<FlowNode, FlowEdge>({ id: docSession.uid.value })
 const history = useDiagramHistory(nodes, edges)
 const onContextClick = useDiagramPan(canvas, flow.panBy)
 const gridVisible = ref(true)
@@ -193,6 +197,10 @@ function choosePicture(e: Event) {
 }
 
 useEventListener(window, 'paste', (e) => {
+  if (!docSession.focused.value) {
+    return
+  }
+
   if (
     (e.target as Element)?.closest?.(
       'input,textarea, [role=combobox], [role=listbox],[contenteditable=true]',
@@ -486,6 +494,10 @@ useEventListener(
   window,
   'keydown',
   (event: KeyboardEvent) => {
+    if (!docSession.focused.value) {
+      return
+    }
+
     const target = event.target
 
     if (

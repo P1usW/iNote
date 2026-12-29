@@ -14,6 +14,10 @@ export function documentRoute(folder: string, name: string) {
   return { name: 'document', params: { profile: active.value!, folder, name } }
 }
 
+export function markdownHelpRoute() {
+  return { name: 'markdownHelp', params: { profile: active.value! } }
+}
+
 export function homeRoute(preferredFolder?: string) {
   if (!active.value) {
     return { name: 'login' }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ownDocument } from '../useDocument'
 import { useRetained } from '@/ui/useRetained'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
@@ -40,6 +41,8 @@ import {
   type Row,
   type Column,
 } from './tableModel'
+
+const docSession = ownDocument()
 
 const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [content: string] }>()
@@ -291,6 +294,10 @@ async function pasteRange() {
 }
 
 useEventListener(window, 'paste', (e) => {
+  if (!docSession.focused.value) {
+    return
+  }
+
   if (document.activeElement === sheet.value && !e.defaultPrevented) {
     onPaste(e)
   }

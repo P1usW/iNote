@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRetained } from '@/ui/useRetained'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { personalRoute } from '@/navigation'
 import { birthdays, type Contact } from '../lifeModel'
 import { useRecords } from '../records'
@@ -30,6 +30,23 @@ const { rows: contacts } = useRecords<Contact>('contacts')
 const localToday = () => today(getLocalTimeZone())
 const todayDate = ref(localToday().toString())
 const anchor = shallowRef(localToday())
+const route = useRoute()
+const target = ref('')
+
+watch(
+  () => [route.query.date, route.query.event],
+  ([date, id]) => {
+    if (typeof date === 'string' && typeof id === 'string') {
+      try {
+        anchor.value = parseDate(date)
+        target.value = id
+      } catch {
+        target.value = ''
+      }
+    }
+  },
+  { immediate: true },
+)
 const view = ref<CalendarView>('month')
 const range = computed(() => period(anchor.value, view.value))
 const events = shallowRef<CalendarEvent[]>([])
@@ -112,6 +129,16 @@ watch(
 
       if (!stale) {
         events.value = result
+
+        if (target.value) {
+          const found = result.find((e) => e.id === target.value)
+
+          if (found) {
+            draft.value = found
+          }
+
+          target.value = ''
+        }
       }
     } catch (error) {
       if (!stale) {
