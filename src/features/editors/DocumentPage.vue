@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,12 @@ import { documentIcons } from '@/features/workspace/documentIcons'
 import { useFileActions } from '@/features/workspace/useFileActions'
 import { report } from '@/ui/feedback'
 import DocumentConflict from './DocumentConflict.vue'
-import { activeDocument } from './useDocument'
+import { documentKey, type EditorSession } from './useDocument'
+import { detached } from '../workspace/tabs'
+
+const props = defineProps<{ sessionDoc: EditorSession }>()
+
+provide(documentKey, props.sessionDoc)
 
 const MarkdownEditor = defineAsyncComponent(() => import('./MarkdownEditor.vue'))
 const DiagramEditor = defineAsyncComponent(() => import('./DiagramEditor.vue'))
@@ -37,7 +42,7 @@ const {
   change,
   generation,
   conflict,
-} = activeDocument
+} = props.sessionDoc
 </script>
 
 <template>
@@ -47,6 +52,7 @@ const {
       <h1>{{ titleOf(doc.name) }}</h1>
       <span class="save-state">{{ t(status) }}</span>
       <Button
+        v-if="!detached"
         size="icon-sm"
         variant="ghost"
         :aria-label="t('rename')"

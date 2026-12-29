@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import { parseDate } from '@internationalized/date'
+import { useRoute } from 'vue-router'
 import MarkdownEditor from '@/features/editors/MarkdownEditor.vue'
 import { report, run } from '@/ui/feedback'
 import { period } from './calendar/calendarModel'
@@ -46,9 +47,23 @@ function load(id: string) {
   status.value = 'saved'
 }
 
-watch(ready, (ok) => {
+const route = useRoute()
+// A cached diary must not reload the date from its original URL on return from help.
+const requestedDate = computed<string | undefined>((previous) => {
+  if (route.name === 'markdownHelp') {
+    return previous
+  }
+
+  return typeof route.query.date === 'string' ? route.query.date : undefined
+})
+
+watch([ready, requestedDate], ([ok, date]) => {
   if (ok) {
-    load(selected.value)
+    if (typeof date === 'string' && entries.value.has(date)) {
+      load(date)
+    } else {
+      load(selected.value)
+    }
   }
 })
 

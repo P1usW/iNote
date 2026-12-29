@@ -1,6 +1,6 @@
 [package]
 name = "inote"
-version = "2.0.1"
+version = "2.1.0"
 edition = "2021"
 autolib = false
 default-run = "inote"
@@ -20,6 +20,7 @@ inote-core = { path = "core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
@@ -38,6 +39,8 @@ tokio = { version = "1", features = ["sync", "macros"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"
+zbus = "5"
+futures-util = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 auto-launch = "0.6"

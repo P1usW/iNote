@@ -10,7 +10,7 @@ use tauri::{
 };
 
 #[derive(Default, Deserialize, Serialize)]
-struct Placement {
+pub(crate) struct Placement {
     position: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
     maximized: bool,
@@ -37,7 +37,7 @@ impl Placement {
             && y + 32 <= i64::from(area.size.height)
     }
 
-    fn restore(&self, window: &WebviewWindow, minimized: bool) {
+    pub(crate) fn restore(&self, window: &WebviewWindow, minimized: bool) {
         if let Ok(monitors) = window.available_monitors() {
             if monitors
                 .iter()
@@ -163,6 +163,7 @@ pub fn track(path: PathBuf, autostart: bool) -> impl FnMut(&AppHandle, RunEvent)
             ..
         } if label == "main" => {
             desktop_widget::shutdown(app);
+            crate::system_windows::shutdown(app);
         }
         RunEvent::WindowEvent { label, event, .. } if label == desktop_widget::LABEL => {
             desktop_widget::handle_event(app, event);

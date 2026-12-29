@@ -27,6 +27,8 @@ pub struct ProfileData {
     order: Vec<String>,
     favorites: Vec<String>,
     events: Vec<Value>,
+    #[serde(default)]
+    inbox: Option<Vec<super::system::Note>>,
     records: BTreeMap<String, Vec<Value>>,
     items: Vec<Item>,
 }
@@ -188,7 +190,8 @@ impl Store {
         items.sort_by(|a, b| a.path.cmp(&b.path));
         Ok((
             ProfileData {
-                format: 1,
+                format: 2,
+                inbox: Some(serde_json::from_value(self.inbox()?)?),
                 id: id.to_owned(),
                 login,
                 avatar,
@@ -218,6 +221,19 @@ impl Store {
         )?;
         ensure!(!taken, "loginTaken");
         self.db.execute("INSERT INTO profiles(id,login,normalized) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login,normalized=excluded.normalized",params![id,login,login.to_lowercase()])?;
+
+        if data.format == 2 {
+            let notes = data
+                .inbox
+                .take()
+                .ok_or_else(|| anyhow::anyhow!("invalidSnapshot"))?;
+            self.db.execute("DELETE FROM inbox WHERE profile=?", [id])?;
+            for note in notes {
+                self.insert_note(&note)?;
+            }
+        } else {
+            ensure!(data.inbox.is_none(), "invalidSnapshot");
+        }
 
         for table in ["items", "calendar_events", "profile_avatars"] {
             self.db
@@ -297,7 +313,8 @@ impl Store {
     ) -> Result<()> {
         let _lock = self.lock()?;
         self.check_session(expected)?;
-        ensure!(data.format == 1, "unsupportedFormat");
+        ensure!(matches!(data.format, 1 | 2), "unsupportedFormat");
+        let legacy = data.format == 1;
         let id = data.id.clone();
         let state = self.local_state(&id, repo)?;
         ensure!(state.revision == guard, "externalConflict");
@@ -341,6 +358,9 @@ impl Store {
             self.save_profile_data(data, &login)?;
             let revision = self.local_state(&id, repo)?.revision.unwrap();
             self.note_version(&id, repo, snapshot, revision)?;
+            if legacy && !self.inbox()?.as_array().unwrap().is_empty() {
+                self.bump(&id, false)?;
+            }
             self.db
                 .execute("UPDATE sync_import SET committed=1 WHERE id=1", [])?;
             if existed {

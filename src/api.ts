@@ -166,6 +166,73 @@ export interface DraftFile {
   version: string
   content: string
 }
+export interface InboxNote {
+  id: string
+  text: string
+  created: number
+}
+export interface TrashItem {
+  id: string
+  path: string
+  document: boolean
+  removed: number
+  expires: number
+  size: number
+}
+export type Source = 'document' | 'folder' | 'task' | 'contacts' | 'calendar' | 'diary'
+export interface Hit {
+  source: Source
+  uid: string
+  title: string
+  path: string
+  snippet: string
+  date: string
+  card: number | null
+}
+export interface Preferences {
+  days: number
+  contacts: boolean
+  calendar: boolean
+  diary: boolean
+}
+
+type SystemRequests = {
+  localState: [{ key: 'preferences' | 'layout' }, unknown]
+  saveLocal: [{ key: 'preferences' | 'layout'; data: unknown }, null]
+  inbox: [object, InboxNote[]]
+  capture: [{ id: string; text: string }, null]
+  quickContext: [object, { profile: string; settings: Settings }]
+  convertEvent: [{ id: string; event: EventInput }, string]
+  convertNote: [
+    { id: string; folder: string; name: string; content: string; version?: string },
+    null,
+  ]
+  trash: [object, TrashItem[]]
+  restoreTrash: [{ id: string; destination?: string; rename: boolean }, string]
+  purgeTrash: [{ ids: string[] }, null]
+  expireTrash: [object, null]
+  indexBatch: [object, boolean]
+  search: [
+    { query: string; source: Source | ''; folder: string; extension: string },
+    Hit[],
+  ]
+}
+export function system<K extends keyof SystemRequests>(
+  profile: string | null,
+  op: K,
+  ...args: keyof SystemRequests[K][0] extends never ? [] : [SystemRequests[K][0]]
+): Promise<SystemRequests[K][1]> {
+  const request = { op, ...args[0] }
+
+  return invoke('workspace', {
+    profile,
+    request:
+      profile && ['restoreTrash', 'convertNote', 'convertEvent'].includes(op)
+        ? { op: 'guarded', revision: observedRevision.get(profile) ?? 0, request }
+        : request,
+  })
+}
+
 export function readDraft(
   profile: string,
   folder: string,

@@ -5,6 +5,7 @@ mod desktop_widget;
 mod http;
 mod sync;
 use inote_core::{files, store};
+mod system_windows;
 mod window_state;
 
 use serde_json::Value;
@@ -17,12 +18,16 @@ type Shared = Arc<Mutex<Store>>;
 
 #[tauri::command]
 async fn workspace(
+    window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     state: State<'_, Shared>,
     profile: Option<String>,
     request: Request,
 ) -> Result<Value, String> {
     let store = state.inner().clone();
+    if window.label() != "main" && !system_windows::permitted(window.label(), &request) {
+        return Err("accessDenied".into());
+    }
 
     tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<Value> {
         // Pick paths natively. The webview never supplies a filesystem destination.
@@ -50,7 +55,22 @@ async fn workspace(
 
         let mut locked = store.lock().map_err(|_| anyhow::anyhow!("storage"))?;
         let reveal = matches!(request, Request::Reveal { .. });
-        let result = locked.run(profile.as_deref(), request, archive_path.as_deref())?;
+        let capture = matches!(request, Request::Capture { .. });
+        let current = if matches!(request, Request::QuickContext) {
+            locked.active_profile().ok().map(str::to_owned)
+        } else {
+            profile
+        };
+        let result = locked.run(current.as_deref(), request, archive_path.as_deref())?;
+        drop(locked);
+        if capture {
+            use tauri::Emitter;
+            let _ = app.emit_to("main", "inbox-changed", current);
+            #[cfg(windows)]
+            if window.label() == "quick" {
+                system_windows::return_focus(&app, &window);
+            }
+        }
         if reveal {
             let path = std::path::PathBuf::from(
                 result
@@ -198,6 +218,8 @@ fn main() -> anyhow::Result<()> {
         .manage(http::Pending::default())
         .invoke_handler(tauri::generate_handler![
             workspace,
+            system_windows::system_window,
+            system_windows::set_shortcut,
             sync::github_sync,
             save_export,
             open_link,
@@ -226,6 +248,7 @@ fn main() -> anyhow::Result<()> {
         None,
     )?;
     app.manage(Arc::new(Mutex::new(store)));
+    system_windows::init(&app);
 
     app.run(window_state::track(window_path, autostart));
     Ok(())

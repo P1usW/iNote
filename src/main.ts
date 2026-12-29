@@ -16,11 +16,22 @@ async function start() {
     return
   }
 
+  if (isTauri() && getCurrentWindow().label === 'quick') {
+    const { default: Quick } = await import('./features/system/QuickNote.vue')
+
+    createApp(Quick).use(i18n).mount('#app')
+
+    return
+  }
+
   const [{ default: App }, { router }] = await Promise.all([
     import('./App.vue'),
     import('./router'),
   ])
 
+  const { connectWindows } = await import('./features/workspace/tabs')
+
+  await connectWindows(router)
   createApp(App).use(i18n).use(router).mount('#app')
 }
 

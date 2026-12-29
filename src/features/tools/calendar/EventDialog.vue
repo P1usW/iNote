@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { api, type EventInput } from '@/api'
+import { api, system, type EventInput } from '@/api'
 import { busy, dismissFeedback, error, errorText, run } from '@/ui/feedback'
 import { playUiSound } from '@/ui/sounds'
 import { eventRange, lastDay, palette, textColor } from './calendarModel'
@@ -15,6 +15,7 @@ import { eventRange, lastDay, palette, textColor } from './calendarModel'
 const props = defineProps<{
   open: boolean
   profile: string
+  inboxId?: string
   event: EventInput & { id?: string }
 }>()
 const emit = defineEmits<{ closed: []; close: []; saved: [start?: string] }>()
@@ -86,12 +87,17 @@ function save() {
   }
 
   return run(async () => {
-    await api(
-      props.profile,
-      event.id
-        ? { op: 'updateCalendarEvent', id: event.id, event: input }
-        : { op: 'createCalendarEvent', event: input },
-    )
+    if (props.inboxId) {
+      await system(props.profile, 'convertEvent', { id: props.inboxId, event: input })
+    } else {
+      await api(
+        props.profile,
+        event.id
+          ? { op: 'updateCalendarEvent', id: event.id, event: input }
+          : { op: 'createCalendarEvent', event: input },
+      )
+    }
+
     emit('saved', input.start)
   })
 }

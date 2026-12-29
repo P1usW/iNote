@@ -3,6 +3,7 @@ use std::io::Write;
 use tempfile::tempdir;
 use zip::{write::SimpleFileOptions, ZipWriter};
 
+mod system_features;
 mod transfer;
 
 fn call(store: &mut Store, input: Value) -> Result<Value> {

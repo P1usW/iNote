@@ -1,3 +1,4 @@
+import { flushAll } from '../workspace/tabs'
 import { BundleType, getBundleType, getVersion } from '@tauri-apps/api/app'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { relaunch } from '@tauri-apps/plugin-process'
@@ -102,6 +103,7 @@ export async function installUpdate() {
 
   try {
     await available.download()
+    await flushAll()
     await agents(active.value, { type: 'prepareUpdate' })
     await new Promise((resolve) => setTimeout(resolve, 3000))
     await available.install()

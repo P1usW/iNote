@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { quickNote } from '../system/system'
+import { PenLine } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
@@ -8,7 +10,7 @@ import { words as w } from '@/i18n'
 import { api, type CalendarEvent, titleOf, extension } from '@/api'
 import { documentIcons } from '../workspace/documentIcons'
 import { personalRoute, documentRoute } from '@/navigation'
-import { run } from '@/ui/feedback'
+import { run, report } from '@/ui/feedback'
 import { active, user } from '../profiles/session'
 import { folders } from '../workspace/folders'
 import { todayPrefs as prefs, running, type Widget } from './personal'
@@ -196,6 +198,10 @@ function lines(key: Widget): string[] {
           {{ new Date(now).toLocaleDateString(locale, { dateStyle: 'full' }) }}
         </p>
       </div>
+      <button class="line" @click="quickNote().catch(report)">
+        <PenLine :size="16" />
+        {{ $t('system.quick') }}
+      </button>
       <button :aria-label="w.settings" :aria-pressed="edit" @click="edit = !edit">
         <Settings2 :size="18" />
       </button>

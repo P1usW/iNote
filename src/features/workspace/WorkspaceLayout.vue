@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { detached, layout, focusTab, catalog, closed, reopen } from './tabs'
+import { report } from '@/ui/feedback'
+import { showSearch } from '../system/system'
+import { Search, Inbox, Trash2, Undo2 } from '@lucide/vue'
 import { useRetained } from '@/ui/useRetained'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -20,6 +24,7 @@ import FolderTree from './FolderTree.vue'
 import MoveDialog from './MoveDialog.vue'
 import { movingItem, useFileActions } from './useFileActions'
 
+const platform = navigator.platform
 const router = useRouter()
 const { shown: displayItem, release } = useRetained(movingItem)
 
@@ -76,6 +81,33 @@ watch(
 )
 
 const settingsPage = computed(() => route.name === 'settings')
+const markdownHelp = computed(() => route.name === 'markdownHelp')
+// Keep the editor (selection, undo history and scroll position) only for a trip to help.
+const pageKey = computed<string>((previous) => {
+  if (markdownHelp.value) {
+    return previous ?? route.path
+  }
+
+  if (route.name === 'document') {
+    return 'document'
+  }
+
+  const personal = [
+    'typing',
+    'finance',
+    'http',
+    'contacts',
+    'library',
+    'timeTracking',
+    'cards',
+    'calendar',
+    'diary',
+    'today',
+    'profile',
+  ].includes(String(route.name))
+
+  return route.path + (personal ? externalGeneration.value : '')
+})
 const currentTool = computed(() => tools.find((tool) => tool.id === route.name))
 const profilePage = computed(() => route.name === 'profile')
 const documentName = computed(() => String(route.params.name ?? ''))
@@ -109,8 +141,8 @@ function goToFolder() {
 </script>
 
 <template>
-  <div class="shell">
-    <aside class="sidebar" data-ui-sounds>
+  <div class="shell" :style="detached ? { gridTemplateColumns: '1fr' } : undefined">
+    <aside v-if="!detached" class="sidebar" data-ui-sounds>
       <div class="brand">
         <img :src="mark" alt="" />
         iNote
@@ -132,6 +164,22 @@ function goToFolder() {
         <ChevronRight class="ml-auto size-4 shrink-0 text-muted-foreground" />
       </button>
       <template v-if="active">
+        <nav class="system-nav">
+          <button @click="showSearch()">
+            <Search />
+            {{ t('system.search') }}
+            <kbd>{{ /Mac/.test(platform) ? '⌘K' : 'Ctrl K' }}</kbd>
+          </button>
+          <button
+            v-for="name in ['inbox', 'trash'] as const"
+            :key="name"
+            :class="{ current: route.name === name }"
+            @click="router.push({ name, params: { profile: active } })"
+          >
+            <component :is="name === 'inbox' ? Inbox : Trash2" />
+            {{ t('system.' + name) }}
+          </button>
+        </nav>
         <Transition name="float">
           <nav
             ref="favoriteBar"
@@ -213,7 +261,11 @@ function goToFolder() {
         </Button>
         <span>{{ t('workspace') }}</span>
         <ChevronRight />
-        <span v-if="settingsPage">{{ t('settings') }}</span>
+        <span v-if="route.name === 'inbox' || route.name === 'trash'">
+          {{ t('system.' + route.name) }}
+        </span>
+        <span v-else-if="settingsPage">{{ t('settings') }}</span>
+        <span v-else-if="markdownHelp">{{ t('markdownHelp.title') }}</span>
         <span v-else-if="profilePage">{{ t('profile') }}</span>
         <template v-else-if="currentTool">
           <button data-sound="back" @click="router.push(personalRoute())">
@@ -227,6 +279,7 @@ function goToFolder() {
           <template v-for="(crumb, index) in trail" :key="crumb.path">
             <ChevronRight v-if="index" />
             <button
+              :disabled="detached"
               data-sound="back"
               :title="crumb.path"
               @click="router.push(folderRoute(crumb.path))"
@@ -241,28 +294,37 @@ function goToFolder() {
         </template>
       </header>
       <ExternalChanges />
-      <div
-        :key="
-          route.path +
-          ([
-            'typing',
-            'finance',
-            'http',
-            'contacts',
-            'library',
-            'timeTracking',
-            'cards',
-            'calendar',
-            'diary',
-            'today',
-            'profile',
-          ].includes(String(route.name))
-            ? externalGeneration
-            : '')
+      <nav
+        v-if="
+          active &&
+          !markdownHelp &&
+          route.name !== 'document' &&
+          (layout.panes[0].tabs.length || closed.length)
         "
-        class="route-page"
+        class="background-tabs"
+        data-quiet
       >
-        <RouterView />
+        <button
+          v-for="tab in layout.panes.flatMap((p) => p.tabs)"
+          :key="tab.uid"
+          @click="focusTab(tab.uid).catch(report)"
+        >
+          {{ catalog.get(tab.uid)?.name }}
+        </button>
+        <button
+          v-if="closed.length"
+          :title="t('system.reopen')"
+          @click="reopen().catch(report)"
+        >
+          <Undo2 />
+        </button>
+      </nav>
+      <div :key="pageKey" class="route-page">
+        <RouterView v-slot="{ Component }">
+          <KeepAlive include="DocumentDesk,DiaryPage">
+            <component :is="Component" />
+          </KeepAlive>
+        </RouterView>
       </div>
     </main>
     <MoveDialog

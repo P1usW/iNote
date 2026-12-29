@@ -241,6 +241,14 @@ fn encrypted_exchange_versions_and_conflicts() -> Result<()> {
         )
     };
     change(1)?;
+    lock(&a)?.run(
+        Some(&id),
+        Request::Capture {
+            id: "0aa45c13-41be-4224-9f22-55fdb5505135".into(),
+            text: "private words inbox".into(),
+        },
+        None,
+    )?;
     send(Action::Export { seen: None })?;
     let initial = send(Action::Check)?["profiles"][0]["snapshot"]
         .as_str()
@@ -274,6 +282,18 @@ fn encrypted_exchange_versions_and_conflicts() -> Result<()> {
     assert!(lock(&b)?.transfer_state(None, &id, 9)?.revision.is_none());
     REPO.with(|r| r.borrow_mut().damaged = false);
     receive(import())?;
+    lock(&b)?.run(
+        None,
+        Request::Login {
+            login: "Alice".into(),
+        },
+        None,
+    )?;
+    assert_eq!(
+        lock(&b)?.run(Some(&id), Request::Inbox, None)?[0]["text"],
+        "private words inbox"
+    );
+    lock(&b)?.run(Some(&id), Request::Logout, None)?;
     assert_eq!(receive(Action::Check)?["profiles"][0]["behind"], 0);
     let mut last = initial.clone();
     for n in 2..=4 {

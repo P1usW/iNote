@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { flushAll, shutdownDesks } from '../workspace/tabs'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useI18n } from 'vue-i18n'
 import { api, type Settings } from '@/api'
@@ -45,6 +46,7 @@ function update(settings: Settings, key: keyof Settings, origin?: DOMRect) {
 
 function logout() {
   return execute(async () => {
+    await shutdownDesks()
     applySnapshot(await api(active.value, { op: 'logout' }))
     await loadFolders()
 
@@ -54,6 +56,8 @@ function logout() {
 
 function archive(op: 'importZip' | 'exportZip') {
   return run(async () => {
+    await flushAll()
+
     if (await api(active.value, { op })) {
       await loadFolders()
       notice.value = t(op === 'importZip' ? 'importOk' : 'exportOk')
@@ -68,6 +72,7 @@ function clear() {
     confirm: t('remove'),
     danger: true,
     async submit() {
+      await flushAll()
       await api(active.value, { op: 'clear' })
       await loadFolders()
     },

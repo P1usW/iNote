@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ownDocument } from '../useDocument'
 import SuggestionInput from '@/ui/SuggestionInput.vue'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { ref, computed } from 'vue'
@@ -8,6 +9,8 @@ import { ask } from '@/ui/pageActions'
 import { useStudio, move } from './studio'
 import { table, field, generate, parseDDL, type Entity, type Schema } from './erdModel'
 import { saveFile, exportArt, svgSource } from './media'
+
+const docSession = ownDocument()
 
 const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [content: string] }>()
@@ -220,6 +223,10 @@ useEventListener(window, 'pointerup', (e) => {
 useEventListener(window, 'pointercancel', cancelDrag)
 useEventListener(window, 'blur', cancelDrag)
 useEventListener(window, 'keydown', (e) => {
+  if (!docSession.focused.value) {
+    return
+  }
+
   if (e.key === 'Escape') {
     cancelDrag()
   }

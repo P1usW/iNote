@@ -1,6 +1,5 @@
 import { ref, watch, computed, type Ref } from 'vue'
 import { folders } from '../../workspace/folders'
-import { activeDocument } from '../useDocument'
 import { router } from '@/router'
 import { documentRoute } from '@/navigation'
 import { titleOf } from '@/api'
@@ -74,21 +73,20 @@ export function useStudio<T extends object>(
 }
 
 export const files = computed(() =>
-  folders.value
-    .flatMap((f) =>
-      f.documents.map((d) => ({
-        uid: d.uid,
-        folder: f.path,
-        name: d.name,
-        title: f.path + ' / ' + titleOf(d.name),
-      })),
-    )
-    .filter(
-      (d) =>
-        d.name !== activeDocument.location.value?.name ||
-        d.folder !== activeDocument.location.value?.folder,
-    ),
+  folders.value.flatMap((f) =>
+    f.documents.map((d) => ({
+      uid: d.uid,
+      folder: f.path,
+      name: d.name,
+      title: f.path + ' / ' + titleOf(d.name),
+    })),
+  ),
 )
+
+export function linkTargets(uid: Ref<string>) {
+  return computed(() => files.value.filter((file) => file.uid !== uid.value))
+}
+
 export function openLinked(uid: string) {
   const target = files.value.find((d) => d.uid === uid)
 

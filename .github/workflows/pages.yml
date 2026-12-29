@@ -33,12 +33,8 @@ jobs:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           set -euo pipefail
-          tag=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
-            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          gh release download "$tag" --dir site \
-            --pattern '*-setup.exe*' --pattern '*.AppImage*' --pattern '*.deb*' \
-            --pattern '*.dmg*' --pattern '*.app.tar.gz*'
-          node scripts/update-manifest.mjs "${tag#v}"
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node scripts/update-manifest.mjs "$RUNNER_TEMP/releases.json"
       - name: Build landing page
         run: npm run build:landing -- --release
       - uses: actions/upload-pages-artifact@v4

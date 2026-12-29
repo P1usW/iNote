@@ -9,9 +9,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { activeDocument as doc } from './useDocument'
+import { documents, ownDocument } from './useDocument'
+import { detached, mainCommand, reconcile } from '../workspace/tabs'
 import { report } from '@/ui/feedback'
 
+const doc = ownDocument()
 const { t } = useI18n()
 const router = useRouter()
 const target = doc.location.value!
@@ -22,7 +24,7 @@ const folder = ref(
     folders.value[0]?.path ??
     '',
 )
-const name = ref(titleOf(target.name) + ' (' + t('copy') + ')')
+const name = ref(titleOf(target.name) + ' (' + t('system.copyName') + ')')
 const pending = ref(false)
 const options = computed(() => folders.value.map((f) => f.path))
 
@@ -44,6 +46,11 @@ async function resolve(copy: boolean) {
     }
 
     await loadFolders()
+
+    if (copy && detached) {
+      await mainCommand('refresh')
+    }
+
     const moved = folders.value
       .flatMap((f) => f.documents.map((d) => ({ ...d, folder: f.path })))
       .find((d) => d.uid === doc.uid.value)
@@ -58,7 +65,9 @@ async function resolve(copy: boolean) {
       doc.activate(target, next)
       await doc.checkExternal()
     } else {
+      documents.delete(doc.uid.value)
       doc.close()
+      await reconcile()
       await router.replace(
         moved ? documentRoute(moved.folder, moved.name) : homeRoute(target.folder),
       )

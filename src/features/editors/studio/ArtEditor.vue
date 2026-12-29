@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { ownDocument } from '../useDocument'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useEventListener, useElementSize } from '@vueuse/core'
 import { words as w } from '@/i18n'
 import { report } from '@/ui/feedback'
-import { useStudio, id, files, openLinked, move } from './studio'
+import { useStudio, id, linkTargets, openLinked, move } from './studio'
 import {
   shape,
   bounds,
@@ -17,6 +18,9 @@ import {
 import { exportArt, imageData, svgSource } from './media'
 import { copyShapes, pastedShapes } from './artClipboard'
 import ArtShape from './ArtShape.vue'
+
+const docSession = ownDocument()
+const files = linkTargets(docSession.uid)
 
 const props = defineProps<{ initial: string; slides?: boolean }>()
 const emit = defineEmits<{ change: [content: string] }>()
@@ -512,6 +516,10 @@ let lastPaste: Shape[] | undefined
 let pasteCount = 0
 
 useEventListener(window, 'paste', (e) => {
+  if (!docSession.focused.value) {
+    return
+  }
+
   if (playing.value || drag || !inWorkspace(e)) {
     return
   }
@@ -543,6 +551,10 @@ useEventListener(window, 'paste', (e) => {
 
 useEventListener(window, 'blur', endDrag)
 useEventListener(window, 'keydown', (e) => {
+  if (!docSession.focused.value) {
+    return
+  }
+
   if (playing.value) {
     if (e.key === 'Escape') {
       return leave()

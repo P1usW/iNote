@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
+import {
+  defineAsyncComponent,
+  onActivated,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  nextTick,
+} from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { EditorState } from '@codemirror/state'
 import { CrepeBuilder } from '@milkdown/crepe/builder'
@@ -19,10 +27,11 @@ import '@milkdown/crepe/theme/common/placeholder.css'
 import '@milkdown/crepe/theme/common/code-mirror.css'
 import '@milkdown/crepe/theme/classic.css'
 import './markdown.css'
-import { Code2, Text } from '@lucide/vue'
+import { BookOpen, Code2, Text } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { openLink } from '@/api'
 import { codeMirrorRu } from '@/i18n'
+import { markdownHelpRoute } from '@/navigation'
 import { markdownLinks } from './markdownLinks'
 import { markdownBlocks } from './markdownBlocks'
 import { codeLanguages, languageLabel, markdownHighlighting } from './markdownCode'
@@ -32,12 +41,42 @@ const props = defineProps<{ initial: string }>()
 const emit = defineEmits<{ change: [text: string]; error: [message: string] }>()
 const { t, locale } = useI18n()
 const visual = ref(true)
+const shell = ref<HTMLElement>()
 const host = ref<HTMLElement>()
 const source = ref(props.initial)
 let editor: CrepeBuilder | undefined
 let ready = false
 let disposed = false
 let generation = 0
+
+// KeepAlive moves the page out of the DOM. WebView2 resets scroll offsets on reattach.
+const positions = new Map<HTMLElement, number>()
+
+onBeforeRouteLeave((to) => {
+  positions.clear()
+
+  if (to.name !== 'markdownHelp' || !shell.value?.getClientRects().length) {
+    return
+  }
+
+  let pane = shell.value.querySelector<HTMLElement>('.prose-host, .cm-scroller')
+
+  while (pane && !pane.classList.contains('route-page')) {
+    if (pane.scrollTop) {
+      positions.set(pane, pane.scrollTop)
+    }
+
+    pane = pane.parentElement
+  }
+})
+
+onActivated(() => {
+  for (const [pane, top] of positions) {
+    pane.scrollTop = top
+  }
+
+  positions.clear()
+})
 
 function read() {
   return visual.value && ready && editor ? editor.getMarkdown() : source.value
@@ -153,8 +192,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="md-shell">
-    <div class="editor-tools">
+  <div ref="shell" class="md-shell">
+    <div class="editor-tools flex-wrap">
       <Button size="sm" :variant="visual ? 'secondary' : 'ghost'" @click="setMode(true)">
         <Text />
         {{ t('visual') }}
@@ -166,6 +205,16 @@ onBeforeUnmount(() => {
       >
         <Code2 />
         {{ t('source') }}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        class="ml-auto"
+        @click="$router.push(markdownHelpRoute())"
+      >
+        <BookOpen />
+        {{ t('markdownHelp.title') }}
       </Button>
     </div>
     <div v-if="visual" ref="host" class="prose-host"></div>

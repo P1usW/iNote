@@ -4,6 +4,16 @@ English · [Русский](README.ru.md)
 
 iNote is a local workspace with ten document types and twenty personal tools. Organize files in folders, transfer projects through ZIP archives and keep personal information in separate profiles.
 
+### Search, tabs and quick notes
+
+Open **Search** in the sidebar or press `Ctrl+K` (`⌘K` on macOS). An empty search shows recent documents. Enter a phrase to find documents, tasks, diary entries, contacts and events. Disable personal sources under **Settings → General**. Use the arrow keys to select a result, Enter to open it, Shift+Enter to open a document beside the current one and Esc to dismiss. Type `>` to browse commands.
+
+Use the tab menu to pin, move or detach a document, or split the window into two panes. Drag the divider to resize the panes. `Ctrl+Shift+T` (`⌘⇧T` on Mac) restores a closed tab. Each profile keeps its own layout on this device. When Today opens at sign-in, your tabs remain available above the summary.
+
+Press `Ctrl+Alt+N` (`⌘⌥N` on Mac) while iNote is running to open **Quick note**. You can change or disable the shortcut in General settings. Wayland requires desktop portal support. You can also use Today or the search commands. Press `Ctrl+Enter` or `⌘Enter` to save to **Inbox**. Later, transfer the entry to a new or existing Markdown note, board task or calendar event.
+
+Deleted files and folders stay in **Trash** for 30 days by default. Change the retention period in General settings. Restore items to their original location or a different folder and keep both copies if names collide. **Delete all my files** permanently empties Trash as well. Inbox entries survive this action and travel with GitHub profile snapshots. Trash stays on the device.
+
 ### Today and personal tools
 
 The **Today** page opens at sign-in, including automatic sign-in. Reopen it from your profile or add it to Favorites. Customize the visible widgets and their order. The sign-in checkbox applies to the current profile.
@@ -11,6 +21,8 @@ The **Today** page opens at sign-in, including automatic sign-in. Reopen it from
 **Time tracking** supports one running activity, manual intervals, project reports and CSV. Pausing closes the interval. Resuming starts another. After restarting, continue tracking or adjust the finish time. **My library** keeps a local catalog of books, games, movies and TV shows with covers, progress, ratings and reviews. **Typing practice** supports English and Russian, timed tests, word counts, custom text and personal statistics. Use **Add text** to practice once or save a passage for the selected language. You can select and delete saved passages. The built-in text stays available.
 
 ### Documents
+
+In a note, diary entry or card description, select **Markdown guide** next to the mode switch. Search by name or symbol, compare the Markdown with the result and copy an example into **Source**. Choose **Back** to return to where you were editing.
 
 Markdown notes highlight code offline in both **Document** and **Source** modes. Type a language such as `rust`, `py` or `ts` after the opening triple backticks, or select it above the block in Document mode. Use **Copy** to copy just the code. Blocks without a language stay in plain text.
 
@@ -159,9 +171,11 @@ For GitHub sign-in, set the Actions repository variables `INOTE_GITHUB_CLIENT_ID
 
    You can also pass `v0.4.0`. The command updates the npm, Cargo and Tauri versions and both lockfiles, builds the frontend, and runs the Rust tests. It then commits the version changes, tags the commit, and pushes the current branch and the tag to `origin` together. The working tree must be clean when you start.
 
-GitHub Actions publishes a release only after the Windows, Linux and macOS packages build and pass verification. A failed build leaves the previous version available on GitHub Pages. No Apple secrets are required. The Tauri key signs the downloads independently of macOS ad-hoc code signing.
+Windows and Linux builds and signature checks are required. Once GitHub Pages publishes them, the tag workflow requests a separate macOS run. A queued or failed Mac build leaves the release available. A successful run attaches signed files to the same release and refreshes the site. This requires GitHub Releases to allow adding assets after publication. No Apple secrets are required.
 
-GitHub Releases archives packages and signatures. GitHub Pages serves the latest stable packages and the [update manifest](https://p1usw.github.io/iNote/latest.json). The macOS download button serves the `.dmg`. Both `darwin-aarch64` and `darwin-x86_64` use the same `.app.tar.gz` update archive and its `.sig` signature.
+Set the Actions repository variable `INOTE_BUILD_MACOS=false` to disable automatic attempts. To build or retry macOS alone, open **Actions → Publish desktop release → Run workflow**, select a ref with the updated workflow, enter the published tag and check **Add macOS packages to an already published release**. A manual run without that option builds Windows and Linux.
+
+GitHub Pages serves [latest.json](https://p1usw.github.io/iNote/latest.json) for Windows and Linux and `latest-macos.json` for Mac. The site uses the newest stable Mac release with a DMG, an `.app.tar.gz` archive and both `.sig` files. The macOS button shows its version when it differs from the main release and stays hidden until the first Mac build. When versions match, the shared manifest also includes `darwin-aarch64` and `darwin-x86_64`.
 
 ## Website
 

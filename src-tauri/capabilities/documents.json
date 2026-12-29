@@ -1,0 +1,13 @@
+{
+  "identifier": "documents",
+  "description": "Detached document editors",
+  "windows": ["document-*"],
+  "permissions": [
+    "core:default",
+    "allow-workspace",
+    "allow-open-link",
+    "allow-save-export",
+    "allow-system-window",
+    "core:window:allow-destroy"
+  ]
+}

@@ -2,6 +2,8 @@ fn main() {
     // App commands are otherwise available to every local webview.
     let manifest = tauri_build::AppManifest::new().commands(&[
         "workspace",
+        "system_window",
+        "set_shortcut",
         "github_sync",
         "save_export",
         "open_link",
