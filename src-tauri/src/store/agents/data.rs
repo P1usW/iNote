@@ -118,7 +118,8 @@ fn safe_records(kind: &str, mut rows: Value) -> Value {
     let Some(items) = rows.as_array_mut() else {
         return rows;
     };
-    if matches!(kind,"time_entries"|"active_time"){for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("task");}}}
+    if kind=="today_preferences"{for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("blocks");obj.remove("allBoards");}}}
+    else if matches!(kind,"time_entries"|"active_time"){for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("task");}}}
     else if kind=="diary_entries"{for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("photos");}}} else if kind == "http_requests" {
         items.retain(crate::http_template::valid_template);
     } else if kind == "http_variables" {

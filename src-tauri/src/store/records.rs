@@ -116,6 +116,11 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
         "today_preferences" => {
             text("id") == "prefs"
                 && row["auto"].is_boolean()
+                && row.get("allBoards").is_none_or(Value::is_boolean)
+                && row.get("blocks").is_none_or(|v|v.as_array().is_some_and(|a|{
+                 let mut ids=std::collections::HashSet::new();
+                 a.iter().all(|b|b["id"].as_str().is_some_and(|id|ids.insert(id)&&(id.starts_with("board:")||matches!(id,"worldClock"|"week")||row["order"].as_array().is_some_and(|order|order.iter().any(|k|k==id))))&&b["visible"].is_boolean()&&b["x"].as_u64().is_some_and(|x|x<12)&&b["y"].as_u64().is_some_and(|y|y<100000)&&b["width"].as_u64().is_some_and(|w|(1..=12).contains(&w))&&b["height"].as_u64().is_some_and(|h|(1..=24).contains(&h)))
+                }))
                 && row["order"].as_array().is_some_and(|a| a.len() == 9)
                 && ["order", "enabled"].iter().all(|k| {
                     row[k].as_array().is_some_and(|a| {

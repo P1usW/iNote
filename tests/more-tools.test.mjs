@@ -449,3 +449,13 @@ assert.equal(stats['=>'].ms,640)
 assert.equal(stats['>'].errors,2)
 assert.ok(practice(stats,'fallback').includes('=>'))
 })
+
+import { makeBlocks,arrange,collide } from '../src/features/tools/dashboard.ts'
+test('dashboard keeps hidden blocks and restores wide geometry after responsive reflow',()=>{
+ const blocks=makeBlocks({order:['diary','timer'],enabled:['diary'],allBoards:true},['one','two'],true)
+ const before=JSON.stringify(blocks)
+ const narrow=arrange(blocks,4).filter(b=>b.visible)
+ assert.equal(narrow.length,4)
+ assert.ok(narrow.every((a,i)=>narrow.every((b,j)=>i===j||!collide(a,b))))
+ assert.equal(JSON.stringify(blocks),before)
+})
