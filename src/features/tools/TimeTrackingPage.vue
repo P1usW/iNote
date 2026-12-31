@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { vTabMotion } from '@/ui/motion'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
-import { computed, ref } from 'vue'
+import TaskSelector from './TaskSelector.vue'
+import {useRoute} from 'vue-router'
+import {useI18n} from 'vue-i18n'
+import {trackPrefs,setTrackingPref,trackRevision,startActivity,controlActivity,restoreActivity} from './tracking'
+import {listTasks,openTask,taskId,taskLabel,type TaskRow} from './taskCatalog'
+import type {TaskRef} from './activityModel'
+import { computed, ref, watch,onMounted } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { words as w } from '@/i18n'
-import { run } from '@/ui/feedback'
-import { active } from '../profiles/session'
+import { run,report } from '@/ui/feedback'
+
 import { useRecords } from './records'
 import { useKit } from './kit'
 import { csv } from './devModel'
@@ -21,10 +27,23 @@ import {
 import ToolPage from './ToolPage.vue'
 
 const { download, confirmRemove } = useKit()
-const profile = active.value
+const {t}=useI18n()
+const route=useRoute()
+const tasks=ref<TaskRow[]>([])
+const task=ref<TaskRef>()
+const filter=ref('')
+watch(()=>route.query.task,key=>{if(typeof key==='string'){
+const [uid,n]=key.split(':');task.value={uid,number:Number(n)}
+}},{immediate:true})
+onMounted(async()=>{tasks.value=await listTasks()})
+function nameOf(ref:TaskRef){
+ const r=tasks.value.find(item=>taskId(item)===taskId(ref))
+ return r?taskLabel(r):t('trackGone')+' #'+ref.number
+}
 const newId = () => crypto.randomUUID()
 const projects = useRecords<Project>('time_projects')
 const entries = useRecords<Interval>('time_entries')
+watch(trackRevision,()=>entries.reload().catch(report))
 const now = ref(Date.now())
 
 useIntervalFn(() => {
@@ -46,6 +65,8 @@ const draft = ref<{
   start: string
   end: string
   notes: string
+  task?:TaskRef
+  session?:string
 }>()
 const modes = ['day', 'week', 'month', 'range'] as const
 const mode = ref<(typeof modes)[number]>('week')
@@ -58,9 +79,19 @@ const rows = computed(() =>
       ...item,
       ms: overlap(item, range.value[0], range.value[1], now.value),
     }))
-    .filter((i) => i.ms > 0)
+    .filter((i) => i.ms > 0 && (!filter.value||taskId(i.task)===filter.value))
     .sort((a, b) => b.start - a.start),
 )
+const byTask=computed(()=>{
+ const map=new Map<string,{task:TaskRef;ms:number}>()
+ for(const row of rows.value){
+ if(row.task){
+ const id=taskId(row.task)
+ map.set(id,{task:row.task,ms:row.ms+(map.get(id)?.ms??0)})
+ }
+ }
+ return [...map.values()]
+})
 const totals = computed(() =>
   projects.rows.value
     .map((p) => ({
@@ -83,61 +114,20 @@ function saveProject(p: Project) {
   })
 }
 
-function start(previous?: Interval) {
-  const parent = previous?.parent ?? project.value?.id
-
-  if (!parent || running.value) {
-    return
-  }
-
-  const item = {
-    id: crypto.randomUUID(),
-    parent,
-    notes: previous?.notes ?? notes.value,
-    start: Date.now(),
-    end: null,
-  }
-
-  return run(async () => {
-    await entries.save(item)
-
-    if (active.value === profile) {
-      running.value = item
-      paused.value = undefined
-      recovered.value = false
-    }
-  })
+function start(previous?:Interval){
+ if(previous){return run(()=>controlActivity('resume'))}
+ const p=project.value
+ if(p){return run(()=>startActivity(p.id,notes.value,task.value))}
 }
-
-function save(item: Interval, pause = false) {
-  return run(async () => {
-    await entries.save(item)
-
-    if (active.value !== profile) {
-      return
-    }
-
-    if (item.id === running.value?.id) {
-      paused.value = pause ? item : undefined
-      running.value = undefined
-      recovered.value = false
-    }
-
-    draft.value = undefined
-  })
+function save(item:Interval){
+ return run(async()=>{await entries.save(item);await restoreActivity();draft.value=undefined})
 }
-
-function stop(pause = false) {
-  const current = running.value!
-
-  return save({ ...current, end: Math.max(current.start + 1, Date.now()) }, pause)
-}
-
+function stop(pause=false){return run(()=>controlActivity(pause?'pause':'stop'))}
 function change(item?: Interval) {
   draft.value = {
     id: item?.id ?? crypto.randomUUID(),
     parent: item?.parent ?? project.value?.id ?? '',
-    notes: item?.notes ?? '',
+    notes: item?.notes ?? '',task:item?.task,session:item?.session,
     start: stamp(item?.start ?? Date.now() - 3600000),
     end: stamp(item?.end ?? Date.now()),
   }
@@ -173,16 +163,18 @@ function exportCsv() {
 <template>
   <ToolPage>
     <template #actions>
+      <label v-for="k in (['inside','desktop'] as const)" :key="k"><input type="checkbox" :checked="trackPrefs[k]" @change="setTrackingPref(k).catch(report)"/> {{t(k==='inside'?'trackInside':'trackDesktop')}}</label>
       <button :disabled="!projects.rows.value.length" @click="change()">
         {{ w.manual }}
       </button>
     </template>
     <div class="line">
-      <button v-for="k in tabs" :key="k" :aria-pressed="tab === k" @click="tab = k">
+      <button v-for="k in tabs" :key="k" :aria-pressed="tab === k" @click="tab = k;filter=''">
         {{ w[k] }}
       </button>
     </div>
     <form v-if="draft && interval" class="panel" @submit.prevent="save(interval)">
+      <TaskSelector v-model="draft.task" :tasks="tasks"/>
       <div class="fields">
         <label>
           {{ w.project }}
@@ -217,6 +209,7 @@ function exportCsv() {
         <h2>{{ w.activity }}</h2>
         <template v-if="running">
           <strong>{{ find(running.parent)?.name }} · {{ running.notes }}</strong>
+          <button v-if="running.task" @click="openTask(running.task)">{{nameOf(running.task)}}</button>
           <small>{{ stamp(running.start).replace('T', ' ') }}</small>
           <div class="digits">{{ duration(now - running.start) }}</div>
           <p v-if="recovered">{{ w.unfinished }}</p>
@@ -233,8 +226,9 @@ function exportCsv() {
               {{ find(paused.parent)?.name }} · {{ duration(paused.end! - paused.start) }}
             </strong>
             <button @click="start(paused)">{{ w.resume }}</button>
-            <button @click="paused = undefined">{{ w.stop }}</button>
+            <button @click="stop()">{{ w.stop }}</button>
           </div>
+          <TaskSelector v-model="task" :tasks="tasks"/>
           <div class="digits">00:00:00</div>
           <AppSelect
             :model-value="project?.id"
@@ -242,7 +236,7 @@ function exportCsv() {
             :options="available.map((p) => ({ value: p.id, label: p.name }))"
           />
           <input v-model="notes" :placeholder="w.details" @keydown.enter="start()" />
-          <button class="primary" :disabled="!project" @click="start()">
+          <button class="primary" :disabled="!project||!!paused" @click="start()">
             {{ w.start }}
           </button>
         </template>
@@ -293,6 +287,7 @@ function exportCsv() {
           <input v-model="from" type="date" />
           <input v-model="to" type="date" />
         </template>
+        <button v-if="filter" @click="filter=''">{{t('trackTasks')}} ×</button>
         <strong class="grow">{{ w.total }} · {{ duration(sum) }}</strong>
         <button @click="exportCsv">CSV</button>
       </div>
@@ -302,7 +297,7 @@ function exportCsv() {
           <div v-for="e in rows" :key="e.id" class="line">
             <div class="grow">
               <strong>{{ find(e.parent)?.name }}</strong>
-              {{ e.notes }}
+              {{ e.notes }} <button v-if="e.task" :disabled="!tasks.some(r=>taskId(r)===taskId(e.task))" @click="openTask(e.task)">{{nameOf(e.task)}}</button>
               <br />
               <small>
                 {{ stamp(e.start).replace('T', ' ') }} —
@@ -311,12 +306,14 @@ function exportCsv() {
             </div>
             <b>{{ duration(e.ms) }}</b>
             <button @click="change(e)">{{ w.change }}</button>
-            <button v-if="e.end" @click="confirmRemove(() => entries.remove(e.id))">
+            <button v-if="e.end && !e.paused" @click="confirmRemove(() => entries.remove(e.id))">
               {{ w.remove }}
             </button>
           </div>
         </template>
         <template v-else>
+          <h2 v-if="byTask.length">{{t('trackTasks')}}</h2>
+          <button class="line" v-for="row in byTask" :key="taskId(row.task)" @click="filter=taskId(row.task);tab='history'"><span class="grow">{{nameOf(row.task)}}</span>{{duration(row.ms)}}</button>
           <div v-for="p in totals" :key="p.id" class="stack">
             <div class="line">
               <strong class="grow">{{ p.name }}</strong>

@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {useRouter} from 'vue-router'
+import {ownDocument} from '../useDocument'
+import {mainCommand,detached} from '@/features/workspace/tabs'
+import {personalRoute} from '@/navigation'
+import {report} from '@/ui/feedback'
 import { vTabMotion } from '@/ui/motion'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref } from 'vue'
@@ -28,6 +33,14 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [number: number]; back: [] }>()
 const { t, locale } = useI18n()
 const descriptionEditor = ref<InstanceType<typeof CardDescriptionEditor>>()
+const doc=ownDocument()
+const router=useRouter()
+async function track(){
+ await doc.flush()
+ const route={...personalRoute('timeTracking'),query:{task:doc.uid.value+':'+props.card.number}}
+ if(detached){await mainCommand('route',router.resolve(route).fullPath)}
+ else{await router.push(route)}
+}
 const comment = ref('')
 const task = computed(() => props.card)
 const all = computed(() => Array.from(props.model.byNumber.value.values(), (x) => x.card))
@@ -134,6 +147,7 @@ function changeLocation(id: string) {
             <ArrowLeft />
             {{ backLabel }}
           </Button>
+          <Button size="sm" variant="outline" @click="track().catch(report)">{{t('trackStart')}}</Button>
           <span class="todo-number">#{{ card.number }}</span>
         </div>
         <h1 class="task-title">

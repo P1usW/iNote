@@ -32,6 +32,7 @@ pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("recordings", None),
     ("diary_photos", Some("diary_entries")),
     ("diary_preferences", None),
+    ("tracking_preferences", None),
     ("calendar_rules", None),
 ];
 
@@ -138,6 +139,7 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
                     })
                 })
         }
+        "tracking_preferences"=>text("id")=="prefs"&&row["desktop"].is_boolean()&&row["inside"].is_boolean(),
         "time_projects" => {
             !text("name").is_empty()
                 && row["archived"].is_boolean()
@@ -146,7 +148,8 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
         "time_entries" => {
             row["start"].as_i64().is_some_and(|s| {
                 s >= 0 && (row["end"].is_null() || row["end"].as_i64().is_some_and(|e| e > s))
-            }) && row["notes"].is_string()
+            }) && row["notes"].is_string() && row.get("task").is_none_or(|v|v["uid"].as_str().is_some_and(|id|!id.is_empty()&&id.len()<=100)&&v["number"].as_u64().is_some_and(|n|n>0))
+        && row.get("paused").is_none_or(|v|v.is_boolean() && (v!=true||!row["end"].is_null()))
         }
         "library_items" => {
             !text("name").is_empty()
@@ -356,7 +359,7 @@ impl Store {
         if kind == "active_time" {
             let mut stmt = self.db.prepare(
                 "SELECT data FROM time_entries
-                 WHERE profile=? AND json_extract(data,'$.end') IS NULL LIMIT 1",
+                 WHERE profile=? AND (json_extract(data,'$.end') IS NULL OR json_extract(data,'$.paused')=1) LIMIT 1",
             )?;
             let mut rows = stmt.query([self.active_profile()?])?;
             return Ok(match rows.next()? {
@@ -389,10 +392,10 @@ impl Store {
         ensure!(!id.is_empty() && id.len() <= 100, "invalidToolData");
         validate(table, &row)?;
 
-        if table == "time_entries" && row["end"].is_null() {
+        if table == "time_entries" && (row["end"].is_null()||row["paused"]==true) {
             let running: bool = self.db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM time_entries
-                 WHERE profile=? AND id!=? AND json_extract(data,'$.end') IS NULL)",
+                 WHERE profile=? AND id!=? AND (json_extract(data,'$.end') IS NULL OR json_extract(data,'$.paused')=1))",
                 params![self.active_profile()?, id],
                 |r| r.get(0),
             )?;

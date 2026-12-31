@@ -1,7 +1,11 @@
 import type { Contact } from './lifeModel'
 
 export type Project = { id: string; name: string; color: string; archived: boolean }
+export type TaskRef={uid:string;number:number}
 export type Interval = {
+  task?:TaskRef
+  paused?:boolean
+  session?:string
   id: string
   parent: string
   start: number

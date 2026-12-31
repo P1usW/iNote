@@ -9,6 +9,7 @@ export type RecordKind =
   | "finance_schedules"
   | "diary_photos"
   | "diary_preferences"
+  | "tracking_preferences"
   | 'world_clocks'
   | 'recorder_preferences'
   | 'recordings'

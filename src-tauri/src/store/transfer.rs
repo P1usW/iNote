@@ -69,7 +69,7 @@ impl Store {
         identity(id)?;
         Ok(self.db.query_row(
             "SELECT COALESCE(s.revision,0),v.snapshot,v.revision,
-             EXISTS(SELECT 1 FROM time_entries WHERE profile=p.id AND json_extract(data,'$.end') IS NULL)
+             EXISTS(SELECT 1 FROM time_entries WHERE profile=p.id AND (json_extract(data,'$.end') IS NULL OR json_extract(data,'$.paused')=1))
              FROM profiles p LEFT JOIN mcp_state s ON s.profile=p.id
              LEFT JOIN sync_versions v ON v.profile=p.id AND v.repository=? WHERE p.id=?",
             params![repo,id],
@@ -139,6 +139,7 @@ impl Store {
             // Recreate row order on import. Children follow their parents in TABLES.
             rows.reverse();
             for row in &mut rows {
+                if kind=="time_entries" && row["paused"]==true{row["paused"]=json!(false);}
                 if kind == "time_entries" && row["end"].is_null() {
                     let start = row["start"]
                         .as_i64()
@@ -267,7 +268,7 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
-            if data.format < 3 && matches!(kind,"finance_accounts"|"finance_budgets"|"finance_schedules"|"diary_photos"|"diary_preferences"|"calendar_rules") && !data.records.contains_key(kind){continue;}
+            if data.format < 3 && matches!(kind,"finance_accounts"|"finance_budgets"|"finance_schedules"|"diary_photos"|"diary_preferences"|"tracking_preferences"|"calendar_rules") && !data.records.contains_key(kind){continue;}
             if legacy
                 && matches!(kind, "world_clocks" | "recorder_preferences" | "recordings")
                 && !data.records.contains_key(kind)

@@ -1,3 +1,5 @@
+import {activityName,activeTask,currentActivity,trackPrefs,controlActivity} from './tracking'
+import {openTask} from './taskCatalog'
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { invoke, isTauri } from '@tauri-apps/api/core'
@@ -39,6 +41,10 @@ export function useDesktopClocks() {
       })
     }
 
+    const item=currentActivity.value
+    if(active.value&&item&&trackPrefs.value.desktop){
+     rows.push({mode:'tracking',started:item.end?null:item.start,elapsed:item.end?item.end-item.start:0,duration:0,done:false,project:activityName.value,task:activeTask.value?.title})
+    }
     if (!rows.length) {
       return null
     }
@@ -67,6 +73,12 @@ export function useDesktopClocks() {
 
     playUiSound(action === 'hide' ? 'close' : 'button')
 
+    if(mode==='tracking'){
+     if(action==='open'){await router.push(personalRoute('timeTracking'))}
+     else if(action==='task'&&activeTask.value){await openTask(activeTask.value)}
+     else if(action==='stop'||action==='pause'||action==='resume'){await controlActivity(action)}
+     return
+    }
     if (mode === 'recorder') {
       if (action === 'open') {
         await router.push(personalRoute('recorder'))

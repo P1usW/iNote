@@ -185,7 +185,7 @@ pub fn widget_rendered(window: WebviewWindow, revision: u32, height: f64) -> tau
         state.position
     };
 
-    let size = tauri::LogicalSize::new(WIDTH, height.clamp(60.0, 240.0));
+    let size = tauri::LogicalSize::new(WIDTH, height.clamp(60.0, 320.0));
     let monitors = window.available_monitors()?;
     let saved = saved.filter(|p| {
         monitors
@@ -258,7 +258,7 @@ pub fn widget_action(
 
     if action == "hide" {
         refresh(&app);
-    } else if action == "open" {
+    } else if action == "open" || action=="task" {
         window_state::restore_main(&app);
     }
 

@@ -175,6 +175,7 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
     source.save_record("finance_schedules",json!({"id":"salary","category":"other","date":"2026-03-01","account":"cash","cents":15000,"interval":"month","notes":"pay"}))?;
     source.save_record("diary_photos",json!({"id":"photo","parent":"2026-01-03","data":"data:image/png;base64,iVBORw0KGgo=","thumb":"data:image/jpeg;base64,/9j/"}))?;
     source.save_record("diary_preferences",json!({"id":"prefs","memories":true}))?;
+    source.save_record("tracking_preferences",json!({"id":"prefs","desktop":true,"inside":true}))?;
     let mut repeat=test_event();
     repeat["recurrence"]=json!({"frequency":"week","interval":2,"weekdays":[1,5]});
     call(&mut source,json!({"op":"createCalendarEvent","event":repeat}))?;
