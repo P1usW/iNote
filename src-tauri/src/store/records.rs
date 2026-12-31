@@ -183,6 +183,8 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
                 && matches!(row["length"].as_u64(), Some(15 | 30 | 60 | 120))
         }
         "typing_results" => {
+            row.get("exercise").is_none_or(|v|matches!(v.as_str(),Some("Text"|"Code"|"Weak"))) &&
+            row.get("metrics").is_none_or(|v|v.as_object().is_some_and(|metrics|metrics.iter().all(|(k,m)|k.encode_utf16().count()<=2&&["attempts","errors","ms","timed"].iter().all(|key|m[*key].is_u64())))) &&
             row["at"].as_i64().is_some()
                 && ["speed", "accuracy", "seconds"]
                     .iter()

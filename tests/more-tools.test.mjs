@@ -438,3 +438,14 @@ assert.equal(bankAmount('-1 234,52',','),-123452)
 assert.equal(bankAmount('1.2345',','),null)
 assert.equal(nextPayment(nextPayment({date:'2026-01-31',interval:'month'})).date,'2026-03-31')
 })
+
+import { recordKey,mergeStats,practice } from '../src/features/tools/typingModel.ts'
+test('code drills keep pair timing and focus on missed characters',()=>{
+const metrics={}
+recordKey(metrics,'=>',0,'=',0)
+recordKey(metrics,'=>',1,'<',320)
+const stats=mergeStats([{metrics},{metrics}])
+assert.equal(stats['=>'].ms,640)
+assert.equal(stats['>'].errors,2)
+assert.ok(practice(stats,'fallback').includes('=>'))
+})
