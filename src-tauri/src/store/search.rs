@@ -335,6 +335,14 @@ impl Store {
         let mut rows = stmt.query(if short { &args[..4] } else { args })?;
         let mut result = vec![];
         let needle = q.to_lowercase();
+        if (source.is_empty()||source=="calendar") && folder.is_empty() && extension.is_empty() && self.local_state_value("preferences")?["calendar"]!=false{
+            for row in self.series_index(false)?.as_array().unwrap(){
+                if format!("{} {}",row["title"],row["description"]).to_lowercase().contains(&needle){
+                    result.push(json!({"source":"calendar","uid":row["id"],"date":row["start"],"title":row["title"],"snippet":row["description"],"path":row["start"],"folder":"","extension":""}));
+                    if result.len()==100{return Ok(json!(result));}
+                }
+            }
+        }
         while let Some(r) = rows.next()? {
             let mut title = r.get::<_, String>(4)?;
             let mut path = r.get::<_, String>(5)?;

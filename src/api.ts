@@ -32,7 +32,13 @@ export type ToolId =
   | 'timeTracking'
   | 'library'
   | 'typing'
+export interface RepeatRule {frequency:'day'|'week'|'month'|'year'; interval:number; weekdays:number[]; ordinal:number; count?:number|null; until?:string|null}
 export interface CalendarEvent {
+  recurrence?: RepeatRule
+  original?: string
+  hasExceptions?: boolean
+  exception?:boolean
+  cancelled?:boolean
   reminders?: Reminder[]
   series?: string | null
   id: string
@@ -55,6 +61,7 @@ export type EventInput = Omit<CalendarEvent, 'id'> & {
   occurrences?: number
   repeatDays?: number
   applyToSeries?: boolean
+  scope?:string
 }
 export interface Settings {
   theme: 'light' | 'dark'
@@ -314,6 +321,9 @@ export function compareRecord<T extends Item>(
 }
 
 export const observedRevision = new Map<string, number>()
+export function api(profile:string,request:{op:'previewRule'; start:string;rule:RepeatRule}):Promise<string[]>
+export function api(profile:string,request:{op:'calendarExceptions'}):Promise<CalendarEvent[]>
+export function api(profile:string,request:{op:'changeOccurrence';id:string;scope:string}):Promise<void>
 export function api(profile: string, request: { op: 'revision' }): Promise<number>
 export function api(
   profile: string,
@@ -388,6 +398,7 @@ export function api(profile: string | null, request: { op: string }): Promise<un
   const guarded = [
     'saveRecord',
     'deleteRecord',
+    'changeOccurrence',
     'updateCalendarEvent',
     'resolveReminder',
     'deleteCalendarEvent',

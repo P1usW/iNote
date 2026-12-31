@@ -325,6 +325,7 @@ impl Session {
         };
         session.access()?;
         // A standalone MCP server can start before the upgraded desktop app.
+        super::records::init(&session.store.db)?;
         super::transfer::init(&session.store.db)?;
         super::system::init(&session.store.db)?;
         session.store.recover()?;

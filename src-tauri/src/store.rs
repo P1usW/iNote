@@ -1,6 +1,7 @@
 pub mod agents;
 pub(crate) mod catalog;
 mod personal;
+mod recurrence;
 mod records;
 mod search;
 mod system;
@@ -172,6 +173,9 @@ pub enum Request {
         tool_order: Vec<String>,
         favorite_tools: Vec<String>,
     },
+    PreviewRule {start:String,rule:recurrence::Rule},
+    CalendarExceptions,
+    ChangeOccurrence {id:String,scope:String},
     ListReminders,
     ResolveReminder {
         id: String,
@@ -657,6 +661,9 @@ impl Store {
                 tool_order,
                 favorite_tools,
             } => self.set_tool_layout(&tool_order, &favorite_tools),
+            Request::PreviewRule{start,rule}=>recurrence::preview(&start,rule),
+            Request::CalendarExceptions=>self.series_index(true),
+            Request::ChangeOccurrence{id,scope}=>self.change_series(&id,None,&scope),
             Request::ListReminders => self.reminder_events(),
             Request::ResolveReminder { id, rule, until } => {
                 self.resolve_reminder(&id, &rule, until)

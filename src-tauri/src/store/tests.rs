@@ -1711,3 +1711,32 @@ fn layout_migrates_and_stays_with_its_profile() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn recurring_calendar_exception_and_split()->Result<()>{
+    let dir=tempdir()?;
+    let mut ui=Store::open(dir.path().to_owned())?;
+    login(&mut ui,"Calendar");
+    let mut e=test_event();
+    e["start"]=json!("2026-01-30T09:00");e["end"]=json!("2026-01-30T10:00");
+    e["recurrence"]=json!({"frequency":"month","interval":1,"ordinal":-1});
+    call(&mut ui,json!({"op":"createCalendarEvent","event":e}))?;
+    let query=|ui:&Store|ui.list_events("2026-01-01T00:00","2026-05-01T00:00");
+    let items=query(&ui)?;
+    assert_eq!(items[1]["start"],"2026-02-27T09:00");
+    let id=items[1]["id"].as_str().unwrap();
+    ui.delete_event(id)?;
+    assert_eq!(query(&ui)?.as_array().unwrap().len(),3);
+    ui.change_series(id,None,"restore")?;
+    let mut moved=items[1].clone();
+    moved["start"]=json!("2026-02-28T09:00");moved["end"]=json!("2026-02-28T10:00");
+    ui.change_series(id,Some(serde_json::from_value(moved)?),"one")?;
+    let mut later=items[2].clone();
+    later["start"]=json!("2026-03-27T11:00");later["end"]=json!("2026-03-27T12:00");
+    ui.change_series(items[2]["id"].as_str().unwrap(),Some(serde_json::from_value(later)?),"future")?;
+    let out=query(&ui)?;
+    assert_eq!(out[1]["start"],"2026-02-28T09:00");
+    assert_eq!(out[3]["start"],"2026-04-24T11:00");
+    assert_eq!(recurrence::preview("2024-02-29",serde_json::from_value(json!({"frequency":"year","interval":1,"count":2}))?)?,json!(["2024-02-29","2028-02-29"]));
+    Ok(())
+}

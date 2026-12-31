@@ -78,6 +78,7 @@ impl Store {
                 | Request::ListRecords { .. }
                 | Request::Recordings { .. }
                 | Request::ListCalendarEvents { .. }
+                | Request::CalendarExceptions | Request::PreviewRule{..}
                 | Request::ListReminders
                 | Request::List
                 | Request::Properties { .. }

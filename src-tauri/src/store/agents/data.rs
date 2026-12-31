@@ -140,6 +140,7 @@ impl Session {
             if let Some(fields) = event.as_object_mut() {
                 fields.remove("reminders");
                 fields.remove("series");
+                for key in ["original","exception","recurrence","hasExceptions"]{fields.remove(key);}
             }
         }
         Ok(rows)
@@ -158,7 +159,10 @@ impl Session {
             }
         }
         if a.section("calendar").allows(Read) {
-            for event in self.calendar_rows("0001-01-01T00:00", "9999-12-31T23:59")? {
+            let mut list=self.store.event_rows("",&[])?;
+            list.as_array_mut().unwrap().extend(self.store.series_index(false)?.as_array().unwrap().clone());
+            for mut event in list.as_array().unwrap().iter().cloned() {
+                event.as_object_mut().unwrap().retain(|k,_|matches!(k.as_str(),"id"|"start"|"end"|"allDay"|"color"|"description"|"title"));
                 if event.to_string().to_lowercase().contains(q) {
                     hits.push(json!({"kind":"calendar","event":event}));
                 }
@@ -319,7 +323,7 @@ impl Session {
             }
             "create_calendar_event" | "update_calendar_event" => {
                 ensure!(
-                    value.get("applyToSeries").is_none()
+                    value.get("applyToSeries").is_none() && value.get("scope").is_none() && value.get("recurrence").is_none()
                         && value.get("reminders").is_none()
                         && value.get("occurrences").is_none()
                         && value.get("series").is_none_or(Value::is_null),

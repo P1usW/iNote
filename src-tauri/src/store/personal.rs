@@ -9,20 +9,20 @@ use std::io::Cursor;
 use uuid::Uuid;
 
 #[derive(Clone, Deserialize, Serialize)]
-struct Reminder {
-    id: String,
-    minutes: u32,
+pub(super) struct Reminder {
+    pub(super) id: String,
+    pub(super) minutes: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
-    at: Option<String>,
+    pub(super) at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    time: Option<String>,
+    pub(super) time: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    until: Option<u64>,
+    pub(super) until: Option<u64>,
     #[serde(default)]
-    done: bool,
+    pub(super) done: bool,
 }
 
-fn preserve_status(rules: &mut [Reminder], previous: &str) -> Result<()> {
+pub(super) fn preserve_status(rules: &mut [Reminder], previous: &str) -> Result<()> {
     let old: Vec<Reminder> = serde_json::from_str(previous)?;
     for r in rules {
         if let Some(saved) = old
@@ -39,7 +39,7 @@ fn preserve_status(rules: &mut [Reminder], previous: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_rules(rules: &[Reminder]) -> Result<()> {
+pub(super) fn validate_rules(rules: &[Reminder]) -> Result<()> {
     let mut ids = std::collections::HashSet::new();
     ensure!(rules.len() <= 32, "invalidToolData");
     for r in rules {
@@ -60,17 +60,19 @@ fn validate_rules(rules: &[Reminder]) -> Result<()> {
     Ok(())
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EventInput {
-    title: String,
-    description: String,
-    start: String,
-    end: String,
-    all_day: bool,
-    color: String,
-    reminders: Option<Vec<Reminder>>,
-    series: Option<String>,
+    pub(super) title: String,
+    pub(super) description: String,
+    pub(super) start: String,
+    pub(super) end: String,
+    pub(super) all_day: bool,
+    pub(super) color: String,
+    pub(super) reminders: Option<Vec<Reminder>>,
+    pub(super) series: Option<String>,
+    pub(super) recurrence: Option<super::recurrence::Rule>,
+    pub(super) scope: Option<String>,
     repeat_days: Option<u32>,
     occurrences: Option<u32>,
     #[serde(default)]
@@ -92,7 +94,7 @@ fn shifted(value: &str, days: i64) -> Result<String> {
         .to_string())
 }
 
-fn shift_rules(rules: &mut [Reminder], days: i64) -> Result<()> {
+pub(super) fn shift_rules(rules: &mut [Reminder], days: i64) -> Result<()> {
     for r in rules.iter_mut() {
         if let Some(at) = &r.at {
             r.at = Some(shifted(at, days)?);
@@ -104,7 +106,7 @@ fn shift_rules(rules: &mut [Reminder], days: i64) -> Result<()> {
 }
 
 // Local wall times use one fixed-width representation so SQLite can compare them as text.
-fn check_range(start: &str, end: &str, all_day: bool) -> Result<()> {
+pub(super) fn check_range(start: &str, end: &str, all_day: bool) -> Result<()> {
     for value in [start, end] {
         let format = "%Y-%m-%dT%H:%M";
         ensure!(
@@ -294,14 +296,21 @@ impl Store {
 
     pub(super) fn list_events(&self, start: &str, end: &str) -> Result<Value> {
         check_range(start, end, false)?;
-        self.event_rows(
+        let mut rows=self.event_rows(
             "AND start < ?2 AND end > ?3 ORDER BY all_day DESC, start, end, id",
             &[end, start],
-        )
+        )?;
+        let items=rows.as_array_mut().unwrap();
+        items.extend(self.series_events(start,end,false)?);
+        items.sort_by(|a,b|a["start"].as_str().cmp(&b["start"].as_str()));
+        Ok(rows)
     }
 
     pub(super) fn reminder_events(&self) -> Result<Value> {
-        self.event_rows("AND reminders != '[]'", &[])
+        let mut rows=self.event_rows("AND reminders != '[]'", &[])?;
+        let end:String=self.db.query_row("SELECT strftime('%Y-%m-%dT00:00','now','localtime','+368 days')",[],|r|r.get(0))?;
+        rows.as_array_mut().unwrap().extend(self.series_events("0001-01-01T00:00",&end,true)?);
+        Ok(rows)
     }
 
     pub(super) fn event_rows(&self, filter: &str, args: &[&str]) -> Result<Value> {
@@ -339,6 +348,7 @@ impl Store {
         until: Option<u64>,
     ) -> Result<Value> {
         let profile = self.active_profile()?;
+        if id.contains('@'){return self.resolve_series(id,rule,until);}
         let data: String = self.db.query_row(
             "SELECT reminders FROM calendar_events WHERE profile=? AND id=?",
             params![profile, id],
@@ -364,6 +374,18 @@ impl Store {
             .is_autocommit()
             .then(|| self.db.unchecked_transaction())
             .transpose()?;
+        if let Some(key)=id.as_ref().filter(|key|key.contains('@')){
+            let scope=event.scope.clone().unwrap_or_else(||"one".into());
+            let result=self.change_series(key,Some(event),&scope)?;
+            if let Some(tx)=tx{tx.commit()?;}
+            return Ok(result);
+        }
+        if let Some(rule)=event.recurrence.take(){
+            if let Some(key)=&id{self.delete_event(key)?;}
+            let result=self.new_series(event,rule)?;
+            if let Some(tx)=tx{tx.commit()?;}
+            return Ok(result);
+        }
         let update = id.is_some();
         let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
         let count = event.occurrences.unwrap_or(1);
@@ -497,6 +519,7 @@ impl Store {
     }
 
     pub(super) fn delete_event(&self, id: &str) -> Result<Value> {
+        if id.contains('@'){return self.change_series(id,None,"one");}
         let profile = self.active_profile()?;
         let count = self.db.execute(
             "DELETE FROM calendar_events WHERE profile=? AND id=?",

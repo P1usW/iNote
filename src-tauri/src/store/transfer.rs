@@ -187,7 +187,7 @@ impl Store {
         items.sort_by(|a, b| a.path.cmp(&b.path));
         Ok((
             ProfileData {
-                format: 2,
+                format: 3,
                 inbox: Some(serde_json::from_value(self.inbox()?)?),
                 id: id.to_owned(),
                 login,
@@ -219,7 +219,7 @@ impl Store {
         ensure!(!taken, "loginTaken");
         self.db.execute("INSERT INTO profiles(id,login,normalized) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login,normalized=excluded.normalized",params![id,login,login.to_lowercase()])?;
 
-        if data.format == 2 {
+        if data.format >= 2 {
             let notes = data
                 .inbox
                 .take()
@@ -267,6 +267,7 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
+            if data.format < 3 && kind=="calendar_rules" && !data.records.contains_key(kind){continue;}
             if legacy
                 && matches!(kind, "world_clocks" | "recorder_preferences" | "recordings")
                 && !data.records.contains_key(kind)
@@ -326,7 +327,7 @@ impl Store {
     ) -> Result<()> {
         let _lock = self.lock()?;
         self.check_session(expected)?;
-        ensure!(matches!(data.format, 1 | 2), "unsupportedFormat");
+        ensure!(matches!(data.format, 1..=3), "unsupportedFormat");
         let legacy = data.format == 1;
         let id = data.id.clone();
         let state = self.local_state(&id, repo)?;

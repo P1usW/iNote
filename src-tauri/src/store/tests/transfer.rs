@@ -170,10 +170,13 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         &mut source,
         json!({"op":"saveLocal","key":"preferences","data":{"days":7,"contacts":false,"diary":true,"calendar":true}}),
     )?;
+    let mut repeat=test_event();
+    repeat["recurrence"]=json!({"frequency":"week","interval":2,"weekdays":[1,5]});
+    call(&mut source,json!({"op":"createCalendarEvent","event":repeat}))?;
     let (data, local) = source.export_profile(&id, 9)?;
     assert!(local.tracking);
     let json = serde_json::to_value(&data)?;
-    assert_eq!(json["format"], 2);
+    assert_eq!(json["format"], 3);
     assert_eq!(json["inbox"][0]["id"], note);
     assert_eq!(
         json["records"].as_object().unwrap().len(),

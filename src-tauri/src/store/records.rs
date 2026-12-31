@@ -27,6 +27,7 @@ pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("world_clocks", None),
     ("recorder_preferences", None),
     ("recordings", None),
+    ("calendar_rules", None),
 ];
 
 pub(super) fn init(db: &Connection) -> Result<()> {
@@ -70,6 +71,7 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
     };
 
     let valid = match kind {
+        "calendar_rules" => return super::recurrence::validate(row),
         "world_clocks" => {
             let mut zones = std::collections::HashSet::new();
             text("id") == "prefs"
