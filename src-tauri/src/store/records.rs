@@ -30,6 +30,8 @@ pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("world_clocks", None),
     ("recorder_preferences", None),
     ("recordings", None),
+    ("diary_photos", Some("diary_entries")),
+    ("diary_preferences", None),
     ("calendar_rules", None),
 ];
 
@@ -52,6 +54,9 @@ pub(super) fn init(db: &Connection) -> Result<()> {
         ))?;
     }
 
+    db.execute_batch("CREATE TRIGGER IF NOT EXISTS diary_photo_cleanup AFTER UPDATE OF data ON diary_entries BEGIN
+      DELETE FROM diary_photos WHERE profile=NEW.profile AND parent=NEW.id AND id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(NEW.data,'$.photos'));
+    END;")?;
     Ok(())
 }
 
@@ -195,8 +200,15 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
                     .iter()
                     .all(|key| row.get(key).is_none_or(Value::is_boolean))
         }
+        "diary_photos"=>{
+          use base64::prelude::*;
+          date("parent") && ["data","thumb"].iter().all(|k|text(k).split_once(",").is_some_and(|(header,raw)|matches!(header,"data:image/jpeg;base64"|"data:image/png;base64"|"data:image/webp;base64") && BASE64_STANDARD.decode(raw).is_ok_and(|bytes|!bytes.is_empty())))
+        }
+        "diary_preferences"=>text("id")=="prefs"&&row["memories"].is_boolean(),
         "diary_entries" => {
-            date("id") && row["body"].is_string() && row["mood"].as_u64().is_some_and(|n| n <= 5)
+            date("id") && row["body"].is_string()
+            && row.get("comment").is_none_or(Value::is_string) && row.get("tags").is_none_or(|tags|tags.as_array().is_some_and(|a|a.iter().all(Value::is_string)))
+            && row.get("photos").is_none_or(|v|v.as_array().is_some_and(|a|a.iter().all(|p|p["id"].is_string()&&p["caption"].is_string()))) && row["mood"].as_u64().is_some_and(|n| n <= 5)
         }
         "contacts" => !text("name").is_empty() && (text("birthday").is_empty() || date("birthday")),
         "finance_settings" => {

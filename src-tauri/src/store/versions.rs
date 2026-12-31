@@ -76,6 +76,7 @@ impl Store {
                 | Request::MarkOpened { .. }
                 | Request::TodaySummary { .. }
                 | Request::ListRecords { .. }
+                | Request::DiaryPhoto{..}
                 | Request::Recordings { .. }
                 | Request::ListCalendarEvents { .. }
                 | Request::CalendarExceptions | Request::PreviewRule{..}

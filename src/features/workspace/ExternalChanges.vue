@@ -147,7 +147,7 @@ async function inspect() {
   }
 
   try {
-    const entries = await api<{ id: string; body: string; title: string; mood: number }>(
+    const entries = await api<{ id: string; body: string; title: string; mood: number;comment?:string;tags?:string[];photos?:{caption:string}[] }>(
       active.value,
       { op: 'listRecords', kind: 'diary_entries' },
     )
@@ -156,7 +156,7 @@ async function inspect() {
     localEntry.value = draft.text
 
     savedEntry.value = latest
-      ? [latest.title, ['', '😞', '🙁', '😐', '🙂', '😄'][latest.mood], latest.body]
+      ? [latest.title, ['', '😞', '🙁', '😐', '🙂', '😄'][latest.mood],latest.comment,latest.tags?.map(k=>'#'+k).join(' '),...(latest.photos??[]).map(p=>p.caption), latest.body]
           .filter(Boolean)
           .join('\n\n')
       : t('errors.missingFile')

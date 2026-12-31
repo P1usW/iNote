@@ -326,6 +326,7 @@ export function batchRecords(profile:string,changes:RecordChange[]):Promise<void
 }
 
 export const observedRevision = new Map<string, number>()
+export function api(profile:string,request:{op:'diaryPhoto';id:string;thumb:boolean}):Promise<string>
 export function api(profile:string,request:{op:'previewRule'; start:string;rule:RepeatRule}):Promise<string[]>
 export function api(profile:string,request:{op:'calendarExceptions'}):Promise<CalendarEvent[]>
 export function api(profile:string,request:{op:'changeOccurrence';id:string;scope:string}):Promise<void>

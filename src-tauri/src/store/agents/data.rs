@@ -31,7 +31,7 @@ fn template(kind: &str) -> Result<Value> {
         "contacts" => {
             json!({"name":"","surname":"","phone":"","email":"","company":"","job":"","birthday":"","address":"","notes":""})
         }
-        "diary_entries" => json!({"title":"","mood":0,"body":""}),
+        "diary_entries" => json!({"title":"","mood":0,"body":"","comment":"","tags":[]}),
         "time_projects" => json!({"name":"","color":"#3f756b","archived":false}),
         "time_entries" | "active_time" => json!({"parent":"","start":0,"end":null,"notes":""}),
         "library_items" => {
@@ -118,7 +118,7 @@ fn safe_records(kind: &str, mut rows: Value) -> Value {
     let Some(items) = rows.as_array_mut() else {
         return rows;
     };
-    if kind == "http_requests" {
+    if kind=="diary_entries"{for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("photos");}}} else if kind == "http_requests" {
         items.retain(crate::http_template::valid_template);
     } else if kind == "http_variables" {
         for row in items {

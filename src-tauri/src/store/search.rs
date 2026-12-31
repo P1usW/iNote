@@ -268,7 +268,13 @@ impl Store {
                     uid.into()
                 };
                 path = date.clone();
-                rows.push((kind, field("title").into(), field("body").into(), None));
+                let mut body=field("body").to_owned();
+                if kind=="diary"{
+                    for v in std::iter::once(field("comment")).chain(row["tags"].as_array().into_iter().flatten().filter_map(Value::as_str)).chain(row["photos"].as_array().into_iter().flatten().filter_map(|p|p["caption"].as_str())){
+                        body.push('\n'); body.push_str(v);
+                    }
+                }
+                rows.push((kind,field("title").into(),body,None));
             }
         }
         for (src, title, body, card) in rows {

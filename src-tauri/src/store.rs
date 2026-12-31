@@ -141,6 +141,7 @@ pub enum Request {
         start: i64,
         end: i64,
     },
+    DiaryPhoto{id:String,thumb:bool},
     Recordings {
         id: Option<String>,
     },
@@ -605,6 +606,10 @@ impl Store {
             } => self.create_with_content(&folder, &name, &content),
             Request::TodaySummary { date, start, end } => self.today_summary(&date, start, end),
             Request::ListRecords { kind } => self.list_records(&kind),
+            Request::DiaryPhoto{id,thumb}=>{
+                let data:String=self.db.query_row("SELECT json_extract(data,?3) FROM diary_photos WHERE profile=?1 AND id=?2",params![self.active_profile()?,id,if thumb{"$.thumb"}else{"$.data"}],|r|r.get(0))?;
+                Ok(json!(data))
+            }
             Request::Recordings { id } => self.recordings(id),
             Request::SaveRecord { kind, row } => self.save_record(&kind, row),
             Request::DeleteRecord { kind, id } => self.delete_record(&kind, &id),

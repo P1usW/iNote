@@ -267,7 +267,7 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
-            if data.format < 3 && matches!(kind,"finance_accounts"|"finance_budgets"|"finance_schedules"|"calendar_rules") && !data.records.contains_key(kind){continue;}
+            if data.format < 3 && matches!(kind,"finance_accounts"|"finance_budgets"|"finance_schedules"|"diary_photos"|"diary_preferences"|"calendar_rules") && !data.records.contains_key(kind){continue;}
             if legacy
                 && matches!(kind, "world_clocks" | "recorder_preferences" | "recordings")
                 && !data.records.contains_key(kind)
