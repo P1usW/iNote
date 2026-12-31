@@ -17,6 +17,9 @@ pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("contacts", None),
     ("finance_settings", None),
     ("finance_categories", None),
+    ("finance_accounts",None),
+    ("finance_budgets",None),
+    ("finance_schedules",None),
     ("finance_transactions", None),
     ("language_decks", None),
     ("language_cards", Some("language_decks")),
@@ -206,12 +209,16 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
                     "RUB" | "USD" | "EUR" | "GBP" | "KZT" | "CNY" | "BYN" | "UAH"
                 )
         }
-        "finance_transactions" => {
+        "finance_accounts"=>text("id")!="main" && !text("name").is_empty() && matches!(text("type"),"card"|"cash"|"savings") && crate::documents::color(text("color")) && row["archived"].is_boolean() && row["opening"].as_i64().is_some_and(|n|n.unsigned_abs()<=9_007_199_254_740_991),
+        "finance_budgets"=>!text("category").is_empty() && text("month").len()==7 && chrono::NaiveDate::parse_from_str(&format!("{}-01",text("month")),"%Y-%m-%d").is_ok() && row["limit"].as_u64().is_some_and(|n|(1..=9_007_199_254_740_991).contains(&n)),
+        "finance_schedules" | "finance_transactions" => {
             date("date")
                 && row["cents"]
                     .as_i64()
                     .is_some_and(|n| n != 0 && n.unsigned_abs() <= 9_007_199_254_740_991)
                 && !text("category").is_empty()
+                && (kind!="finance_schedules" || matches!(text("interval"),"day"|"week"|"month"|"year"))
+                && (row.get("to").is_none() || (kind=="finance_transactions" && row["cents"].as_i64().unwrap()<0 && !text("to").is_empty() && text("to")!=row["account"].as_str().unwrap_or("main")))
         }
         "language_cards" => !text("front").is_empty() && !text("back").is_empty(),
         "language_decks" => {
@@ -259,7 +266,7 @@ impl Store {
                     coalesce(sum(max(json_extract(data,'$.cents'),0)),0),
                     coalesce((SELECT json_extract(data,'$.currency') FROM finance_settings WHERE profile=?1),'RUB')
              FROM finance_transactions
-             WHERE profile=?1 AND substr(json_extract(data,'$.date'),1,7)=substr(?2,1,7)",
+             WHERE profile=?1 AND json_extract(data,'$.to') IS NULL AND substr(json_extract(data,'$.date'),1,7)=substr(?2,1,7)",
             params![p, date],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
@@ -381,6 +388,14 @@ impl Store {
             ensure!(!running, "invalidToolData");
         }
 
+        if matches!(table,"finance_schedules"|"finance_transactions"){
+            for field in ["account","to"]{
+                if let Some(value)=row.get(field){
+                    let account=value.as_str().ok_or_else(||anyhow::anyhow!("invalidToolData"))?;
+                    ensure!(account=="main"||self.db.query_row("SELECT EXISTS(SELECT 1 FROM finance_accounts WHERE profile=? AND id=?)",params![self.active_profile()?,account],|r|r.get::<_,bool>(0))?,"invalidToolData");
+                }
+            }
+        }
         if table == "finance_settings" {
             let profile = self.active_profile()?;
             let locked: bool = self.db.query_row(
@@ -419,7 +434,11 @@ impl Store {
     pub(super) fn delete_record(&self, kind: &str, id: &str) -> Result<Value> {
         let table = table(kind)?;
 
+        if table=="finance_accounts"{anyhow::bail!("invalidToolData");}
         if matches!(table, "finance_categories" | "finance_settings") {
+            for source in ["finance_budgets","finance_schedules"]{
+                ensure!(!self.db.query_row(&format!("SELECT EXISTS(SELECT 1 FROM {source} WHERE profile=? AND (? OR json_extract(data,'$.category')=?))"),params![self.active_profile()?,table=="finance_settings",id],|r|r.get::<_,bool>(0))?,"invalidToolData");
+            }
             let used: bool = self.db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM finance_transactions
                  WHERE profile=? AND (? OR json_extract(data,'$.category')=?))",

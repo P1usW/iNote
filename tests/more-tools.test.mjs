@@ -425,3 +425,16 @@ test('recorder uses one stream, waits for the last chunk and retains unsaved aud
   assert.equal(writes[0].request.row.data, btoa('last'))
   assert.equal(pendingClip.value, undefined)
 })
+
+import { totals as reportTotals } from '../src/features/tools/lifeModel.ts'
+import { bankAmount, bankDate, nextPayment } from '../src/features/tools/financeModel.ts'
+test('transfers conserve cash and never consume budgets, import and schedules retain precision',()=>{
+const tx=[{date:'2026-03-05',cents:-1000000,account:'main',to:'bank'},{date:'2026-03-06',category:'food',cents:-700000},{date:'2026-03-12',category:'food',cents:-180000}]
+assert.equal(reportTotals(tx,'2026-03',2000000).balance,1120000)
+assert.equal(reportTotals(tx,'2026-03',0,'bank').balance,1000000)
+assert.equal(1200000-reportTotals(tx,'2026-03',0).groups.get('food'),320000)
+assert.equal(bankDate('29.02.2025','DD-MM-YYYY'),'')
+assert.equal(bankAmount('-1 234,52',','),-123452)
+assert.equal(bankAmount('1.2345',','),null)
+assert.equal(nextPayment(nextPayment({date:'2026-01-31',interval:'month'})).date,'2026-03-31')
+})

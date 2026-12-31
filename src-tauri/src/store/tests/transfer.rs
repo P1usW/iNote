@@ -170,6 +170,9 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         &mut source,
         json!({"op":"saveLocal","key":"preferences","data":{"days":7,"contacts":false,"diary":true,"calendar":true}}),
     )?;
+    source.save_record("finance_accounts",json!({"id":"cash","name":"Cash","type":"cash","opening":550,"archived":false,"color":"#334455"}))?;
+    source.save_record("finance_budgets",json!({"id":"food-2026-03","category":"food","month":"2026-03","limit":200}))?;
+    source.save_record("finance_schedules",json!({"id":"salary","category":"other","date":"2026-03-01","account":"cash","cents":15000,"interval":"month","notes":"pay"}))?;
     let mut repeat=test_event();
     repeat["recurrence"]=json!({"frequency":"week","interval":2,"weekdays":[1,5]});
     call(&mut source,json!({"op":"createCalendarEvent","event":repeat}))?;

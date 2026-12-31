@@ -320,6 +320,11 @@ export function compareRecord<T extends Item>(
   })
 }
 
+export interface RecordChange {kind:RecordKind;id:string;previous:unknown;row:unknown}
+export function batchRecords(profile:string,changes:RecordChange[]):Promise<void>{
+ return invoke('workspace',{profile,request:{op:'guarded',revision:observedRevision.get(profile)??0,request:{op:'recordBatch',changes}}})
+}
+
 export const observedRevision = new Map<string, number>()
 export function api(profile:string,request:{op:'previewRule'; start:string;rule:RepeatRule}):Promise<string[]>
 export function api(profile:string,request:{op:'calendarExceptions'}):Promise<CalendarEvent[]>

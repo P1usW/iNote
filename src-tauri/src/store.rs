@@ -55,6 +55,9 @@ impl Default for Settings {
 }
 
 #[derive(Deserialize)]
+pub struct RecordChange{kind:String,id:String,previous:Value,row:Value}
+
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
     QuickContext,
@@ -122,6 +125,7 @@ pub enum Request {
         revision: i64,
         request: Box<Request>,
     },
+    RecordBatch {changes: Vec<RecordChange>},
     CompareRecord {
         kind: String,
         id: String,
@@ -528,6 +532,20 @@ impl Store {
             Request::Bootstrap => self.snapshot(),
             Request::QuickContext => {
                 Ok(json!({"profile":self.active_profile()?,"settings":self.settings()?}))
+            }
+            Request::RecordBatch{changes}=>{
+                let tx=self.db.unchecked_transaction()?;
+                for change in changes{
+                    let RecordChange{kind,id,previous,row}=change;
+                    let table=records::table(&kind)?;
+                    let current=self.db.query_row(&format!("SELECT data FROM {table} WHERE profile=? AND id=?"),params![self.active_profile()?,id],|r|r.get::<_,String>(0)).optional()?;
+                    let actual=current.map(|v|serde_json::from_str::<Value>(&v)).transpose()?.unwrap_or(Value::Null);
+                    ensure!(actual==previous,"externalConflict");
+                    if row.is_null(){self.delete_record(&kind,&id)?;}
+                    else{ensure!(row["id"]==id,"invalidToolData");self.save_record(&kind,row)?;}
+                }
+                tx.commit()?;
+                Ok(Value::Null)
             }
             Request::CompareRecord {
                 kind,

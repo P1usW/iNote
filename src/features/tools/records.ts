@@ -4,6 +4,9 @@ import { active } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 
 export type RecordKind =
+  | "finance_accounts"
+  | "finance_budgets"
+  | "finance_schedules"
   | 'world_clocks'
   | 'recorder_preferences'
   | 'recordings'

@@ -73,16 +73,25 @@ export type Transaction = {
   id: string
   date: string
   category: string
+  account?:string
+  to?:string
   cents: number
   notes: string
 }
-export function totals(rows: Transaction[], month: string, opening: number) {
+export function totals(rows: Transaction[], month: string, opening: number,account='') {
   let income = 0
   let expense = 0
   let balance = opening
   const groups = new Map<string, number>()
 
   for (const tx of rows) {
+    const source=tx.account??'main'
+    if(tx.to){
+      if(account===source){balance+=tx.cents}
+      if(account===tx.to){balance-=tx.cents}
+      continue
+    }
+    if(account && source!==account){continue}
     balance += tx.cents
 
     if (!tx.date.startsWith(month)) {
