@@ -1,6 +1,6 @@
 # iNote
 
-iNote хранит локальные документы десяти типов и личные данные инструментов. Приложение запускается через Tauri. Для разработки нужны Node.js 24 LTS с npm, Rust stable и системные зависимости [Tauri](https://v2.tauri.app/start/prerequisites/). На Windows используются MSVC, Windows SDK и WebView2.
+iNote хранит локальные документы двенадцати типов и личные данные инструментов. Приложение запускается через Tauri. Для разработки нужны Node.js 24 LTS с npm, Rust stable и системные зависимости [Tauri](https://v2.tauri.app/start/prerequisites/). На Windows используются MSVC, Windows SDK и WebView2.
 
 ## Команды
 
@@ -10,7 +10,7 @@ iNote хранит локальные документы десяти типов
 - `npm run preview:landing` собирает отдельный сайт из `landing/` в `site/` и запускает предпросмотр. `npm run test:landing` проверяет ресурсы и ссылки. Workflow `.github/workflows/pages.yml` вызывается после релиза или вручную. Сохраняйте в корне Pages пакеты, подписи и `latest.json` для обновлений приложения.
 - `npm run test:folders` проверяет пути, дерево папок, сортировку и раскладку вкладок.
 - `npm run test:calendar` проверяет расчёт периодов, сортировку и размещение событий.
-- `npm run test:tools` проверяет модели личных инструментов, формулы, кодировки, суммы, повторение слов и модели новых редакторов из tests/studio.test.mjs.
+- `npm run test:tools` проверяет модели личных инструментов, формулы, кодировки, суммы, повторение слов и модели редакторов из tests/studio.test.mjs и tests/file-types.test.mjs.
 - `npm run test:sequence` проверяет синтаксис примеров Mermaid в обеих локалях.
 - `npm run test:markdown` проверяет примеры справки в обеих локалях, вставку ссылок, соответствие меток языков и подсветку Markdown и кода.
 - `npm run format` применяет автоисправления ESLint, форматирует фронтенд через Prettier и Rust через rustfmt.
@@ -42,6 +42,7 @@ iNote хранит локальные документы десяти типов
 - Независимое окно `desktop-widget` запускает только DesktopWidget.vue. При сворачивании `desktop_widget.rs` передаёт снимки из useDesktopClocks, позиция хранится в widget.json. Счётчики и уведомление остаются в clocks.ts. В Linux `main.rs` предпочитает GDK-бэкенд X11, потому что GTK3 в Wayland не сообщает о сворачивании, а `window_state.rs` получает это состояние из window-state-event. Для драйвера NVIDIA на X11 `main.rs` отключает DMABUF-рендер WebKitGTK, иначе окно остаётся пустым. Профильные desktopTimer и desktopWatch по умолчанию включены и независимы от showTimer и showWatch.
 - При входе router.ts читает today_preferences и открывает страницу инструмента «Сегодня», если включён автопоказ. PersonalWidgets.vue восстанавливает активный интервал. Отдельный счётчик учёта времени восстанавливается из SQLite. Новые редакторы находятся в src/features/editors/studio, их версии и валидация в src-tauri/src/documents.rs.
 - При работе над любыми редакторами и сохранением прочитайте [навык редакторов](.agents/skills/inote-editors/SKILL.md).
+- В `src/features/editors/pdf` находятся импорт копии PDF и просмотрщик. В `src/features/editors/notebook` находятся вычисления и блоки тетради. Графики тетради и личного инструмента используют общий `PlotCanvas.vue`.
 - На время просмотра справки по Markdown `WorkspaceLayout.vue` сохраняет редакторы и дневник через `KeepAlive`. При изменениях переходов проверьте возврат к тому же режиму, позиции прокрутки, карточке или дате дневника.
 - [Промт для крупной функции](.agents/prompts/feature.md) и [промт проверки перед завершением](.agents/prompts/review.md) можно использовать как заготовки задачи.
 

@@ -40,12 +40,28 @@ fn initial(ext: &str, language: &str) -> String {
 }
 
 pub(super) fn example(ext: &str) -> Result<Value> {
+    if ext == files::PDF {
+        return Ok(
+            json!({"version":1,"lastPage":1,"pages":[{"width":612,"height":792,"text":"Example"}],
+            "bookmarks":[{"id":"b","name":"Start","page":1}],
+            "marks":[{"id":"m","page":1,"text":"Example","comment":"Check","color":"#fff000",
+            "rects":[{"x":0.1,"y":0.1,"width":0.25,"height":0.03}]}]}),
+        );
+    }
     let s = initial(ext, "en");
     if matches!(ext, files::MARKDOWN | files::SEQUENCE) {
         return Ok(json!(s));
     }
     let mut model: Value = serde_json::from_str(&s)?;
     match ext {
+        files::NOTEBOOK => {
+            model["blocks"] = json!([
+                {"id":"a","kind":"text","text":"Distance"},
+                {"id":"b","kind":"formula","formula":"s := 150 m","unit":"km"},
+                {"id":"c","kind":"table","name":"A","rows":[["1","2"],["3","4"]]},
+                {"id":"d","kind":"plot","formula":"x^2","from":"-5","to":"5","color":"#4285ee","degrees":false}
+            ]);
+        }
         files::DIAGRAM => {
             model["nodes"] = json!([{"id":"a","kind":"service","x":0,"y":0,"label":"App"},{"id":"b","kind":"database","x":260,"y":0,"label":"Data"}]);
             model["edges"] = json!([{"id":"e","source":"a","target":"b","label":"","bidirectional":false,"dashed":false}]);
@@ -224,6 +240,9 @@ impl Session {
                 }
                 let content = self.store.read_draft(folder, name)?;
                 let mut value = parse(name, string(&content, "content")?)?;
+                if files::suffix(name)? == files::PDF {
+                    value.as_object_mut().unwrap().remove("data");
+                }
                 self.links(a, files::suffix(name)?, &mut value, None)?;
                 if name.to_lowercase().contains(q) || value.to_string().to_lowercase().contains(q) {
                     hits.push(json!({"folder":folder,"name":name,"uid":doc["uid"]}));
@@ -365,6 +384,8 @@ impl Session {
             return Ok(json!({}));
         }
 
+        ensure!(ext != files::PDF || act != Add, "invalidDocument");
+        let mut pdf = None;
         let mut hidden = HiddenLinks::new();
         let mut data = if act == Add {
             let language = self.store.settings()?.language;
@@ -372,6 +393,10 @@ impl Session {
         } else {
             let draft = self.store.read_draft(path, &name)?;
             let mut data = parse(&name, string(&draft, "content")?)?;
+            if ext == files::PDF {
+                let bytes = data.as_object_mut().unwrap().remove("data").unwrap();
+                pdf = Some((bytes, data["pages"].clone()));
+            }
             hidden = self.links(a, ext, &mut data, None)?;
             if act == Read {
                 return Ok(json!({"uid":draft["uid"],"value":data}));
@@ -399,6 +424,13 @@ impl Session {
         }
         if ext == files::BOARD {
             check_cycles(&data)?;
+        }
+        if let Some((bytes, pages)) = pdf {
+            ensure!(
+                data["pages"] == pages && data.get("data").is_none(),
+                "invalidDocument"
+            );
+            data["data"] = bytes;
         }
         self.links(a, ext, &mut data, Some(&hidden))?;
         let content = if matches!(ext, files::MARKDOWN | files::SEQUENCE) {

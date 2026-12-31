@@ -23,6 +23,6 @@ const { createFolder, createDocument } = useFileActions()
     @select="createDocument(path, ext)"
   >
     <component :is="documentIcons[ext]" />
-    {{ t(kind.label) }}
+    {{ t(ext === '.pdf.json' ? kind.create : kind.label) }}
   </DropdownMenuItem>
 </template>

@@ -764,6 +764,7 @@ impl Store {
                         let ext = files::suffix(&name)?;
                         let path = files::child(&files::directory(&root, Some(&folder))?, &name)?;
                         let initial = match ext {
+                            files::PDF => bail!("invalidDocument"),
                             files::BOARD => {
                                 crate::board::initial(&Self::read_settings(&tx)?.language)
                             }

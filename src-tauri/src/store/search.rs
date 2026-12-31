@@ -12,12 +12,20 @@ pub(super) fn init(db: &Connection) -> Result<()> {
     CREATE TABLE IF NOT EXISTS search_keys(
       id INTEGER PRIMARY KEY, profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, uid TEXT NOT NULL, source TEXT NOT NULL, folder TEXT NOT NULL,
-      extension TEXT NOT NULL, card INTEGER, date TEXT);
+      extension TEXT NOT NULL, card INTEGER, date TEXT, page INTEGER);
     CREATE INDEX IF NOT EXISTS search_owner ON search_keys(profile,kind,uid);
     CREATE TRIGGER IF NOT EXISTS remove_hit AFTER DELETE ON search_keys BEGIN
       DELETE FROM system_search WHERE rowid=OLD.id; END;
     CREATE TABLE IF NOT EXISTS search_queue(
       profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, kind TEXT, uid TEXT, PRIMARY KEY(profile,kind,uid));")?;
+    if !tx
+        .prepare("SELECT * FROM search_keys")?
+        .column_names()
+        .contains(&"page")
+    {
+        tx.execute("ALTER TABLE search_keys ADD COLUMN page INTEGER", [])?;
+    }
+
     for (table, kind) in SOURCES.into_iter().chain([("items", "file")]) {
         let id = if table == "items" { "uid" } else { "id" };
         let exists: bool = tx.query_row(
@@ -71,7 +79,21 @@ fn collect(v: &Value, text: &mut Vec<String>) {
         }
         Value::Object(map) => {
             for (k, value) in map {
-                if k == "cells" {
+                if k == "rows"
+                    && value
+                        .as_array()
+                        .is_some_and(|rows| rows.first().is_some_and(Value::is_array))
+                {
+                    for row in value.as_array().into_iter().flatten() {
+                        text.extend(
+                            row.as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(Value::as_str)
+                                .map(str::to_owned),
+                        );
+                    }
+                } else if k == "cells" {
                     if let Some(fields) = value.as_object() {
                         text.extend(fields.values().filter_map(Value::as_str).map(str::to_owned));
                     }
@@ -86,6 +108,7 @@ fn collect(v: &Value, text: &mut Vec<String>) {
                         | "comment"
                         | "default"
                         | "formula"
+                        | "unit"
                         | "options"
                         | "type"
                 ) {
@@ -150,7 +173,41 @@ impl Store {
                 if matches!(ext, files::MARKDOWN | files::SEQUENCE) {
                     text.push(raw);
                 } else if let Ok(doc) = serde_json::from_str::<Value>(&raw) {
-                    collect(&doc, &mut text);
+                    if ext == files::PDF {
+                        let mut pages: Vec<_> = doc["pages"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|page| page["text"].as_str().unwrap_or_default().to_owned())
+                            .collect();
+                        for (key, field) in [("bookmarks", "name"), ("marks", "comment")] {
+                            for mark in doc[key].as_array().into_iter().flatten() {
+                                if let Some(page) = mark["page"]
+                                    .as_u64()
+                                    .and_then(|n| n.checked_sub(1))
+                                    .and_then(|i| pages.get_mut(i as usize))
+                                {
+                                    page.push('\n');
+                                    page.push_str(mark[field].as_str().unwrap_or_default());
+                                }
+                            }
+                        }
+
+                        // Keep title/path on the document hit only, even for long books.
+                        for (i, body) in pages.into_iter().enumerate() {
+                            if !body.trim().is_empty() {
+                                self.db.prepare_cached(
+                                    "INSERT INTO search_keys(profile,kind,uid,source,folder,extension,page,date)
+                                     VALUES(?,?,?,'document',?,?,?,'')"
+                                )?.execute(params![p,kind,uid,folder,ext,i+1])?;
+                                self.db.prepare_cached(
+                                    "INSERT INTO system_search(rowid,title,body,path) VALUES(?,'',?,'')"
+                                )?.execute(params![self.db.last_insert_rowid(),body])?;
+                            }
+                        }
+                    } else {
+                        collect(&doc, &mut text);
+                    }
                     if ext == files::BOARD {
                         for card in doc["columns"]
                             .as_array()
@@ -268,7 +325,8 @@ impl Store {
         } else {
             "snippet(system_search,1,'','','…',48)"
         };
-        let mut stmt=self.db.prepare(&format!("SELECT source,uid,card,date,title,path,{excerpt} FROM search_keys k
+        let mut stmt=self.db.prepare(&format!("SELECT source,uid,card,date,title,path,{excerpt},page,folder,
+            CASE WHEN page IS NOT NULL THEN (SELECT name FROM items i WHERE i.profile=k.profile AND i.uid=k.uid) END FROM search_keys k
             JOIN system_search s ON s.rowid=k.id WHERE profile=?1 AND (?2='' OR source=?2)
             AND (?3='' OR folder=?3 OR substr(folder,1,length(?3)+1)=?3||'/') AND (?4='' OR extension=?4)
             AND NOT EXISTS(SELECT 1 FROM search_queue q WHERE q.profile=k.profile AND q.kind=k.kind AND q.uid=k.uid) {filter}"))?;
@@ -278,8 +336,8 @@ impl Store {
         let mut result = vec![];
         let needle = q.to_lowercase();
         while let Some(r) = rows.next()? {
-            let title = r.get::<_, String>(4)?;
-            let path = r.get::<_, String>(5)?;
+            let mut title = r.get::<_, String>(4)?;
+            let mut path = r.get::<_, String>(5)?;
             let body = r.get::<_, String>(6)?;
             let lower = body.to_lowercase();
             let found = lower.find(&needle);
@@ -291,7 +349,11 @@ impl Store {
                 continue;
             }
             let offset = found.map_or(0, |i| lower[..i].chars().count().saturating_sub(28));
-            result.push(json!({"source":r.get::<_,String>(0)?,"uid":r.get::<_,String>(1)?,"card":r.get::<_,Option<i64>>(2)?,
+            if let Some(name) = r.get::<_, Option<String>>(9)? {
+                title = name;
+                path = format!("{}/{title}", r.get::<_, String>(8)?);
+            }
+            result.push(json!({"source":r.get::<_,String>(0)?,"uid":r.get::<_,String>(1)?,"card":r.get::<_,Option<i64>>(2)?,"page":r.get::<_,Option<i64>>(7)?,
                 "date":r.get::<_,String>(3)?,"title":title,"path":path,"snippet":body.chars().skip(offset).take(160).collect::<String>()}));
             if result.len() == 100 {
                 break;

@@ -647,6 +647,9 @@ h2 {
 .setting-section .actions {
   margin-top: 15px;
 }
+.document-page {
+  min-width: 0;
+}
 .document-page,
 .md-shell,
 .graph-shell {

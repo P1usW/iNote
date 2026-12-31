@@ -231,7 +231,7 @@ fn permission_boundary_for_mixed_folder_and_nested_content() -> Result<()> {
 }
 
 fn grant(mode: &str) -> Value {
-    json!({"mode":mode,"delete":false,"formats":[".md",".todo.json",".mmd",".inote.json",".table.json",".mind.json",".gantt.json",".canvas.json",".slides.json",".erd.json"]})
+    json!({"mode":mode,"delete":false,"formats":[".md",".todo.json",".mmd",".inote.json",".table.json",".mind.json",".gantt.json",".canvas.json",".slides.json",".erd.json",".notebook.json"]})
 }
 
 fn setup(path: &Path, mode: &str) -> Result<(Store, Session)> {
@@ -357,6 +357,53 @@ fn editing_a_graph_preserves_hidden_references() -> Result<()> {
     let saved: Value = serde_json::from_str(raw["content"].as_str().unwrap())?;
     assert_eq!(saved["nodes"][0]["label"], "New label");
     assert_eq!(saved["nodes"][0]["link"], uid);
+    Ok(())
+}
+
+#[test]
+fn pdf_annotations_require_a_grant_and_preserve_the_original() -> Result<()> {
+    let dir = tempdir()?;
+    let (mut ui, mut s) = setup(dir.path(), "edit")?;
+    s.call("create_folder", json!({"name":"A"}))?;
+    let name = "Study.pdf.json";
+    let target = json!({"folder":"A","name":name});
+    let mut original = workspace::example(files::PDF)?;
+    original["data"] = json!(base64::Engine::encode(
+        &base64::prelude::BASE64_STANDARD,
+        b"%PDF-1.5\n%%EOF"
+    ));
+    ui.create_with_content("A", name, &original.to_string())?;
+    assert!(s.call("read_document", target.clone()).is_err());
+    assert_eq!(
+        s.call("search", json!({"query":"Example"}))?["items"],
+        json!([])
+    );
+
+    ui.manage_agents(json!({"type":"change","id":s.id,"name":"Reader","policy":{"sections":{},"folders":{"*":{"mode":"edit","formats":[files::PDF]}}}}))?;
+    assert!(s
+        .call(
+            "create_document",
+            json!({"folder":"A","name":"Blank.pdf.json"})
+        )
+        .is_err());
+    let info = s.call("describe_format", json!({"kind":files::PDF}))?;
+    let read = s.call("read_document", target)?;
+    assert_eq!(read["value"], info["example"]);
+    assert!(read["value"].get("data").is_none());
+    assert_eq!(
+        s.call("search", json!({"query":"Example"}))?["items"][0]["name"],
+        name
+    );
+    let mut patch = json!({"folder":"A","name":name,"version":read["version"],"patch":[{"op":"replace","path":"/pages/0/text","value":"New"}]});
+    assert!(s.call("patch_document", patch.clone()).is_err());
+    patch["patch"][0]["path"] = json!("/marks/0/comment");
+    s.call("patch_document", patch)?;
+    original["marks"][0]["comment"] = json!("New");
+    let saved = ui.read_draft("A", name)?;
+    assert_eq!(
+        serde_json::from_str::<Value>(saved["content"].as_str().unwrap())?,
+        original
+    );
     Ok(())
 }
 

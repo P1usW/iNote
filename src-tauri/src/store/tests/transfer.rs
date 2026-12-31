@@ -23,12 +23,17 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         "File.gantt.json",
         "File.mind.json",
         "File.slides.json",
+        "File.notebook.json",
     ] {
         call(
             &mut source,
             json!({"op":"createDocument","folder":"Проект","name":name}),
         )?;
     }
+    call(
+        &mut source,
+        json!({"op":"copyDraft","folder":"Проект","name":"Book.pdf.json","content":sample_pdf().to_string()}),
+    )?;
     let uid: String = source.db.query_row(
         "SELECT uid FROM items WHERE profile=? AND name='A.md'",
         [&id],
@@ -158,7 +163,7 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         json["records"].as_object().unwrap().len(),
         records::TABLES.len()
     );
-    assert_eq!(json["items"].as_array().unwrap().len(), 13);
+    assert_eq!(json["items"].as_array().unwrap().len(), 15);
     for &(kind, _) in records::TABLES {
         assert!(json["records"][kind][0]["id"].is_string(), "{kind}");
     }
@@ -177,6 +182,10 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
     target.import_profile(None, data, None, None, 9, "a1")?;
     assert_eq!(login(&mut target, "Иван"), id);
     assert_eq!(target.inbox()?, json["inbox"]);
+    assert_eq!(
+        target.read_draft("Проект", "Book.pdf.json")?["content"],
+        sample_pdf().to_string()
+    );
     assert!(target.local_state_value("preferences")?.is_null());
     let restored_uid: String = target.db.query_row(
         "SELECT uid FROM items WHERE profile=? AND name='A.md'",

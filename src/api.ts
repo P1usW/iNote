@@ -188,6 +188,7 @@ export interface Hit {
   snippet: string
   date: string
   card: number | null
+  page: number | null
 }
 export interface Preferences {
   days: number
@@ -383,6 +384,8 @@ export function openLink(url: string): Promise<void> {
 }
 
 export const documentKinds = {
+  '.notebook.json': { label: 'notebook', create: 'notebook' },
+  '.pdf.json': { label: 'pdf', create: 'reader.import' },
   '.table.json': { label: 'table', create: 'table' },
   '.mind.json': { label: 'mind', create: 'mind' },
   '.canvas.json': { label: 'canvas', create: 'canvas' },

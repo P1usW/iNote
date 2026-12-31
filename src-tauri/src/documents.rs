@@ -1,4 +1,5 @@
 use anyhow::{ensure, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
@@ -6,6 +7,9 @@ pub fn initial(ext: &str, lang: &str) -> String {
     let en = lang == "en";
     let name = if en { "Title" } else { "Название" };
     let content = match ext {
+        crate::files::NOTEBOOK => json!({"version":1,"blocks":[
+            {"id":"first","kind":"formula","formula":"","unit":""}
+        ]}),
         ".table.json" => json!({
             "version": 1,
             "columns": [{"id":"a", "kind":"text", "name":name, "width":220, "options":"", "formula":""}],
@@ -163,11 +167,94 @@ pub fn hierarchy(tasks: &[&Value]) -> bool {
     true
 }
 
+fn notebook(v: &Value) -> Option<()> {
+    ids(&v["blocks"])?;
+    for block in v["blocks"].as_array()? {
+        match block["kind"].as_str()? {
+            "text" if block["text"].is_string() => {}
+            "formula" if texts(block, &["formula", "unit"]) => {}
+            "plot"
+                if texts(block, &["formula", "from", "to"])
+                    && color(block["color"].as_str()?)
+                    && block["degrees"].is_boolean() => {}
+            "table" if block["name"].is_string() => {
+                let rows = block["rows"].as_array()?;
+                let width = rows.first()?.as_array()?.len();
+                if width == 0
+                    || !rows.iter().all(|row| {
+                        row.as_array().is_some_and(|cells| {
+                            cells.len() == width && cells.iter().all(Value::is_string)
+                        })
+                    })
+                {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some(())
+}
+
+fn pdf(v: &Value) -> Option<()> {
+    let data = STANDARD.decode(v["data"].as_str()?).ok()?;
+    if !data.windows(5).take(1024).any(|w| w == b"%PDF-")
+        || !data.windows(5).rev().any(|w| w == b"%%EOF")
+    {
+        return None;
+    }
+    let pages = v["pages"].as_array()?;
+    let valid_page = |page: &Value| {
+        page.as_u64()
+            .is_some_and(|p| (1..=pages.len() as u64).contains(&p))
+    };
+    if !valid_page(&v["lastPage"]) {
+        return None;
+    }
+    for page in pages {
+        page["text"].as_str()?;
+        if page["width"].as_f64()? <= 0.0 || page["height"].as_f64()? <= 0.0 {
+            return None;
+        }
+    }
+
+    ids(&v["bookmarks"])?;
+    for bookmark in v["bookmarks"].as_array()? {
+        if !valid_page(&bookmark["page"]) || bookmark["name"].as_str()?.trim().is_empty() {
+            return None;
+        }
+    }
+
+    ids(&v["marks"])?;
+    for mark in v["marks"].as_array()? {
+        let rects = mark["rects"].as_array()?;
+        if !valid_page(&mark["page"])
+            || !texts(mark, &["text", "comment"])
+            || !color(mark["color"].as_str()?)
+            || rects.is_empty()
+        {
+            return None;
+        }
+        for r in rects {
+            for (position, size) in [("x", "width"), ("y", "height")] {
+                let start = r[position].as_f64()?;
+                let length = r[size].as_f64()?;
+                if start < 0.0 || length <= 0.0 || start + length > 1.000001 {
+                    return None;
+                }
+            }
+        }
+    }
+    Some(())
+}
+
 fn valid(ext: &str, v: &Value) -> Option<()> {
     if v["version"] != 1 {
         return None;
     }
     match ext {
+        crate::files::NOTEBOOK => return notebook(v),
+        crate::files::PDF => return pdf(v),
         ".table.json" => {
             if ids(&v["columns"])?.is_empty() {
                 return None;

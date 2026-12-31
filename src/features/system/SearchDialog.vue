@@ -156,8 +156,12 @@ function record(h: Hit): Result | undefined {
 
     const q: Record<string, string> = h.card ? { card: String(h.card) } : {}
 
+    if (h.page) {
+      q.page = String(h.page)
+    }
+
     return {
-      title: h.title,
+      title: h.page ? h.title + ' · ' + t('reader.page') + ' ' + h.page : h.title,
       path,
       snippet: h.snippet,
       icon: h.source === 'task' ? SquareCheck : documentIcons[extension(d.name)],

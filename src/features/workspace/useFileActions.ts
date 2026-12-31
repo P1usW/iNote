@@ -6,6 +6,7 @@ import {
   documentKinds,
   extension,
   titleOf,
+  writeDraft,
   type DocumentExtension,
   type WorkspaceItem,
 } from '@/api'
@@ -103,6 +104,41 @@ export function useFileActions() {
   }
 
   function createDocument(folder: string, ext: DocumentExtension) {
+    if (ext === '.pdf.json') {
+      const profile = active.value
+      const picker = document.createElement('input')
+
+      picker.type = 'file'
+      picker.accept = 'application/pdf,.pdf'
+      picker.onchange = () => {
+        const file = picker.files?.[0]
+
+        if (!file || !profile || profile !== active.value) {
+          return
+        }
+
+        ask({
+          title: t('reader.import'),
+          description: t('reader.copy', { folder }),
+          text: file.name.replace(/\.pdf$/i, ''),
+          confirm: t('reader.import'),
+          async submit(base) {
+            const name = base.replace(/\.pdf(?:\.json)?$/i, '') + ext
+            const { importPdf } = await import('../editors/pdf/pdf')
+
+            await writeDraft(profile, folder, name, await importPdf(file))
+            await loadFolders()
+
+            return documentRoute(folder, name)
+          },
+        })
+      }
+
+      picker.click()
+
+      return
+    }
+
     ask({
       title: t(documentKinds[ext].create),
       text: '',

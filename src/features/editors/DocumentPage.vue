@@ -21,6 +21,8 @@ const DiagramEditor = defineAsyncComponent(() => import('./DiagramEditor.vue'))
 const BoardEditor = defineAsyncComponent(() => import('./board/BoardEditor.vue'))
 const SequenceEditor = defineAsyncComponent(() => import('./sequence/SequenceEditor.vue'))
 const editors = {
+  '.notebook.json': defineAsyncComponent(() => import('./notebook/NotebookEditor.vue')),
+  '.pdf.json': defineAsyncComponent(() => import('./pdf/PdfEditor.vue')),
   '.table.json': defineAsyncComponent(() => import('./studio/TableEditor.vue')),
   '.mind.json': defineAsyncComponent(() => import('./studio/MindEditor.vue')),
   '.canvas.json': defineAsyncComponent(() => import('./studio/CanvasEditor.vue')),
