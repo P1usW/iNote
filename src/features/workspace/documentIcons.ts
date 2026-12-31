@@ -9,10 +9,14 @@ import {
   ChartGantt,
   Database,
   Presentation,
+  NotebookPen,
+  BookOpen,
 } from '@lucide/vue'
 import type { DocumentExtension } from '@/api'
 
 export const documentIcons = {
+  '.notebook.json': NotebookPen,
+  '.pdf.json': BookOpen,
   '.table.json': Table2,
   '.mind.json': Waypoints,
   '.canvas.json': PencilRuler,

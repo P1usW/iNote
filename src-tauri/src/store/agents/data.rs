@@ -88,6 +88,12 @@ impl Access {
             .values()
             .any(|g| g.mode != Mode::None && g.formats.iter().any(|ext| ext == kind))
         {
+            if kind == files::PDF {
+                return Ok(
+                    json!({"suffix":kind,"structured":true,"example":workspace::example(kind)?,
+                    "notes":"Import in iNote only. Original bytes are omitted. Pages are read-only. Edit bookmarks and marks using 1-based pages and fractional page rectangles."}),
+                );
+            }
             return Ok(
                 json!({"suffix":kind,"example":workspace::example(kind)?,"structured":!matches!(kind,files::MARKDOWN|files::SEQUENCE)}),
             );

@@ -6,6 +6,93 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 mod system_features;
 mod transfer;
 
+fn sample_pdf() -> Value {
+    use base64::prelude::*;
+    json!({"version":1,"data":BASE64_STANDARD.encode(b"%PDF-1.7\n%%EOF"),"lastPage":2,
+        "pages":[{"width":600,"height":800,"text":"First paragraph"},{"width":800,"height":600,"text":"Нагрузка"}],
+        "bookmarks":[{"page":2,"name":"Схема","id":"a"}],
+        "marks":[{"id":"b","page":2,"text":"","comment":"Проверить давление","color":"#fef123",
+            "rects":[{"x":0.1,"y":0.2,"width":0.7,"height":0.3}]}]})
+}
+
+#[test]
+fn pdf_and_notebook_search_and_archive() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let p = login(&mut store, "one");
+    call(&mut store, json!({"op":"createFolder","name":"Root"}))?;
+    let name = "Manual.pdf.json";
+    assert!(call(
+        &mut store,
+        json!({"op":"createDocument","folder":"Root","name":name})
+    )
+    .is_err());
+    let content = sample_pdf().to_string();
+    let import = json!({"op":"copyDraft","folder":"Root","name":name,"content":content});
+    call(&mut store, import.clone())?;
+    assert!(call(&mut store, import).is_err());
+    let sheet = json!({"version":1,"blocks":[
+        {"id":"a","kind":"formula","formula":"Длина := 6 м","unit":""},
+        {"id":"b","kind":"table","name":"A","rows":[["12345","6"]]}]});
+    call(
+        &mut store,
+        json!({"op":"copyDraft","folder":"Root","name":"Work.notebook.json","content":sheet.to_string()}),
+    )?;
+    store.index_batch()?;
+    for (q, page) in [("нагрузка", 2), ("давление", 2), ("схема", 2), ("First", 1)]
+    {
+        let hits = store.search(q, "document", "Root", files::PDF)?;
+        assert_eq!(hits[0]["page"], page);
+        assert_eq!(hits[0]["title"], name);
+        assert_eq!(hits[0]["path"], "Root/Manual.pdf.json");
+    }
+    assert_eq!(
+        store
+            .search("Manual", "", "", "")?
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    for q in ["Длина", "12345"] {
+        assert_eq!(
+            store.search(q, "", "", "")?[0]["title"],
+            "Work.notebook.json"
+        );
+    }
+
+    let path = temp.path().join("books.zip");
+    store.run(Some(&p), Request::ExportZip, Some(&path))?;
+    call(&mut store, json!({"op":"logout"}))?;
+    let other = login(&mut store, "two");
+    assert_eq!(store.search("нагрузка", "", "", "")?, json!([]));
+    for _ in 0..2 {
+        store.run(Some(&other), Request::ImportZip, Some(&path))?;
+    }
+    assert_eq!(
+        store.read_draft("Root", "Manual (2).pdf.json")?["content"],
+        content
+    );
+    assert_eq!(
+        store.read_draft("Root", "Work (2).notebook.json")?["content"],
+        sheet.to_string()
+    );
+
+    for (key, value) in [
+        ("lastPage", json!(3)),
+        ("data", json!("YWJj")),
+        ("pages", json!([])),
+    ] {
+        let mut bad = sample_pdf();
+        bad[key] = value;
+        assert!(files::validate_content(name, &bad.to_string()).is_err());
+    }
+    let mut bad = sample_pdf();
+    bad["marks"][0]["rects"][0]["x"] = json!(0.9);
+    assert!(files::validate_content(name, &bad.to_string()).is_err());
+    Ok(())
+}
+
 fn call(store: &mut Store, input: Value) -> Result<Value> {
     let active = store.active.clone();
     store.run(active.as_deref(), serde_json::from_value(input)?, None)
@@ -1173,6 +1260,7 @@ fn all_formats_move_between_siblings_without_overwriting_files() -> Result<()> {
         "File.gantt.json",
         "File.erd.json",
         "File.slides.json",
+        "File.notebook.json",
     ] {
         call(
             &mut store,
@@ -1206,7 +1294,7 @@ fn all_formats_move_between_siblings_without_overwriting_files() -> Result<()> {
     .is_err());
     assert_eq!(
         call(&mut store, json!({"op":"properties","folder":to}))?["fileCount"],
-        10
+        11
     );
     Ok(())
 }
@@ -1412,6 +1500,7 @@ fn studio_rejects_bad_versions_cycles_and_broken_relationships() {
         ".gantt.json",
         ".erd.json",
         ".slides.json",
+        ".notebook.json",
     ] {
         let file = format!("test{suffix}");
         assert!(files::validate_content(&file, "{}").is_err());

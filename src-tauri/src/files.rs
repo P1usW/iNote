@@ -12,6 +12,8 @@ pub const MARKDOWN: &str = ".md";
 pub const SEQUENCE: &str = ".mmd";
 pub const DIAGRAM: &str = ".inote.json";
 pub const BOARD: &str = ".todo.json";
+pub const PDF: &str = ".pdf.json";
+pub const NOTEBOOK: &str = ".notebook.json";
 pub const EMPTY_GRAPH: &str =
     r#"{"version":3,"nodes":[],"edges":[],"viewport":{"x":0,"y":0,"zoom":1}}"#;
 
@@ -57,6 +59,8 @@ pub fn suffix(name: &str) -> Result<&'static str> {
         BOARD,
         MARKDOWN,
         SEQUENCE,
+        PDF,
+        NOTEBOOK,
         ".table.json",
         ".mind.json",
         ".canvas.json",

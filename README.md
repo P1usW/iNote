@@ -2,7 +2,7 @@
 
 English · [Русский](README.ru.md)
 
-iNote is a local workspace with ten document types and twenty personal tools. Organize files in folders, transfer projects through ZIP archives and keep personal information in separate profiles.
+iNote is a local workspace with twelve document types and twenty personal tools. Organize files in folders, transfer projects through ZIP archives and keep personal information in separate profiles.
 
 ### Search, tabs and quick notes
 
@@ -30,6 +30,8 @@ Use **Create** in a folder to add any of these documents.
 
 | Document | Getting started |
 |---|---|
+| PDF `.pdf.json` | Choose **Import PDF** to copy an unprotected PDF into the folder. Search with Ctrl+F or ⌘F. Select text and click the highlighter, or draw a rectangle over a scan. Add a comment in the sidebar. Bookmarks and annotations travel with the copy in ZIP archives and profile snapshots. |
+| Calculation notebook `.notebook.json` | Enter `s := 150 m`, `t := 12 s` and `s / t =` in separate blocks. Set the last block’s units to `km/h` to see 45 km/h. Enter adds a formula. Alt+1 through Alt+4 insert a formula, text, table or graph. Try plotting `f(x)` after defining `f(x) := 2 × x² + 3`. |
 | Table `.table.json` | Open column headers to select types and configure formulas such as `=A*B` or `SUM([Price])`. Drag or Shift-click to select ranges. Right-click a cell or header for clipboard, clear, sort, row and column actions. You can also import CSV. |
 | Mind map `.mind.json` | Select a branch, then use Tab for a child or Enter for a sibling. Export to Markdown, SVG or PNG. |
 | Whiteboard `.canvas.json` | Draw, paste images and link documents. Drag to select or Shift-click several objects. Scroll, middle-drag or use the arrow keys to pan. Shift-scroll pans horizontally and Ctrl-scroll zooms at the pointer. Use Ctrl+A/C/X/V/Z and Ctrl+Shift+Z to select all, copy, cut, paste, undo and redo. |
