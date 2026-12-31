@@ -3,6 +3,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use subtle::ConstantTimeEq;
 
+mod review;
 mod config;
 mod data;
 #[cfg(test)]
@@ -30,7 +31,7 @@ pub(super) fn init(db: &Connection) -> Result<()> {
       CREATE TRIGGER IF NOT EXISTS folder_identity AFTER INSERT ON items WHEN NEW.name='' AND NEW.uid IS NULL
           BEGIN UPDATE items SET uid=lower(hex(randomblob(16))) WHERE rowid=NEW.rowid; END;
       COMMIT;")?;
-    Ok(())
+    review::init(db)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
@@ -46,6 +47,8 @@ enum Mode {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Grant {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    expires:Option<i64>,
     mode: Mode,
     #[serde(default)]
     delete: bool,
@@ -56,6 +59,8 @@ struct Grant {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Policy {
+    #[serde(default, skip_serializing_if="Vec::is_empty")]
+    approvals:Vec<String>,
     sections: BTreeMap<String, Grant>,
     folders: BTreeMap<String, Grant>,
 }
@@ -87,6 +92,10 @@ fn hash(token: &str) -> String {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Manage {
     Status,
+    Review{id:String},
+    Decide{id:String,approve:bool,token:Option<String>},
+    Undo{ids:Vec<String>,token:Option<String>},
+    ClearHistory,
     Enable {
         enabled: bool,
     },
@@ -146,13 +155,14 @@ impl Store {
         }
         let mut stmt=self.db.prepare("SELECT at,agent,operation,target,success FROM mcp_log WHERE profile=? ORDER BY rowid DESC LIMIT 100")?;
         let history=stmt.query_map([profile],|r|Ok(json!({"at":r.get::<_,i64>(0)?,"agent":r.get::<_,String>(1)?,"operation":r.get::<_,String>(2)?,"target":r.get::<_,String>(3)?,"success":r.get::<_,bool>(4)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        let actions=self.action_list()?;
         let (exe, args) = config::command()?;
         let paths = ["codex", "claudeCode", "claudeDesktop"]
             .into_iter()
             .map(|k| (k, config::path(k).ok()))
             .collect::<BTreeMap<_, _>>();
         Ok(
-            json!({"enabled":enabled,"connections":connections,"history":history,"command":exe,"args":args,"paths":paths,"available":exe.is_file()}),
+            json!({"enabled":enabled,"connections":connections,"actions":actions,"history":history,"command":exe,"args":args,"paths":paths,"available":exe.is_file()}),
         )
     }
 
@@ -229,6 +239,13 @@ impl Store {
 
         match op {
             Manage::Status => return self.agent_status(p),
+            Manage::Review{id}=>return self.inspect_action(&id),
+            Manage::Decide{id,approve,token}=>return self.decide_action(&id,approve,token),
+            Manage::Undo{ids,token}=>return self.undo_actions(ids,token),
+            Manage::ClearHistory=>{
+                self.db.execute("DELETE FROM mcp_actions WHERE profile=? AND status NOT IN ('pending','draft')",[p])?;
+                self.db.execute("DELETE FROM mcp_log WHERE profile=?",[p])?;
+            }
             Manage::Enable { enabled } => {
                 self.db.execute("INSERT INTO mcp_state(profile,enabled) VALUES(?,?) ON CONFLICT(profile) DO UPDATE SET enabled=excluded.enabled",params![p,enabled])?;
             }
@@ -292,6 +309,7 @@ pub struct Session {
     store: Store,
     id: String,
     digest: String,
+    session_id:String,
 }
 
 struct Access {
@@ -322,9 +340,11 @@ impl Session {
             store,
             id,
             digest: hash(token),
+            session_id:Uuid::new_v4().to_string(),
         };
         session.access()?;
         // A standalone MCP server can start before the upgraded desktop app.
+        review::init(&session.store.db)?;
         super::records::init(&session.store.db)?;
         super::transfer::init(&session.store.db)?;
         super::system::init(&session.store.db)?;
@@ -339,7 +359,11 @@ impl Session {
             bool::from(digest.as_bytes().ct_eq(self.digest.as_bytes())),
             "accessDenied"
         );
-        let policy: Policy = serde_json::from_str(&raw)?;
+        let mut policy: Policy = serde_json::from_str(&raw)?;
+        let now:i64=db.query_row("SELECT unixepoch()*1000",[],|r|r.get(0))?;
+        for grant in policy.sections.values_mut().chain(policy.folders.values_mut()){
+            if grant.expires.is_some_and(|t|t<=now){grant.mode=Mode::None;grant.delete=false;}
+        }
         let mut roots = BTreeMap::new();
         for (uid, g) in &policy.folders {
             let path = if uid == "*" {

@@ -311,6 +311,7 @@ impl Store {
                     .transpose()?
             ])?;
         }
+        self.db.execute("DELETE FROM mcp_actions WHERE profile=? AND status IN ('pending','draft')",[id])?;
         // Never import grants or silently re-enable a grant whose folder reappeared.
         self.db
             .execute("UPDATE mcp_state SET enabled=0 WHERE profile=?", [id])?;

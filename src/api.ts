@@ -124,11 +124,13 @@ export const defaults: Settings = {
 }
 
 export interface AgentGrant {
+  expires?:number
   mode: 'none' | 'read' | 'add' | 'edit'
   delete: boolean
   formats: string[]
 }
 export interface AgentPolicy {
+  approvals?:string[]
   sections: Record<string, AgentGrant>
   folders: Record<string, AgentGrant>
 }
@@ -143,7 +145,11 @@ export interface AgentConnection {
   managed: boolean
   lastUsed: number | null
 }
+export interface AgentActivity{id:string;agent:string;connection:string;session:string;at:number;operation:string;target:string;task:string;status:string}
+export interface AgentReview {before:unknown;after:unknown;changed:boolean;token?:string}
+export interface AgentUndo {token:string;changes:{target:string;before:unknown;after:unknown}[]}
 export interface AgentStatus {
+  actions:AgentActivity[]
   enabled: boolean
   available: boolean
   command: string
@@ -159,6 +165,8 @@ export interface AgentStatus {
   }[]
 }
 type AgentAction =
+  | {type:'decide';id:string;approve:boolean;token?:string}
+  | {type:'clearHistory'}
   | { type: 'enable'; enabled: boolean }
   | {
       type: 'create'
@@ -172,6 +180,10 @@ type AgentAction =
   | { type: 'rotate'; id: string; automatic: boolean }
   | { type: 'revoke'; id: string; cleanup: boolean }
   | { type: 'prepareUpdate' | 'cancelUpdate' }
+type InspectAction={type:'review';id:string}
+type UndoAction={type:'undo';ids:string[];token?:string}
+export function agents(profile:string,action:InspectAction):Promise<AgentReview>
+export function agents(profile:string,action:UndoAction):Promise<AgentUndo>
 export function agents(
   profile: string | null,
   action: { type: 'status' },
@@ -182,7 +194,7 @@ export function agents(
 ): Promise<{ id: string; snippet: string | null } | null>
 export function agents(
   profile: string | null,
-  action: AgentAction | { type: 'status' },
+  action: AgentAction | InspectAction | UndoAction | { type: 'status' },
 ): Promise<unknown> {
   return invoke('workspace', { profile, request: { op: 'agents', action } })
 }

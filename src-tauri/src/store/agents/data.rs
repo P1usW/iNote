@@ -2,7 +2,7 @@ use super::tools::{page, string};
 use super::*;
 use Action::*;
 
-fn area(kind: &str) -> &'static str {
+pub(super) fn area(kind: &str) -> &'static str {
     match kind {
         "diary_entries" => "diary",
         "finance_transactions" | "finance_settings" | "finance_categories" => "finance",

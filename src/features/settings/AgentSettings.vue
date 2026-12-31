@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AgentHistory from './AgentHistory.vue'
+import {stamp} from '../tools/activityModel'
 import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useIntervalFn } from '@vueuse/core'
@@ -24,6 +26,16 @@ import { playUiSound } from '@/ui/sounds'
 const { t, locale } = useI18n()
 const profile = active.value!
 const status = ref<AgentStatus>()
+const historyMode=ref<'history'|'pending'|'draft'>('history')
+const operations=['create_folder','update_folder','move_folder','delete_folder','create_document','update_document','patch_document','edit_task','move_document','delete_document','create_calendar_event','update_calendar_event','delete_calendar_event','create_record','update_record','delete_record','update_profile','delete_avatar']
+function showActivity(mode:typeof historyMode.value){
+ historyMode.value=mode
+ step.value='history'
+}
+function expiration(rule:AgentGrant,e:Event){
+ const value=(e.target as HTMLInputElement).value
+ rule.expires=value?Date.parse(value):undefined
+}
 const step = ref<'home' | 'edit' | 'confirm' | 'rotate' | 'revoke' | 'done' | 'history'>(
   'home',
 )
@@ -130,12 +142,12 @@ function summary(connection: AgentConnection) {
   const folders = roots.value.flatMap((o) => {
     const g = connection.policy.folders[o.value]
 
-    return g && g.mode !== 'none' ? [o.label + ' · ' + t('mcp.' + g.mode)] : []
+    return g && g.mode !== 'none' ? [o.label + ' · ' + t('mcp.' + g.mode)+(g.expires?' · '+time(g.expires/1000):'')] : []
   })
   const personal = sections.flatMap((key) => {
     const g = connection.policy.sections[key]
 
-    return g && g.mode !== 'none' ? [label(key) + ' · ' + t('mcp.' + g.mode)] : []
+    return g && g.mode !== 'none' ? [label(key) + ' · ' + t('mcp.' + g.mode)+(g.expires?' · '+time(g.expires/1000):'')] : []
   })
 
   return [...folders, ...personal].join('  /  ') || t('mcp.noItems')
@@ -183,6 +195,7 @@ function open(action: 'edit' | 'rotate' | 'revoke', connection?: AgentConnection
     ? JSON.parse(JSON.stringify(connection.policy))
     : { sections: {}, folders: {} }
 
+  policy.value.approvals??=[]
   for (const key of sections) {
     policy.value.sections[key] ??= grant()
   }
@@ -312,13 +325,16 @@ async function copy() {
           @update:model-value="toggle($event)"
         />
       </div>
+      <p class="text-sm">{{t('agentNotice')}}</p>
       <p v-if="!status.available" class="text-destructive">{{ t('mcp.missing') }}</p>
       <div class="bar">
         <Button :disabled="!status.enabled || !status.available" @click="open('edit')">
           <Plus />
           {{ t('mcp.new') }}
         </Button>
-        <Button variant="outline" @click="step = 'history'">
+        <Button variant="outline" @click="showActivity('pending')">{{t('agentQueue')}} · {{status.actions.filter(r=>r.status==='pending').length}}</Button>
+        <Button variant="outline" @click="showActivity('draft')">{{t('agentSpaces')}}</Button>
+        <Button variant="outline" @click="showActivity('history')">
           <History />
           {{ t('mcp.history') }}
         </Button>
@@ -347,6 +363,7 @@ async function copy() {
           </span>
         </div>
         <p>{{ summary(c) }}</p>
+        <p>{{t('agentWaiting')}} · {{status.actions.filter(r=>r.connection===c.id&&r.status==='pending').length}}</p>
         <p v-if="c.lastUsed">{{ t('mcp.activity') }} · {{ time(c.lastUsed) }}</p>
         <div class="bar">
           <Button size="sm" variant="outline" @click="open('edit', c)">
@@ -378,7 +395,7 @@ async function copy() {
         <strong>
           {{
             step === 'history'
-              ? t('mcp.history')
+              ? t(historyMode==='pending'?'agentQueue':historyMode==='draft'?'agentSpaces':'mcp.history')
               : step === 'done'
                 ? t('mcp.config')
                 : name
@@ -386,6 +403,8 @@ async function copy() {
         </strong>
       </div>
       <template v-if="step === 'history'">
+        <AgentHistory :mode="historyMode" :rows="status.actions" @refresh="refresh"/>
+        <details v-if="historyMode==='history'"><summary class="cursor-pointer">{{t('agentLegacy')}}</summary>
         <p v-if="!status.history.length">{{ t('mcp.noHistory') }}</p>
         <div v-for="(row, i) in status.history" :key="i" class="log">
           <p>
@@ -396,6 +415,7 @@ async function copy() {
           </p>
           <div>{{ row.operation }} {{ row.target }}</div>
         </div>
+        </details>
       </template>
       <section v-else-if="step === 'revoke'" class="card">
         <strong>{{ t('mcp.revoke') }} · {{ name }}</strong>
@@ -460,6 +480,11 @@ async function copy() {
             />
           </div>
         </template>
+        <div class="grid gap-2">
+          <strong>{{t('agentApproval')}}</strong>
+          <AppSelect multiple v-if="!reviewing" v-model="policy.approvals" :options="operations.map(value=>({value,label:value}))"/>
+          <small v-else>{{policy.approvals?.join(', ')||'—'}}</small>
+        </div>
         <div v-for="group in groups" :key="group.label">
           <div class="line">
             <strong>{{ group.label }}</strong>
@@ -532,6 +557,11 @@ async function copy() {
                   </label>
                 </div>
               </div>
+              <label v-if="row.grant.mode!=='none'" class="line">
+                {{t('agentExpiry')}}
+                <input v-if="!reviewing" type="datetime-local" class="rounded-md border bg-background p-1" :value="row.grant.expires?stamp(row.grant.expires).slice(0,16):''" @change="expiration(row.grant,$event)"/>
+                <small v-else>{{row.grant.expires?time(row.grant.expires/1000):'—'}}</small>
+              </label>
               <div v-if="group.folders" class="line">
                 <span>{{ t('mcp.types') }}</span>
                 <small v-if="reviewing">{{ row.grant.formats.join(', ') }}</small>

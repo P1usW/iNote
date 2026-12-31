@@ -235,9 +235,9 @@ impl Store {
         order: &[String],
         favorites: &[String],
     ) -> Result<Value> {
-        let tx = self.db.unchecked_transaction()?;
+        let tx=self.db.is_autocommit().then(||self.db.unchecked_transaction()).transpose()?;
         self.write_layout(order, favorites)?;
-        tx.commit()?;
+        if let Some(tx)=tx{tx.commit()?;}
         self.snapshot()
     }
 

@@ -495,3 +495,34 @@ fn configuration_preserves_other_servers_and_rejects_replacement() -> Result<()>
     }
     Ok(())
 }
+
+#[test]
+fn proposals_recheck_current_access_and_versions_before_publish_and_undo()->Result<()>{
+    let dir=tempdir()?;
+    let (ui,mut s)=setup(dir.path(),"edit")?;
+    s.call("create_folder",json!({"name":"A"}))?;
+    let args=json!({"folder":"A","name":"memo.md"});
+    s.call("create_document",json!({"folder":"A","name":"memo.md","value":"before"}))?;
+    ui.manage_agents(json!({"type":"change","id":s.id,"name":"Editor","policy":{"sections":{},"approvals":["update_document"],"folders":{"*":{"mode":"edit","delete":true,"formats":[".md"]}}}}))?;
+    let mut edit=json!({"folder":"A","name":"memo.md","value":"proposal","version":s.call("read_document",args.clone())?["version"]});
+    let request=s.call("update_document",edit.clone())?;
+    assert_eq!(request["status"],"pending");
+    let id=&request["proposalId"];
+    assert_eq!(s.call("read_document",args.clone())?["value"],"before");
+    let review=ui.manage_agents(json!({"type":"review","id":id}))?;
+    fs::write(ui.directory.join(ui.active_profile()?).join("A/memo.md"),"manual")?;
+    assert!(ui.manage_agents(json!({"type":"decide","id":id,"approve":true,"token":review["token"]})).is_err());
+    let latest=ui.manage_agents(json!({"type":"review","id":id}))?;
+    assert_eq!(latest["changed"],true);
+    ui.manage_agents(json!({"type":"decide","id":id,"approve":true,"token":latest["token"]}))?;
+    assert_eq!(s.call("read_document",args.clone())?["value"],"proposal");
+    let undo=ui.manage_agents(json!({"type":"undo","ids":[id]}))?;
+    ui.manage_agents(json!({"type":"undo","ids":[id],"token":undo["token"]}))?;
+    assert_eq!(s.call("read_document",args.clone())?["value"],"manual");
+    edit["draft"]=json!(true);
+    edit["version"]=s.call("read_document",args.clone())?["version"].clone();
+    assert_eq!(s.call("update_document",edit)?["status"],"draft");
+    ui.manage_agents(json!({"type":"change","id":s.id,"name":"Editor","policy":{"sections":{},"folders":{"*":{"mode":"edit","expires":1,"formats":[".md"]}}}}))?;
+    assert!(s.call("read_document",args).is_err());
+    Ok(())
+}
