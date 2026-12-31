@@ -19,6 +19,7 @@ import { clocks, remaining, total } from './clocks'
 import { birthdays, localDate } from './lifeModel'
 import { parseDate } from '@internationalized/date'
 import { useRecords } from './records'
+import { cityName, localInfo, validZone, type WorldPrefs } from './worldModel'
 import { duration, stamp, type Summary, type Project } from './activityModel'
 import './tools.css'
 
@@ -30,6 +31,21 @@ const now = ref(Date.now())
 const data = ref<Summary>()
 const events = ref<CalendarEvent[]>()
 const projects = useRecords<Project>('time_projects')
+const world = useRecords<WorldPrefs>('world_clocks')
+const cities = computed(() => {
+  const saved = world.rows.value[0]
+
+  if (!saved || !validZone(saved.base)) {
+    return []
+  }
+
+  return saved.cities
+    .filter((c) => c.today && validZone(c.zone))
+    .map((c) => ({
+      ...localInfo(c.zone, saved.base, now.value),
+      name: cityName(c.zone, locale.value),
+    }))
+})
 const title = (key: Widget) =>
   key === 'recent' ? w.value.recent : t(tools.find((tool) => tool.id === key)!.label)
 const icon = (key: Widget) => tools.find((tool) => tool.id === key)?.icon ?? Files
@@ -55,7 +71,7 @@ async function load() {
   const start = new Date(date.value + 'T00:00')
   const end = new Date(start)
 
-  end.setDate(end.getDate() + 1)
+  end.setDate(end.getDate() + 7)
   const [summary, calendar] = await Promise.allSettled([
     api(profile, {
       op: 'todaySummary',
@@ -75,6 +91,8 @@ async function load() {
   }
 
   data.value = summary.status === 'fulfilled' ? summary.value : undefined
+  const currentMinute = stamp(Date.now()).slice(0, 16)
+
   events.value =
     calendar.status === 'fulfilled'
       ? [
@@ -83,7 +101,9 @@ async function load() {
             [parseDate(date.value)],
             t('kit.birthday'),
           ),
-          ...calendar.value,
+          ...calendar.value
+            .filter((e) => e.end > currentMinute)
+            .sort((a, b) => a.start.localeCompare(b.start)),
         ]
       : undefined
 }
@@ -134,9 +154,12 @@ function lines(key: Widget): string[] {
     return (
       events.value
         ?.slice(0, 5)
-        .map((e) => (e.allDay ? '' : e.start.slice(11) + '  ') + e.title) ?? [
-        w.value.failed,
-      ]
+        .map(
+          (e) =>
+            (e.start.slice(0, 10) > date.value ? e.start.slice(5, 10) + '  ' : '') +
+            (e.allDay ? '' : e.start.slice(11) + '  ') +
+            e.title,
+        ) ?? [w.value.failed]
     )
   }
 
@@ -229,6 +252,26 @@ function lines(key: Widget): string[] {
       </div>
     </div>
     <div v-else class="grid-cards">
+      <article v-if="cities.length" class="panel">
+        <button class="bare title" @click="router.push(personalRoute('worldClock'))">
+          <component
+            :is="tools.find((tool) => tool.id === 'worldClock')!.icon"
+            :size="19"
+          />
+          {{ t('kit.worldClock') }}
+          <ArrowUpRight class="ml-auto" :size="16" />
+        </button>
+        <button
+          v-for="city in cities"
+          :key="city.name"
+          class="bare row"
+          @click="router.push(personalRoute('worldClock'))"
+        >
+          <span class="grow">{{ city.name }}</span>
+          <small>{{ city.offset }}</small>
+          <b>{{ city.time }}</b>
+        </button>
+      </article>
       <article
         v-for="key in prefs.order.filter((k) => prefs.enabled.includes(k))"
         :key="key"
@@ -265,7 +308,19 @@ function lines(key: Widget): string[] {
             v-for="(line, i) in lines(key)"
             :key="i"
             class="bare row"
-            @click="router.push(personalRoute(key))"
+            @click="
+              key === 'calendar' && events?.[i]
+                ? events[i].id.startsWith('birthday-')
+                  ? router.push({
+                      ...personalRoute('contacts'),
+                      query: { contact: events[i].id.slice(9) },
+                    })
+                  : router.push({
+                      ...personalRoute('calendar'),
+                      query: { date: events[i].start.slice(0, 10), event: events[i].id },
+                    })
+                : router.push(personalRoute(key))
+            "
           >
             {{ line }}
           </button>

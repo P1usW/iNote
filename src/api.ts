@@ -7,6 +7,11 @@ export interface Profile {
   avatar: string | null
 }
 export type ToolId =
+  | 'diff'
+  | 'formats'
+  | 'recorder'
+  | 'worldClock'
+  | 'randomChoice'
   | 'converter'
   | 'timer'
   | 'password'
@@ -28,6 +33,8 @@ export type ToolId =
   | 'library'
   | 'typing'
 export interface CalendarEvent {
+  reminders?: Reminder[]
+  series?: string | null
   id: string
   title: string
   description: string
@@ -36,7 +43,19 @@ export interface CalendarEvent {
   allDay: boolean
   color: string
 }
-export type EventInput = Omit<CalendarEvent, 'id'>
+export type Reminder = {
+  id: string
+  minutes: number
+  time?: string
+  at?: string
+  until?: number
+  done: boolean
+}
+export type EventInput = Omit<CalendarEvent, 'id'> & {
+  occurrences?: number
+  repeatDays?: number
+  applyToSeries?: boolean
+}
 export interface Settings {
   theme: 'light' | 'dark'
   language: 'ru' | 'en'
@@ -298,6 +317,22 @@ export const observedRevision = new Map<string, number>()
 export function api(profile: string, request: { op: 'revision' }): Promise<number>
 export function api(
   profile: string,
+  request: { op: 'recordings' },
+): Promise<import('./features/tools/recorder').ClipInfo[]>
+export function api(
+  profile: string,
+  request: { op: 'recordings'; id: string },
+): Promise<import('./features/tools/recorder').Clip>
+export function api(
+  profile: string,
+  request: { op: 'listReminders' },
+): Promise<CalendarEvent[]>
+export function api(
+  profile: string,
+  request: { op: 'resolveReminder'; id: string; rule: string; until?: number },
+): Promise<void>
+export function api(
+  profile: string,
   request: { op: 'todaySummary'; date: string; start: number; end: number },
 ): Promise<import('./features/tools/activityModel').Summary>
 export function api(
@@ -354,6 +389,7 @@ export function api(profile: string | null, request: { op: string }): Promise<un
     'saveRecord',
     'deleteRecord',
     'updateCalendarEvent',
+    'resolveReminder',
     'deleteCalendarEvent',
     'setAvatar',
     'setToolFavorite',

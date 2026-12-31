@@ -6,6 +6,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   GripHorizontal,
+  Mic,
+  Square,
   Pause,
   Play,
   RotateCcw,
@@ -113,7 +115,7 @@ onUnmounted(() => unlisten?.())
 function time(row: DesktopRow) {
   const ms = rowTime(row, now.value)
 
-  if (row.mode === 'watch') {
+  if (row.mode !== 'countdown') {
     return displayTime(ms, true).slice(0, -3)
   }
 
@@ -157,9 +159,23 @@ function control(row: DesktopRow) {
       :aria-label="t('kit.' + row.mode)"
     >
       <button class="readout" @click="send(row, 'open')">
-        <component :is="row.mode === 'watch' ? TimerReset : Timer" :size="19" />
+        <component
+          :is="row.mode === 'recorder' ? Mic : row.mode === 'watch' ? TimerReset : Timer"
+          :size="19"
+        />
         <span>
-          <small>{{ t('kit.' + row.mode) }}</small>
+          <small>
+            {{
+              t(
+                'kit.' +
+                  (row.mode === 'recorder'
+                    ? row.started === null
+                      ? 'micPaused'
+                      : 'micLive'
+                    : row.mode),
+              )
+            }}
+          </small>
           <strong aria-live="off">{{ time(row) }}</strong>
         </span>
       </button>
@@ -172,11 +188,11 @@ function control(row: DesktopRow) {
         <component :is="control(row).icon" :size="16" />
       </button>
       <button
-        :title="t('kit.reset')"
-        :aria-label="t('kit.reset')"
-        @click="send(row, 'reset')"
+        :title="t(row.mode === 'recorder' ? 'kit.stopSave' : 'kit.reset')"
+        :aria-label="t(row.mode === 'recorder' ? 'kit.stopSave' : 'kit.reset')"
+        @click="send(row, row.mode === 'recorder' ? 'stop' : 'reset')"
       >
-        <RotateCcw :size="16" />
+        <component :is="row.mode === 'recorder' ? Square : RotateCcw" :size="16" />
       </button>
       <div v-if="row.mode === 'countdown'" class="progress">
         <div :style="{ width: (100 * rowTime(row, now)) / row.duration + '%' }" />

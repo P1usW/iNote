@@ -10,6 +10,7 @@ import { ask, usePageAction } from '@/ui/pageActions'
 import { revealTheme } from '@/ui/motion'
 import { playUiSound } from '@/ui/sounds'
 import SettingsPanel from './SettingsPanel.vue'
+import { confirmVoiceExit } from '../tools/recorder'
 
 const { t } = useI18n()
 const execute = usePageAction()
@@ -45,13 +46,17 @@ function update(settings: Settings, key: keyof Settings, origin?: DOMRect) {
 }
 
 function logout() {
-  return execute(async () => {
+  const leave = async () => {
     await shutdownDesks()
     applySnapshot(await api(active.value, { op: 'logout' }))
     await loadFolders()
 
     return { name: 'login' }
-  }, true)
+  }
+
+  if (!confirmVoiceExit(leave)) {
+    return execute(leave, true)
+  }
 }
 
 function archive(op: 'importZip' | 'exportZip') {

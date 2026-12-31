@@ -20,6 +20,11 @@ import {
   Clock3,
   Library,
   Keyboard,
+  FileDiff,
+  FileOutput,
+  Mic,
+  Globe2,
+  Dices,
 } from '@lucide/vue'
 import type { ToolId } from '@/api'
 import { session } from '@/features/profiles/session'
@@ -151,7 +156,7 @@ export const tools = [
     category: 'life',
     label: 'calendar.title',
     icon: CalendarDays,
-    keywords: 'события events',
+    keywords: 'события events напоминания reminders уведомления',
     page: () => import('./calendar/CalendarPage.vue'),
   },
   {
@@ -185,6 +190,46 @@ export const tools = [
     icon: Languages,
     keywords: 'перевод слова study words',
     page: () => import('./CardsPage.vue'),
+  },
+  {
+    id: 'diff' satisfies ToolId,
+    category: 'engineering',
+    label: 'kit.diff',
+    icon: FileDiff,
+    keywords: 'diff сравнение текст код json changes',
+    page: () => import('./DiffPage.vue'),
+  },
+  {
+    id: 'formats' satisfies ToolId,
+    category: 'engineering',
+    label: 'kit.formats',
+    icon: FileOutput,
+    keywords: 'конвертер converter json xml toml yaml csv',
+    page: () => import('./FormatsPage.vue'),
+  },
+  {
+    id: 'recorder' satisfies ToolId,
+    category: 'general',
+    label: 'kit.recorder',
+    icon: Mic,
+    keywords: 'диктофон микрофон звук microphone voice audio',
+    page: () => import('./RecorderPage.vue'),
+  },
+  {
+    id: 'worldClock' satisfies ToolId,
+    category: 'general',
+    label: 'kit.worldClock',
+    icon: Globe2,
+    keywords: 'мировые часы часовые пояса cities timezone time zones',
+    page: () => import('./WorldClockPage.vue'),
+  },
+  {
+    id: 'randomChoice' satisfies ToolId,
+    category: 'general',
+    label: 'kit.randomChoice',
+    icon: Dices,
+    keywords: 'случайный выбор random команды teams жеребьёвка колесо',
+    page: () => import('./RandomChoicePage.vue'),
   },
 ] as const
 

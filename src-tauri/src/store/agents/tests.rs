@@ -80,6 +80,10 @@ fn all_personal_kinds_and_filtered_aggregates() -> Result<()> {
     let (ui, mut s) = setup(dir.path(), "edit")?;
     let mut ids: BTreeMap<&str, Value> = BTreeMap::new();
     for &(kind, parent) in records::TABLES {
+        if matches!(kind, "world_clocks" | "recorder_preferences" | "recordings") {
+            assert!(s.call("describe_format", json!({"kind":kind})).is_err());
+            continue;
+        }
         let mut value = s.call("describe_format", json!({"kind":kind}))?["defaults"].clone();
         for field in ["name", "front", "back", "from", "to", "body"] {
             if value.get(field).is_some() {

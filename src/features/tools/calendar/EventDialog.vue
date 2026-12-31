@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { parseDate } from '@internationalized/date'
 import { useI18n } from 'vue-i18n'
-import { Bell, Check, Palette, Trash2 } from '@lucide/vue'
+import { Check, Palette, Trash2 } from '@lucide/vue'
+import ReminderFields from './ReminderFields.vue'
+import { reminderRevision } from './reminders'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -21,6 +23,10 @@ const props = defineProps<{
 const emit = defineEmits<{ closed: []; close: []; saved: [start?: string] }>()
 const { t } = useI18n()
 const { event } = props
+const rules = ref((event.reminders ?? []).map((r) => ({ ...r })))
+const step = ref(0)
+const count = ref(2)
+const entire = ref(false)
 const title = ref(event.title)
 const description = ref(event.description)
 const startDate = ref(event.start.slice(0, 10))
@@ -84,6 +90,9 @@ function save() {
     description: description.value,
     color: color.value,
     allDay: allDay.value,
+    reminders: rules.value,
+    applyToSeries: entire.value,
+    ...(step.value ? { repeatDays: step.value, occurrences: count.value } : {}),
   }
 
   return run(async () => {
@@ -98,6 +107,7 @@ function save() {
       )
     }
 
+    reminderRevision.value++
     emit('saved', input.start)
   })
 }
@@ -108,6 +118,7 @@ function remove() {
   if (id) {
     return run(async () => {
       await api(props.profile, { op: 'deleteCalendarEvent', id })
+      reminderRevision.value++
       emit('saved')
     })
   }
@@ -200,16 +211,16 @@ function remove() {
               <input v-model="color" type="color" :aria-label="t('customColor')" />
             </label>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            class="justify-self-start"
-            disabled
-          >
-            <Bell />
-            {{ t('calendar.reminder') }}
-          </Button>
+          <ReminderFields
+            v-model="rules"
+            v-model:step="step"
+            v-model:count="count"
+            v-model:entire="entire"
+            :creating="!event.id"
+            :series="event.series"
+            :start="range?.start ?? ''"
+            :all-day="allDay"
+          />
         </template>
         <p v-if="error" role="alert" class="form-error">{{ errorText }}</p>
         <div class="actions border-t pt-4">

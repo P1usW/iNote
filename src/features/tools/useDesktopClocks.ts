@@ -7,6 +7,7 @@ import { personalRoute } from '@/navigation'
 import { report } from '@/ui/feedback'
 import { playUiSound } from '@/ui/sounds'
 import { clocks, done, duration, prefs, reset, tick, toggle } from './clocks'
+import { voice, recorderPrefs, finishRecording, toggleRecording } from './recorder'
 import {
   acceptsAction,
   desktopRows,
@@ -27,6 +28,16 @@ export function useDesktopClocks() {
     const rows = active.value
       ? desktopRows(clocks, prefs, duration.value, done.value)
       : []
+
+    if (active.value && recorderPrefs.desktop && voice.recording && !voice.saving) {
+      rows.push({
+        mode: 'recorder',
+        started: voice.started,
+        elapsed: voice.elapsed,
+        duration: 0,
+        done: false,
+      })
+    }
 
     if (!rows.length) {
       return null
@@ -55,6 +66,18 @@ export function useDesktopClocks() {
     }
 
     playUiSound(action === 'hide' ? 'close' : 'button')
+
+    if (mode === 'recorder') {
+      if (action === 'open') {
+        await router.push(personalRoute('recorder'))
+      } else if (action === 'stop') {
+        await finishRecording()
+      } else if (action === 'pause' || action === 'resume') {
+        toggleRecording()
+      }
+
+      return
+    }
 
     if (action === 'open') {
       await router.push({ ...personalRoute('timer'), query: { mode } })

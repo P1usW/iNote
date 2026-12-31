@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { activeDocument } from '@/features/editors/useDocument'
 import { flushDraft } from '@/features/tools/drafts'
+import { confirmVoiceExit } from '@/features/tools/recorder'
 import { report, run, waitForAction } from './feedback'
 
 export function useDesktopWindow() {
@@ -36,7 +37,7 @@ export function useDesktopWindow() {
           return
         }
 
-        await run(async () => {
+        const close = async () => {
           await nextTick()
           await flushDraft()
 
@@ -48,7 +49,11 @@ export function useDesktopWindow() {
 
           await shutdownDesks()
           await getCurrentWindow().destroy()
-        })
+        }
+
+        if (detached || !confirmVoiceExit(close)) {
+          await run(close)
+        }
       })
     } catch (cause) {
       report(cause)

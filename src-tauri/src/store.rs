@@ -136,6 +136,9 @@ pub enum Request {
         start: i64,
         end: i64,
     },
+    Recordings {
+        id: Option<String>,
+    },
     ListRecords {
         kind: String,
     },
@@ -168,6 +171,12 @@ pub enum Request {
     SetToolLayout {
         tool_order: Vec<String>,
         favorite_tools: Vec<String>,
+    },
+    ListReminders,
+    ResolveReminder {
+        id: String,
+        rule: String,
+        until: Option<u64>,
     },
     ListCalendarEvents {
         start: String,
@@ -319,6 +328,12 @@ impl Store {
         )?;
 
         records::init(&db)?;
+        if !db.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('calendar_events') WHERE name='reminders')", [], |row| row.get::<_,bool>(0))? {
+            db.execute_batch("BEGIN;
+                ALTER TABLE calendar_events ADD COLUMN reminders TEXT NOT NULL DEFAULT '[]';
+                ALTER TABLE calendar_events ADD COLUMN series TEXT;
+                COMMIT;")?;
+        }
         if !db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('items') WHERE name='uid')",
             [],
@@ -568,6 +583,7 @@ impl Store {
             } => self.create_with_content(&folder, &name, &content),
             Request::TodaySummary { date, start, end } => self.today_summary(&date, start, end),
             Request::ListRecords { kind } => self.list_records(&kind),
+            Request::Recordings { id } => self.recordings(id),
             Request::SaveRecord { kind, row } => self.save_record(&kind, row),
             Request::DeleteRecord { kind, id } => self.delete_record(&kind, &id),
             Request::Login { login } => {
@@ -641,6 +657,10 @@ impl Store {
                 tool_order,
                 favorite_tools,
             } => self.set_tool_layout(&tool_order, &favorite_tools),
+            Request::ListReminders => self.reminder_events(),
+            Request::ResolveReminder { id, rule, until } => {
+                self.resolve_reminder(&id, &rule, until)
+            }
             Request::ListCalendarEvents { start, end } => self.list_events(&start, &end),
             Request::CreateCalendarEvent { event } => self.save_event(None, event),
             Request::UpdateCalendarEvent { id, event } => self.save_event(Some(id), event),

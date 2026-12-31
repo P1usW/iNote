@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { extension, titleOf, writeDraft } from '@/api'
@@ -14,6 +14,8 @@ import { detached, mainCommand, reconcile } from '../workspace/tabs'
 import { report } from '@/ui/feedback'
 
 const doc = ownDocument()
+const ConflictDiff = defineAsyncComponent(() => import('../tools/ConflictDiff.vue'))
+const differences = ref(true)
 const { t } = useI18n()
 const router = useRouter()
 const target = doc.location.value!
@@ -96,11 +98,25 @@ async function clipboard() {
     <Dialog v-model:open="open">
       <DialogContent
         data-quiet
-        class="sm:max-w-3xl max-h-[85vh] overflow-auto"
+        class="sm:max-w-5xl max-h-[85vh] overflow-auto"
         :aria-describedby="undefined"
       >
         <DialogTitle>{{ t('mcp.conflict') }}</DialogTitle>
-        <div class="grid grid-cols-2 gap-3 text-sm">
+        <Button
+          v-if="doc.latest.value"
+          variant="outline"
+          class="justify-self-start"
+          @click="differences = !differences"
+        >
+          {{ t(differences ? 'kit.source' : 'kit.diff') }}
+        </Button>
+        <ConflictDiff
+          v-if="open && differences && doc.latest.value"
+          :mine="doc.draft.value"
+          :theirs="doc.latest.value.content"
+          :json="target.name.endsWith('.json')"
+        />
+        <div v-else class="grid grid-cols-2 gap-3 text-sm">
           <label>
             {{ t('mcp.mine') }}
             <textarea readonly :value="doc.draft.value" />

@@ -6,6 +6,7 @@ fn main() {
         "set_shortcut",
         "github_sync",
         "save_export",
+        "notifications_enabled",
         "open_link",
         "is_installed_macos_app",
         "send_http",

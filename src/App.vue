@@ -14,6 +14,7 @@ import { useMotion } from './ui/motion'
 import { useUiSounds } from './ui/sounds'
 import ClockWidget from './features/tools/ClockWidget.vue'
 import PersonalWidgets from './features/tools/PersonalWidgets.vue'
+import ReminderCenter from './features/tools/calendar/ReminderCenter.vue'
 
 useMotion()
 useDesktopWindow()
@@ -39,6 +40,7 @@ useUiSounds()
     <template v-if="!detached">
       <ClockWidget />
       <PersonalWidgets />
+      <ReminderCenter />
     </template>
     <SystemActions />
   </div>

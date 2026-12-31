@@ -75,7 +75,8 @@ impl Access {
             .map(|(k, _)| *k)
             .chain(["active_time"])
             .filter(|k| {
-                self.section(area(k)).allows(act)
+                !area(k).is_empty()
+                    && self.section(area(k)).allows(act)
                     && (*k != "active_time" || act == Read)
                     && (act != Add || singleton(k).is_none())
             })
@@ -130,6 +131,20 @@ fn safe_records(kind: &str, mut rows: Value) -> Value {
 }
 
 impl Session {
+    // Keep the single-event MCP contract independent of reminder delivery state.
+    fn calendar_rows(&self, start: &str, end: &str) -> Result<Vec<Value>> {
+        let Value::Array(mut rows) = self.store.list_events(start, end)? else {
+            bail!("invalidEvent");
+        };
+        for event in &mut rows {
+            if let Some(fields) = event.as_object_mut() {
+                fields.remove("reminders");
+                fields.remove("series");
+            }
+        }
+        Ok(rows)
+    }
+
     pub(super) fn search_data(&self, a: &Access, q: &str) -> Result<Vec<Value>> {
         let mut hits = vec![];
         for kind in a.kinds(Read).into_iter().filter(|k| *k != "active_time") {
@@ -143,12 +158,7 @@ impl Session {
             }
         }
         if a.section("calendar").allows(Read) {
-            for event in self
-                .store
-                .list_events("0001-01-01T00:00", "9999-12-31T23:59")?
-                .as_array()
-                .unwrap()
-            {
+            for event in self.calendar_rows("0001-01-01T00:00", "9999-12-31T23:59")? {
                 if event.to_string().to_lowercase().contains(q) {
                     hits.push(json!({"kind":"calendar","event":event}));
                 }
@@ -272,8 +282,7 @@ impl Session {
             "list_calendar_events" => {
                 let start = string(v, "start")?;
                 let end = string(v, "end")?;
-                let events = self.store.list_events(start, end)?;
-                let mut rows = events.as_array().unwrap().clone();
+                let mut rows = self.calendar_rows(start, end)?;
                 if a.section("contacts").allows(Read) {
                     let first: i32 = start[..4].parse()?;
                     let last: i32 = end[..4].parse()?;
@@ -309,6 +318,13 @@ impl Session {
                 Ok(page(v, rows))
             }
             "create_calendar_event" | "update_calendar_event" => {
+                ensure!(
+                    value.get("applyToSeries").is_none()
+                        && value.get("reminders").is_none()
+                        && value.get("occurrences").is_none()
+                        && value.get("series").is_none_or(Value::is_null),
+                    "invalidToolData"
+                );
                 let result = self.store.save_event(
                     (act == Edit).then(|| id.into()),
                     serde_json::from_value(value.clone())?,

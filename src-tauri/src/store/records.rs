@@ -24,6 +24,9 @@ pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("http_requests", Some("http_collections")),
     ("http_environments", None),
     ("http_variables", Some("http_environments")),
+    ("world_clocks", None),
+    ("recorder_preferences", None),
+    ("recordings", None),
 ];
 
 pub(super) fn init(db: &Connection) -> Result<()> {
@@ -67,6 +70,38 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
     };
 
     let valid = match kind {
+        "world_clocks" => {
+            let mut zones = std::collections::HashSet::new();
+            text("id") == "prefs"
+                && row["cities"].as_array().is_some_and(|cities| {
+                    cities.len() <= 100
+                        && cities.iter().all(|city| {
+                            city["zone"]
+                                .as_str()
+                                .is_some_and(|z| !z.is_empty() && z.len() <= 100 && zones.insert(z))
+                                && city["today"].is_boolean()
+                                && ["from", "to"]
+                                    .iter()
+                                    .all(|k| city[k].as_u64().is_some_and(|n| n < 1440))
+                        })
+                        && (cities.is_empty() || zones.contains(text("base")))
+                })
+        }
+        "recorder_preferences" => {
+            text("id") == "prefs" && row["compact"].is_boolean() && row["desktop"].is_boolean()
+        }
+        "recordings" => {
+            use base64::prelude::*;
+            !text("name").is_empty()
+                && row["at"].as_u64().is_some()
+                && row["duration"].as_u64().is_some()
+                && matches!(
+                    text("mime"),
+                    "audio/webm" | "audio/ogg" | "audio/mp4" | "audio/wav"
+                )
+                && !text("data").is_empty()
+                && BASE64_STANDARD.decode(text("data")).is_ok()
+        }
         "today_preferences" => {
             text("id") == "prefs"
                 && row["auto"].is_boolean()
@@ -272,6 +307,28 @@ impl Store {
             "latest":latest, "best":best, "times":times, "library":library,
             "decks":decks, "contacts":contacts
         }))
+    }
+
+    // The catalog must not move all audio through the WebView on every refresh.
+    pub(super) fn recordings(&self, id: Option<String>) -> Result<Value> {
+        let profile = self.active_profile()?;
+        if let Some(key) = id {
+            let data: String = self.db.query_row(
+                "SELECT data FROM recordings WHERE profile=? AND id=?",
+                params![profile, key],
+                |r| r.get(0),
+            )?;
+            return Ok(serde_json::from_str(&data)?);
+        }
+        let mut stmt = self.db.prepare(
+            "SELECT json_remove(data,'$.data') FROM recordings WHERE profile=? ORDER BY rowid DESC",
+        )?;
+        let rows = stmt.query_map([profile], |r| r.get::<_, String>(0))?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(serde_json::from_str(&row?)?);
+        }
+        Ok(Value::Array(items))
     }
 
     pub(super) fn list_records(&self, kind: &str) -> Result<Value> {

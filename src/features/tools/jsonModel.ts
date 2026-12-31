@@ -64,14 +64,18 @@ export function jsonData(source: string) {
   }
 }
 
-export function prettyJson(source: string, compact = false) {
+export function prettyJson(source: string, compact = false, width = 2, limit = Infinity) {
   // Keep number tokens intact, including identifiers larger than Number.MAX_SAFE_INTEGER.
   let indent = 0
   let prev = ''
-  const line = () => (compact ? '' : '\n' + '  '.repeat(indent))
+  const line = () => (compact ? '' : '\n' + ' '.repeat(width * indent))
   let result = ''
 
   for (const [token] of source.matchAll(/"(?:\\.|[^"\\])*"|[^\s]/g)) {
+    if (indent > 120 || result.length > limit) {
+      throw Error('tooLarge')
+    }
+
     if (token === '}' || token === ']') {
       indent--
 

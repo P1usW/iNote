@@ -19,7 +19,7 @@ export function displayTime(ms: number, fine = false) {
 type Counter = ReturnType<typeof counter>
 type ClockMode = 'countdown' | 'watch'
 export type DesktopRow = Counter & {
-  mode: ClockMode
+  mode: ClockMode | 'recorder'
   duration: number
   done: boolean
 }
@@ -30,8 +30,8 @@ export type ClockSnapshot = {
 }
 export type ClockAction = {
   revision: number
-  mode: ClockMode
-  action: 'open' | 'hide' | 'pause' | 'resume' | 'repeat' | 'reset' | 'expire'
+  mode: ClockMode | 'recorder'
+  action: 'open' | 'hide' | 'pause' | 'resume' | 'repeat' | 'reset' | 'expire' | 'stop'
 }
 
 export function desktopRows(
@@ -78,8 +78,11 @@ export function acceptsAction(snapshot: ClockSnapshot | null, command: ClockActi
   switch (command.action) {
     case 'open':
     case 'hide':
-    case 'reset':
       return true
+    case 'stop':
+      return row.mode === 'recorder'
+    case 'reset':
+      return row.mode !== 'recorder'
     case 'pause':
       return row.started !== null
     case 'resume':

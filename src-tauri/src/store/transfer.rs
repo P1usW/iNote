@@ -127,12 +127,9 @@ impl Store {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let (order, favorites) = self.tool_layout()?;
-        let mut stmt=self.db.prepare("SELECT id,title,description,start,end,all_day,color FROM calendar_events WHERE profile=? ORDER BY id")?;
-        let events=stmt.query_map([id], |r|Ok(json!({
-            "id":r.get::<_,String>(0)?, "title":r.get::<_,String>(1)?,
-            "description":r.get::<_,String>(2)?, "start":r.get::<_,String>(3)?,
-            "end":r.get::<_,String>(4)?, "allDay":r.get::<_,bool>(5)?, "color":r.get::<_,String>(6)?
-        })))?.collect::<rusqlite::Result<_>>()?;
+        let Value::Array(events) = self.event_rows("ORDER BY id", &[])? else {
+            bail!("invalidEvent");
+        };
 
         let mut records = BTreeMap::new();
         for &(kind, _) in records::TABLES {
@@ -246,6 +243,16 @@ impl Store {
                 params![id, avatar],
             )?;
         }
+        // Snapshots from before the five new tools only carry the original layout.
+        let legacy = data.order.len() == 20
+            && data
+                .order
+                .iter()
+                .all(|id| personal::TOOLS[..20].contains(&id.as_str()));
+        if legacy {
+            data.order
+                .extend(personal::TOOLS[20..].iter().map(|s| s.to_string()));
+        }
         self.write_layout(&data.order, &data.favorites)?;
         for event in data.events {
             let key = event["id"]
@@ -260,6 +267,12 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
+            if legacy
+                && matches!(kind, "world_clocks" | "recorder_preferences" | "recordings")
+                && !data.records.contains_key(kind)
+            {
+                continue;
+            }
             for row in data
                 .records
                 .remove(kind)

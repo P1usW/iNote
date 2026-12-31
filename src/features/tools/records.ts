@@ -4,6 +4,9 @@ import { active } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 
 export type RecordKind =
+  | 'world_clocks'
+  | 'recorder_preferences'
+  | 'recordings'
   | 'active_time'
   | 'today_preferences'
   | 'time_projects'

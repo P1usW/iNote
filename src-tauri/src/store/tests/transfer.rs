@@ -62,9 +62,13 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         &mut source,
         json!({"op":"setAvatar","avatar":avatar_data()?}),
     )?;
+    let mut event = test_event();
+    event["reminders"] = json!([{"id":Uuid::new_v4().to_string(),"at":"2024-02-29T12:30","minutes":0,"until":12345}]);
+    event["occurrences"] = json!(2);
+    event["repeatDays"] = json!(7);
     call(
         &mut source,
-        json!({"op":"createCalendarEvent","event":test_event()}),
+        json!({"op":"createCalendarEvent","event":event}),
     )?;
     for (kind, row) in [
         (
@@ -132,6 +136,18 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
             json!({"id":"tx","category":"food","cents":-21,"date":"2026-12-01"}),
         ),
         ("http_environments", json!({"id":"dev","name":"env"})),
+        (
+            "world_clocks",
+            json!({"id":"prefs","base":"Asia/Tokyo","cities":[{"zone":"Asia/Tokyo","today":true,"from":540,"to":1080}]}),
+        ),
+        (
+            "recorder_preferences",
+            json!({"id":"prefs","compact":false,"desktop":true}),
+        ),
+        (
+            "recordings",
+            json!({"id":"voice","name":"Voice","at":1200,"duration":600,"mime":"audio/webm","data":"YQ=="}),
+        ),
         (
             "http_variables",
             json!({"id":"token","parent":"dev","name":"token","secret":true,"value":""}),
@@ -252,6 +268,11 @@ fn malformed_or_stale_import_never_replaces_files_or_records() -> Result<()> {
         .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
         .is_err());
     invalid = baseline.clone();
+    invalid["records"]["world_clocks"] = json!([{"id":"prefs","base":"UTC","cities":[{"zone":"UTC","from":0,"to":1441,"today":false}]}]);
+    assert!(store
+        .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
+        .is_err());
+    invalid = baseline.clone();
     invalid["items"][0]["path"] = json!("../out");
     assert!(store
         .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
@@ -284,6 +305,35 @@ fn malformed_or_stale_import_never_replaces_files_or_records() -> Result<()> {
         .is_err());
     new.import_profile(Some(&other), copy(&baseline)?, Some("copy"), None, 1, "x")?;
     assert_eq!(new.active_profile()?, other);
+    Ok(())
+}
+
+#[test]
+fn import_prior_tool_layout_and_events_without_reminders() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("old"))?;
+    let id = login(&mut store, "A");
+    call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":test_event()}),
+    )?;
+    let (data, local) = store.export_profile(&id, 1)?;
+    let mut snapshot = serde_json::to_value(data)?;
+    let order = snapshot["order"].as_array_mut().unwrap();
+    order.truncate(20);
+    order.reverse();
+    for name in ["world_clocks", "recordings", "recorder_preferences"] {
+        snapshot["records"].as_object_mut().unwrap().remove(name);
+    }
+    let event = snapshot["events"][0].as_object_mut().unwrap();
+    event.remove("reminders");
+    event.remove("series");
+    store.import_profile(Some(&id), copy(&snapshot)?, None, local.revision, 1, "b")?;
+    let layout = store.tool_layout()?.0;
+    assert_eq!(json!(&layout[..20]), snapshot["order"]);
+    assert_eq!(layout[20..], personal::TOOLS[20..]);
+    assert_eq!(store.reminder_events()?, json!([]));
+    assert_eq!(store.recordings(None)?, json!([]));
     Ok(())
 }
 

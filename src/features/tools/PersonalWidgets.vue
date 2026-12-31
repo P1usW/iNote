@@ -2,7 +2,16 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn } from '@vueuse/core'
-import { Clock3 } from '@lucide/vue'
+import { Clock3, Mic, Pause, Play, Square } from '@lucide/vue'
+import {
+  useRecorder,
+  voice,
+  recorderPrefs,
+  finishRecording,
+  toggleRecording,
+  pendingClip,
+} from './recorder'
+import { elapsed } from './clockModel'
 import { api } from '@/api'
 import { active, externalGeneration } from '../profiles/session'
 import { report } from '@/ui/feedback'
@@ -14,6 +23,8 @@ import { words as w } from '@/i18n'
 const route = useRoute()
 const router = useRouter()
 const now = ref(Date.now())
+
+useRecorder()
 
 useIntervalFn(() => {
   now.value = Date.now()
@@ -52,6 +63,46 @@ watch(
 </script>
 
 <template>
+  <aside
+    v-if="
+      ((voice.recording && recorderPrefs.compact) || pendingClip) &&
+      route.name !== 'recorder'
+    "
+    class="active-tracker voice"
+    data-ui-sounds
+  >
+    <button
+      class="flex items-center gap-2"
+      @click="router.push(personalRoute('recorder'))"
+    >
+      <Mic :size="16" class="text-destructive" />
+      {{
+        $t(
+          pendingClip
+            ? 'kit.save'
+            : voice.started === null
+              ? 'kit.micPaused'
+              : 'kit.micLive',
+        )
+      }}
+      {{ duration(elapsed(voice, now)) }}
+    </button>
+    <button
+      v-if="voice.recording"
+      :disabled="voice.saving"
+      :aria-label="$t(voice.started === null ? 'kit.resume' : 'kit.pause')"
+      @click="toggleRecording"
+    >
+      <component :is="voice.started === null ? Play : Pause" :size="16" />
+    </button>
+    <button
+      :disabled="voice.saving"
+      :aria-label="$t('kit.stopSave')"
+      @click="finishRecording().catch(report)"
+    >
+      <Square :size="16" />
+    </button>
+  </aside>
   <Transition name="float">
     <button
       v-if="running && route.name !== 'timeTracking'"
@@ -67,6 +118,9 @@ watch(
 </template>
 
 <style scoped>
+.active-tracker.voice {
+  bottom: 198px;
+}
 .active-tracker {
   position: fixed;
   right: 20px;

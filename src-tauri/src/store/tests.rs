@@ -480,6 +480,94 @@ fn personal_data_validation_and_calendar_boundaries() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn voice_catalog_omits_audio_and_isolates_profiles() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("app"))?;
+    let a = login(&mut store, "A");
+    let row =
+        json!({"id":"r","name":"Take","duration":5,"at":100,"mime":"audio/ogg","data":"YWJj"});
+    call(
+        &mut store,
+        json!({"op":"compareRecord","kind":"recordings","id":"r","previous":null,"row":row}),
+    )?;
+    let meta = call(&mut store, json!({"op":"recordings"}))?;
+    assert!(meta[0].get("data").is_none());
+    assert_eq!(meta[0]["name"], "Take");
+    assert_eq!(store.recordings(Some("r".into()))?, row);
+    let mut bad = row.clone();
+    bad["data"] = json!("!");
+    assert!(call(
+        &mut store,
+        json!({"op":"saveRecord","kind":"recordings","row":bad})
+    )
+    .is_err());
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "B");
+    assert!(store
+        .run(Some(&a), Request::Recordings { id: None }, None)
+        .is_err());
+    assert!(store.recordings(Some("r".into())).is_err());
+    assert_eq!(store.recordings(None)?, json!([]));
+    Ok(())
+}
+
+#[test]
+fn reminders_follow_events_and_survive_reopening() -> Result<()> {
+    let temp = tempdir()?;
+    let root = temp.path().join("app");
+    let mut store = Store::open(root.clone())?;
+    login(&mut store, "A");
+    let rule = Uuid::new_v4().to_string();
+    let mut event = test_event();
+    event["occurrences"] = json!(2);
+    event["repeatDays"] = json!(7);
+    event["reminders"] = json!([{"id":rule,"minutes":30}]);
+    let id = call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":event}),
+    )?;
+    let events = store.reminder_events()?;
+    assert_eq!(events.as_array().unwrap().len(), 2);
+    assert_eq!(events[0]["series"], events[1]["series"]);
+    call(
+        &mut store,
+        json!({"op":"resolveReminder","id":id,"rule":rule,"until":123}),
+    )?;
+    drop(store);
+    let mut store = Store::open(root)?;
+    login(&mut store, "B");
+    assert_eq!(store.reminder_events()?, json!([]));
+    call(&mut store, json!({"op":"logout"}))?;
+    login(&mut store, "A");
+    let mut first = store.event_rows("AND id=?2", &[id.as_str().unwrap()])?[0].clone();
+    assert_eq!(first["reminders"][0]["until"], 123);
+    call(
+        &mut store,
+        json!({"op":"resolveReminder","id":id,"rule":rule}),
+    )?;
+    call(
+        &mut store,
+        json!({"op":"updateCalendarEvent","id":id,"event":first}),
+    )?;
+    assert_eq!(
+        store.event_rows("AND id=?2", &[id.as_str().unwrap()])?[0]["reminders"][0]["done"],
+        true
+    );
+    first["applyToSeries"] = json!(true);
+    first["reminders"][0]["minutes"] = json!(10);
+    call(
+        &mut store,
+        json!({"op":"updateCalendarEvent","id":id,"event":first}),
+    )?;
+    for e in store.reminder_events()?.as_array().unwrap() {
+        assert_eq!(e["reminders"][0]["minutes"], 10);
+    }
+    call(&mut store, json!({"op":"deleteCalendarEvent","id":id}))?;
+    assert_eq!(store.reminder_events()?.as_array().unwrap().len(), 1);
+    Ok(())
+}
+
 fn document_names(folder: &Value) -> Vec<&str> {
     folder["documents"]
         .as_array()
