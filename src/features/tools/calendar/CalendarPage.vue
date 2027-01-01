@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {reminderRevision} from './reminders'
-import {useRetained} from '@/ui/useRetained'
+import { reminderRevision } from './reminders'
+import { useRetained } from '@/ui/useRetained'
 import { computed, ref, shallowRef, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { personalRoute } from '@/navigation'
@@ -80,18 +80,27 @@ watch(
 )
 
 const revision = ref(0)
-const exceptions=ref<CalendarEvent[]>()
-async function showExceptions(){
- if(!active.value){return}
- exceptions.value=await api(active.value,{op:'calendarExceptions'})
+const exceptions = ref<CalendarEvent[]>()
+
+async function showExceptions() {
+  if (!active.value) {
+    return
+  }
+
+  exceptions.value = await api(active.value, { op: 'calendarExceptions' })
 }
-async function restore(id:string){
- if(!active.value){return}
- await api(active.value,{op:'changeOccurrence',id,scope:'restore'})
- reminderRevision.value++
- refresh()
- await showExceptions()
+
+async function restore(id: string) {
+  if (!active.value) {
+    return
+  }
+
+  await api(active.value, { op: 'changeOccurrence', id, scope: 'restore' })
+  reminderRevision.value++
+  refresh()
+  await showExceptions()
 }
+
 const failed = ref(false)
 const loading = ref(false)
 const heading = computed(() => {
@@ -235,13 +244,30 @@ function refresh(start?: string) {
         <Plus />
         {{ t('calendar.event') }}
       </Button>
-      <Button variant="outline" @click="exceptions?exceptions=undefined:showExceptions().catch(report)">{{t('recExceptions')}}</Button>
+      <Button
+        variant="outline"
+        @click="exceptions ? (exceptions = undefined) : showExceptions().catch(report)"
+      >
+        {{ t('recExceptions') }}
+      </Button>
     </header>
-    <div v-if="exceptions" class="mx-5 max-h-40 overflow-auto rounded-lg border p-3 text-sm">
+    <div
+      v-if="exceptions"
+      class="mx-5 max-h-40 overflow-auto rounded-lg border p-3 text-sm"
+    >
       <span v-if="!exceptions.length">—</span>
-      <div v-for="e in exceptions" :key="e.id" class="flex items-center justify-between gap-3">
-        <span>{{e.original}} · {{e.title}} → {{e.cancelled?'×':e.start.replace('T',' ')}}</span>
-        <Button size="sm" variant="ghost" @click="restore(e.id).catch(report)">{{t('recRestore')}}</Button>
+      <div
+        v-for="e in exceptions"
+        :key="e.id"
+        class="flex items-center justify-between gap-3"
+      >
+        <span>
+          {{ e.original }} · {{ e.title }} →
+          {{ e.cancelled ? '×' : e.start.replace('T', ' ') }}
+        </span>
+        <Button size="sm" variant="ghost" @click="restore(e.id).catch(report)">
+          {{ t('recRestore') }}
+        </Button>
       </div>
     </div>
     <button

@@ -114,7 +114,13 @@ impl Session {
         Ok(dir)
     }
 
-    pub(super) fn check_branch(&self, a: &Access, path: &str, dest: Option<&str>, act: Action) -> Result<()> {
+    pub(super) fn check_branch(
+        &self,
+        a: &Access,
+        path: &str,
+        dest: Option<&str>,
+        act: Action,
+    ) -> Result<()> {
         ensure!(!path.is_empty(), "accessDenied");
         // Moving an ancestor must not change which rule governs a nested grant.
         ensure!(
@@ -258,7 +264,7 @@ impl Session {
         op: &str,
         act: Action,
         v: &Value,
-        preview:bool,
+        preview: bool,
     ) -> Result<Value> {
         let path = v["folder"].as_str().unwrap_or("");
         let folder = path.to_owned();
@@ -311,7 +317,11 @@ impl Session {
         match op {
             "create_folder" => {
                 let target = files::joined((!path.is_empty()).then_some(path), &name);
-                if preview{files::valid_name(&name)?;ensure!(!directory.join(&name).try_exists()?,"alreadyExists");return Ok(json!({"folder":target}));}
+                if preview {
+                    files::valid_name(&name)?;
+                    ensure!(!directory.join(&name).try_exists()?, "alreadyExists");
+                    return Ok(json!({"folder":target}));
+                }
                 self.execute(Request::CreateFolder {
                     parent: (!folder.is_empty()).then_some(folder),
                     name,
@@ -320,7 +330,9 @@ impl Session {
             }
             "update_folder" => {
                 let value = &v["value"];
-                if preview{return Ok(value.clone());}
+                if preview {
+                    return Ok(value.clone());
+                }
                 if let Some(pinned) = value["pinned"].as_bool() {
                     self.execute(Request::SetFolderPinned { folder, pinned })?;
                 } else {
@@ -336,7 +348,9 @@ impl Session {
                 let to = v["to"].as_str().unwrap_or("");
                 let target = (act == Edit).then(|| files::joined(destination, to));
                 self.check_branch(a, path, target.as_deref(), act)?;
-                if preview{return Ok(json!({"folder":target}));}
+                if preview {
+                    return Ok(json!({"folder":target}));
+                }
                 if act == Delete {
                     self.execute(Request::DeleteFolder { name: folder })?;
                 } else {
@@ -366,7 +380,9 @@ impl Session {
         }
 
         if op == "move_document" {
-            if preview{return Ok(json!({"folder":v["destination"],"name":v["to"]}));}
+            if preview {
+                return Ok(json!({"folder":v["destination"],"name":v["to"]}));
+            }
             let root = self.root()?;
             let profile = self.store.active_profile()?.to_owned();
             let tx = self.store.db.transaction()?;
@@ -385,7 +401,9 @@ impl Session {
             return Ok(json!({}));
         }
         if op == "delete_document" {
-            if preview{return Ok(Value::Null);}
+            if preview {
+                return Ok(Value::Null);
+            }
             self.execute(Request::DeleteDocument { folder, name })?;
             return Ok(json!({}));
         }
@@ -447,9 +465,14 @@ impl Session {
             ensure!(data.is_object(), "invalidDocument");
             serde_json::to_string(&data)?
         };
-        if preview{
-            files::validate_content(&name,&content)?;
-            if act==Add{ensure!(!files::child(&directory,&name)?.try_exists()?,"alreadyExists");}
+        if preview {
+            files::validate_content(&name, &content)?;
+            if act == Add {
+                ensure!(
+                    !files::child(&directory, &name)?.try_exists()?,
+                    "alreadyExists"
+                );
+            }
             return Ok(json!({"content":content}));
         }
         if act == Add {

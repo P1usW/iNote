@@ -26,11 +26,9 @@ const emit = defineEmits<{ closed: []; close: []; saved: [start?: string] }>()
 const { t } = useI18n()
 const { event } = props
 const rules = ref((event.reminders ?? []).map((r) => ({ ...r })))
-const recurrence=ref(event.recurrence)
-const validRule=ref(true)
-const scope=ref('one')
-const step = ref(0)
-const count = ref(2)
+const recurrence = ref(event.recurrence)
+const validRule = ref(true)
+const scope = ref('one')
 const entire = ref(false)
 const title = ref(event.title)
 const description = ref(event.description)
@@ -96,8 +94,9 @@ function save() {
     color: color.value,
     allDay: allDay.value,
     reminders: rules.value,
-    applyToSeries: entire.value,
-    recurrence:recurrence.value,scope:scope.value,
+    applyToSeries: scope.value === 'one' && entire.value,
+    recurrence: recurrence.value,
+    scope: scope.value,
   }
 
   return run(async () => {
@@ -122,8 +121,12 @@ function remove() {
 
   if (id) {
     return run(async () => {
-      if(event.original){await api(props.profile,{op:'changeOccurrence',id,scope:scope.value})}
-      else{await api(props.profile, { op: 'deleteCalendarEvent', id })}
+      if (event.original || scope.value !== 'one') {
+        await api(props.profile, { op: 'changeOccurrence', id, scope: scope.value })
+      } else {
+        await api(props.profile, { op: 'deleteCalendarEvent', id })
+      }
+
       reminderRevision.value++
       emit('saved')
     })
@@ -217,19 +220,36 @@ function remove() {
               <input v-model="color" type="color" :aria-label="t('customColor')" />
             </label>
           </div>
-          <template v-if="event.original">
-            <label>{{t('recScope')}}</label>
-            <AppSelect v-model="scope" :options="['One','Future','All'].map(k=>({value:k.toLowerCase(),label:t('rec'+k)}))"/>
-            <p v-if="scope!=='one' && event.hasExceptions" class="text-sm text-destructive">{{t('recWarn')}}</p>
+          <template v-if="event.series">
+            <label>{{ t('recScope') }}</label>
+            <AppSelect
+              v-model="scope"
+              :options="
+                ['One', 'Future', 'All'].map((k) => ({
+                  value: k.toLowerCase(),
+                  label: t('rec' + k),
+                }))
+              "
+            />
+            <p
+              v-if="scope !== 'one' && event.hasExceptions"
+              class="text-sm text-destructive"
+            >
+              {{ t('recWarn') }}
+            </p>
           </template>
-          <RepeatFields v-if="!event.series || (event.original && scope!=='one')" :existing="!!event.original" v-model="recurrence" v-model:valid="validRule" :profile="profile" :start="range?.start??''"/>
+          <RepeatFields
+            v-if="!event.series || (event.original && scope !== 'one')"
+            :existing="!!event.original"
+            v-model="recurrence"
+            v-model:valid="validRule"
+            :profile="profile"
+            :start="range?.start ?? ''"
+          />
           <ReminderFields
             v-model="rules"
-            v-model:step="step"
-            v-model:count="count"
             v-model:entire="entire"
-            :creating="false"
-            :series="event.original?null:event.series"
+            :series="event.original || scope !== 'one' ? null : event.series"
             :start="range?.start ?? ''"
             :all-day="allDay"
           />
@@ -270,7 +290,12 @@ function remove() {
             v-else
             type="submit"
             data-sound="confirm"
-            :disabled="busy || !title.trim() || !range || (!validRule && (!event.original||scope!=='one'))"
+            :disabled="
+              busy ||
+              !title.trim() ||
+              !range ||
+              (!validRule && (!event.original || scope !== 'one'))
+            "
           >
             {{ t('apply') }}
           </Button>

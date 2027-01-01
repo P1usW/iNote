@@ -235,9 +235,15 @@ impl Store {
         order: &[String],
         favorites: &[String],
     ) -> Result<Value> {
-        let tx=self.db.is_autocommit().then(||self.db.unchecked_transaction()).transpose()?;
+        let tx = self
+            .db
+            .is_autocommit()
+            .then(|| self.db.unchecked_transaction())
+            .transpose()?;
         self.write_layout(order, favorites)?;
-        if let Some(tx)=tx{tx.commit()?;}
+        if let Some(tx) = tx {
+            tx.commit()?;
+        }
         self.snapshot()
     }
 
@@ -296,20 +302,26 @@ impl Store {
 
     pub(super) fn list_events(&self, start: &str, end: &str) -> Result<Value> {
         check_range(start, end, false)?;
-        let mut rows=self.event_rows(
+        let mut rows = self.event_rows(
             "AND start < ?2 AND end > ?3 ORDER BY all_day DESC, start, end, id",
             &[end, start],
         )?;
-        let items=rows.as_array_mut().unwrap();
-        items.extend(self.series_events(start,end,false)?);
-        items.sort_by(|a,b|a["start"].as_str().cmp(&b["start"].as_str()));
+        let items = rows.as_array_mut().unwrap();
+        items.extend(self.series_events(start, end, false)?);
+        items.sort_by(|a, b| a["start"].as_str().cmp(&b["start"].as_str()));
         Ok(rows)
     }
 
     pub(super) fn reminder_events(&self) -> Result<Value> {
-        let mut rows=self.event_rows("AND reminders != '[]'", &[])?;
-        let end:String=self.db.query_row("SELECT strftime('%Y-%m-%dT00:00','now','localtime','+368 days')",[],|r|r.get(0))?;
-        rows.as_array_mut().unwrap().extend(self.series_events("0001-01-01T00:00",&end,true)?);
+        let mut rows = self.event_rows("AND reminders != '[]'", &[])?;
+        let end: String = self.db.query_row(
+            "SELECT strftime('%Y-%m-%dT00:00','now','localtime','+368 days')",
+            [],
+            |r| r.get(0),
+        )?;
+        rows.as_array_mut()
+            .unwrap()
+            .extend(self.series_events("0001-01-01T00:00", &end, true)?);
         Ok(rows)
     }
 
@@ -348,7 +360,9 @@ impl Store {
         until: Option<u64>,
     ) -> Result<Value> {
         let profile = self.active_profile()?;
-        if id.contains('@'){return self.resolve_series(id,rule,until);}
+        if id.contains('@') {
+            return self.resolve_series(id, rule, until);
+        }
         let data: String = self.db.query_row(
             "SELECT reminders FROM calendar_events WHERE profile=? AND id=?",
             params![profile, id],
@@ -374,16 +388,24 @@ impl Store {
             .is_autocommit()
             .then(|| self.db.unchecked_transaction())
             .transpose()?;
-        if let Some(key)=id.as_ref().filter(|key|key.contains('@')){
-            let scope=event.scope.clone().unwrap_or_else(||"one".into());
-            let result=self.change_series(key,Some(event),&scope)?;
-            if let Some(tx)=tx{tx.commit()?;}
+        if let Some(key) = id.as_ref().filter(|key| {
+            key.contains('@') || matches!(event.scope.as_deref(), Some("future" | "all"))
+        }) {
+            let scope = event.scope.clone().unwrap_or_else(|| "one".into());
+            let result = self.change_series(key, Some(event), &scope)?;
+            if let Some(tx) = tx {
+                tx.commit()?;
+            }
             return Ok(result);
         }
-        if let Some(rule)=event.recurrence.take(){
-            if let Some(key)=&id{self.delete_event(key)?;}
-            let result=self.new_series(event,rule)?;
-            if let Some(tx)=tx{tx.commit()?;}
+        if let Some(rule) = event.recurrence.take() {
+            if let Some(key) = &id {
+                self.delete_event(key)?;
+            }
+            let result = self.new_series(event, rule)?;
+            if let Some(tx) = tx {
+                tx.commit()?;
+            }
             return Ok(result);
         }
         let update = id.is_some();
@@ -437,6 +459,44 @@ impl Store {
         if let Some(tx) = tx {
             tx.commit()?;
         }
+        Ok(json!(id))
+    }
+
+    // Older series consist of independent rows. Keep their IDs and actual spacing.
+    pub(super) fn change_dated_events(
+        &self,
+        id: &str,
+        change: Option<EventInput>,
+        scope: &str,
+    ) -> Result<Value> {
+        ensure!(matches!(scope, "all" | "future"), "invalidArguments");
+        let profile = self.active_profile()?;
+        let mut stmt = self.db.prepare(
+            "SELECT e.id, CAST(julianday(date(e.start))-julianday(date(base.start)) AS INTEGER)
+             FROM calendar_events base JOIN calendar_events e
+             ON e.profile=base.profile AND e.series=base.series
+             WHERE base.profile=? AND base.id=? AND (? OR e.start>=base.start)",
+        )?;
+        let dates = stmt
+            .query_map(params![profile, id, scope == "all"], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        ensure!(!dates.is_empty(), "missingEvent");
+
+        for (key, days) in dates {
+            if let Some(mut event) = change.clone() {
+                event.start = shifted(&event.start, days)?;
+                event.end = shifted(&event.end, days)?;
+                if let Some(rules) = &mut event.reminders {
+                    shift_rules(rules, days)?;
+                }
+                self.write_event(&key, event, true)?;
+            } else {
+                self.delete_event(&key)?;
+            }
+        }
+
         Ok(json!(id))
     }
 
@@ -519,7 +579,9 @@ impl Store {
     }
 
     pub(super) fn delete_event(&self, id: &str) -> Result<Value> {
-        if id.contains('@'){return self.change_series(id,None,"one");}
+        if id.contains('@') {
+            return self.change_series(id, None, "one");
+        }
         let profile = self.active_profile()?;
         let count = self.db.execute(
             "DELETE FROM calendar_events WHERE profile=? AND id=?",

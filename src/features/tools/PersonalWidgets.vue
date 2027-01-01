@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import {useTracking,activityName,trackPrefs,activeTask,currentActivity,controlActivity} from './tracking'
-import {openTask} from './taskCatalog'
+import {
+  useTracking,
+  activityName,
+  trackPrefs,
+  activeTask,
+  currentActivity,
+  controlActivity,
+} from './tracking'
+import { openTask } from './taskCatalog'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn } from '@vueuse/core'
@@ -18,7 +25,6 @@ import { report } from '@/ui/feedback'
 import { personalRoute } from '@/navigation'
 import { duration } from './activityModel'
 import { running } from './personal'
-
 
 const route = useRoute()
 const router = useRouter()
@@ -74,11 +80,34 @@ useTracking()
     </button>
   </aside>
   <Transition name="float">
-    <div v-if="currentActivity&&trackPrefs.inside&&route.name!=='timeTracking'" class="active-tracker" data-ui-sounds>
-     <button class="flex items-center gap-1" @click="router.push(personalRoute('timeTracking'))"><Clock3 :size="16"/><span class="max-w-20 truncate">{{activityName}}</span>{{duration((currentActivity.end??now)-currentActivity.start)}}</button>
-     <button class="truncate" v-if="activeTask" @click="openTask(activeTask)">{{activeTask.title}}</button>
-     <button :aria-label="$t(running?'kit.pause':'kit.resume')" @click="controlActivity(running?'pause':'resume').catch(report)"><component :is="running?Pause:Play" :size="16"/></button>
-     <button :aria-label="$t('kit.stopSave')" @click="controlActivity('stop').catch(report)"><Square :size="16"/></button>
+    <div
+      v-if="currentActivity && trackPrefs.inside && route.name !== 'timeTracking'"
+      class="active-tracker"
+      data-ui-sounds
+    >
+      <button
+        class="flex items-center gap-1"
+        @click="router.push(personalRoute('timeTracking'))"
+      >
+        <Clock3 :size="16" />
+        <span class="max-w-20 truncate">{{ activityName }}</span>
+        {{ duration((currentActivity.end ?? now) - currentActivity.start) }}
+      </button>
+      <button class="truncate" v-if="activeTask" @click="openTask(activeTask)">
+        {{ activeTask.title }}
+      </button>
+      <button
+        :aria-label="$t(running ? 'kit.pause' : 'kit.resume')"
+        @click="controlActivity(running ? 'pause' : 'resume').catch(report)"
+      >
+        <component :is="running ? Pause : Play" :size="16" />
+      </button>
+      <button
+        :aria-label="$t('kit.stopSave')"
+        @click="controlActivity('stop').catch(report)"
+      >
+        <Square :size="16" />
+      </button>
     </div>
   </Transition>
 </template>

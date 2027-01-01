@@ -156,16 +156,26 @@ function control(row: DesktopRow) {
     <section
       v-for="row in snapshot.rows"
       :key="row.mode"
-      :aria-label="row.mode==='tracking'?row.project:t('kit.' + row.mode)"
+      :aria-label="row.mode === 'tracking' ? row.project : t('kit.' + row.mode)"
     >
-      <button v-if="row.mode==='tracking'&&row.task" class="max-w-16" :title="row.task" @click="send(row,'task')"><span class="truncate">{{row.task}}</span></button>
+      <button
+        v-if="row.mode === 'tracking' && row.task"
+        class="max-w-16"
+        :title="row.task"
+        @click="send(row, 'task')"
+      >
+        <span class="truncate">{{ row.task }}</span>
+      </button>
       <button class="readout" @click="send(row, 'open')">
         <component
           :is="row.mode === 'recorder' ? Mic : row.mode === 'watch' ? TimerReset : Timer"
           :size="19"
         />
         <span>
-          <small v-if="row.mode==='tracking'" class="max-w-24 truncate">{{row.project}}</small><small v-else>
+          <small v-if="row.mode === 'tracking'" class="max-w-24 truncate">
+            {{ row.project }}
+          </small>
+          <small v-else>
             {{
               t(
                 'kit.' +
@@ -189,11 +199,28 @@ function control(row: DesktopRow) {
         <component :is="control(row).icon" :size="16" />
       </button>
       <button
-        :title="t(row.mode==='tracking'||row.mode==='recorder'?'kit.stopSave' : 'kit.reset')"
-        :aria-label="t(row.mode==='tracking'||row.mode==='recorder'?'kit.stopSave' : 'kit.reset')"
-        @click="send(row, row.mode==='tracking'||row.mode==='recorder'?'stop' : 'reset')"
+        :title="
+          t(
+            row.mode === 'tracking' || row.mode === 'recorder'
+              ? 'kit.stopSave'
+              : 'kit.reset',
+          )
+        "
+        :aria-label="
+          t(
+            row.mode === 'tracking' || row.mode === 'recorder'
+              ? 'kit.stopSave'
+              : 'kit.reset',
+          )
+        "
+        @click="
+          send(row, row.mode === 'tracking' || row.mode === 'recorder' ? 'stop' : 'reset')
+        "
       >
-        <component :is="row.mode==='tracking'||row.mode==='recorder'?Square : RotateCcw" :size="16" />
+        <component
+          :is="row.mode === 'tracking' || row.mode === 'recorder' ? Square : RotateCcw"
+          :size="16"
+        />
       </button>
       <div v-if="row.mode === 'countdown'" class="progress">
         <div :style="{ width: (100 * rowTime(row, now)) / row.duration + '%' }" />

@@ -118,9 +118,26 @@ fn safe_records(kind: &str, mut rows: Value) -> Value {
     let Some(items) = rows.as_array_mut() else {
         return rows;
     };
-    if kind=="today_preferences"{for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("blocks");obj.remove("allBoards");}}}
-    else if matches!(kind,"time_entries"|"active_time"){for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("task");}}}
-    else if kind=="diary_entries"{for row in items{if let Some(obj)=row.as_object_mut(){obj.remove("photos");}}} else if kind == "http_requests" {
+    if kind == "today_preferences" {
+        for row in items {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("blocks");
+                obj.remove("allBoards");
+            }
+        }
+    } else if matches!(kind, "time_entries" | "active_time") {
+        for row in items {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("task");
+            }
+        }
+    } else if kind == "diary_entries" {
+        for row in items {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("photos");
+            }
+        }
+    } else if kind == "http_requests" {
         items.retain(crate::http_template::valid_template);
     } else if kind == "http_variables" {
         for row in items {
@@ -142,7 +159,9 @@ impl Session {
             if let Some(fields) = event.as_object_mut() {
                 fields.remove("reminders");
                 fields.remove("series");
-                for key in ["original","exception","recurrence","hasExceptions"]{fields.remove(key);}
+                for key in ["original", "exception", "recurrence", "hasExceptions"] {
+                    fields.remove(key);
+                }
             }
         }
         Ok(rows)
@@ -161,10 +180,17 @@ impl Session {
             }
         }
         if a.section("calendar").allows(Read) {
-            let mut list=self.store.event_rows("",&[])?;
-            list.as_array_mut().unwrap().extend(self.store.series_index(false)?.as_array().unwrap().clone());
+            let mut list = self.store.event_rows("", &[])?;
+            list.as_array_mut()
+                .unwrap()
+                .extend(self.store.series_index(false)?.as_array().unwrap().clone());
             for mut event in list.as_array().unwrap().iter().cloned() {
-                event.as_object_mut().unwrap().retain(|k,_|matches!(k.as_str(),"id"|"start"|"end"|"allDay"|"color"|"description"|"title"));
+                event.as_object_mut().unwrap().retain(|k, _| {
+                    matches!(
+                        k.as_str(),
+                        "id" | "start" | "end" | "allDay" | "color" | "description" | "title"
+                    )
+                });
                 if event.to_string().to_lowercase().contains(q) {
                     hits.push(json!({"kind":"calendar","event":event}));
                 }
@@ -325,7 +351,9 @@ impl Session {
             }
             "create_calendar_event" | "update_calendar_event" => {
                 ensure!(
-                    value.get("applyToSeries").is_none() && value.get("scope").is_none() && value.get("recurrence").is_none()
+                    value.get("applyToSeries").is_none()
+                        && value.get("scope").is_none()
+                        && value.get("recurrence").is_none()
                         && value.get("reminders").is_none()
                         && value.get("occurrences").is_none()
                         && value.get("series").is_none_or(Value::is_null),

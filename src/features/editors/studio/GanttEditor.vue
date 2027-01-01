@@ -3,9 +3,11 @@ import { ref } from 'vue'
 import { words as w } from '@/i18n'
 import { type Task, type Link, currentDay } from './planModel'
 import { useStudio } from './studio'
+import { ownDocument } from '../useDocument'
 import GanttView from './GanttView.vue'
 
 const props = defineProps<{ initial: string }>()
+const doc = ownDocument()
 const emit = defineEmits<{ change: [content: string] }>()
 const { model, read, travel } = useStudio<{
   nextNumber: number
@@ -57,6 +59,11 @@ function remove(n: number) {
       <button type="button" @click="travel()">↶</button>
       <button type="button" @click="travel(true)">↷</button>
     </form>
-    <GanttView :tasks="model.tasks" :links="model.links" @remove="remove" />
+    <GanttView
+      :tasks="model.tasks"
+      :links="model.links"
+      :focus-task="Number(doc.query.value.card)"
+      @remove="remove"
+    />
   </div>
 </template>

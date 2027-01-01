@@ -4,12 +4,12 @@ import { active } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 
 export type RecordKind =
-  | "finance_accounts"
-  | "finance_budgets"
-  | "finance_schedules"
-  | "diary_photos"
-  | "diary_preferences"
-  | "tracking_preferences"
+  | 'finance_accounts'
+  | 'finance_budgets'
+  | 'finance_schedules'
+  | 'diary_photos'
+  | 'diary_preferences'
+  | 'tracking_preferences'
   | 'world_clocks'
   | 'recorder_preferences'
   | 'recordings'

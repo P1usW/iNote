@@ -23,9 +23,16 @@ import {
 const { t, locale } = useI18n()
 const router = useRouter()
 const now = ref(Date.now())
-let calendarDay=new Date().toDateString()
-useIntervalFn(()=>{const day=new Date().toDateString()
-if(day!==calendarDay){calendarDay=day;reminderRevision.value++}},60000)
+let calendarDay = new Date().toDateString()
+
+useIntervalFn(() => {
+  const day = new Date().toDateString()
+
+  if (day !== calendarDay) {
+    calendarDay = day
+    reminderRevision.value++
+  }
+}, 60000)
 const scheduled = shallowRef<CalendarEvent[]>([])
 const queue = computed(() => dueReminders(scheduled.value, Number.MAX_SAFE_INTEGER))
 const due = computed(() => queue.value.filter((item) => item.time <= now.value))

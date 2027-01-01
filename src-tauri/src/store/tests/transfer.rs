@@ -6,6 +6,38 @@ fn copy(data: &Value) -> Result<ProfileData> {
 }
 
 #[test]
+fn v2_snapshot_keeps_original_balance_and_dated_transactions() -> Result<()> {
+    let temp = tempdir()?;
+    let mut source = Store::open(temp.path().join("source"))?;
+    let id = login(&mut source, "A");
+    let settings = json!({"id":"settings","opening":3200,"currency":"EUR"});
+    let tx = json!({"id":"old","category":"food","cents":-800,"date":"2026-03-01"});
+    source.save_record("finance_settings", settings.clone())?;
+    source.save_record("finance_transactions", tx.clone())?;
+    let mut old = serde_json::to_value(source.export_profile(&id, 9)?.0)?;
+    old["format"] = json!(2);
+    for kind in [
+        "finance_accounts",
+        "finance_budgets",
+        "finance_schedules",
+        "diary_photos",
+        "diary_preferences",
+        "tracking_preferences",
+        "calendar_rules",
+    ] {
+        old["records"].as_object_mut().unwrap().remove(kind);
+    }
+
+    let mut target = Store::open(temp.path().join("target"))?;
+    target.import_profile(None, copy(&old)?, None, None, 9, "a1")?;
+    assert_eq!(login(&mut target, "A"), id);
+    assert_eq!(target.list_records("finance_settings")?, json!([settings]));
+    assert_eq!(target.list_records("finance_transactions")?, json!([tx]));
+    assert_eq!(target.list_records("finance_accounts")?, json!([]));
+    Ok(())
+}
+
+#[test]
 fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()> {
     let temp = tempdir()?;
     let mut source = Store::open(temp.path().join("a"))?;
@@ -171,14 +203,23 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         json!({"op":"saveLocal","key":"preferences","data":{"days":7,"contacts":false,"diary":true,"calendar":true}}),
     )?;
     source.save_record("finance_accounts",json!({"id":"cash","name":"Cash","type":"cash","opening":550,"archived":false,"color":"#334455"}))?;
-    source.save_record("finance_budgets",json!({"id":"food-2026-03","category":"food","month":"2026-03","limit":200}))?;
+    source.save_record(
+        "finance_budgets",
+        json!({"id":"food-2026-03","category":"food","month":"2026-03","limit":200}),
+    )?;
     source.save_record("finance_schedules",json!({"id":"salary","category":"other","date":"2026-03-01","account":"cash","cents":15000,"interval":"month","notes":"pay"}))?;
     source.save_record("diary_photos",json!({"id":"photo","parent":"2026-01-03","data":"data:image/png;base64,iVBORw0KGgo=","thumb":"data:image/jpeg;base64,/9j/"}))?;
-    source.save_record("diary_preferences",json!({"id":"prefs","memories":true}))?;
-    source.save_record("tracking_preferences",json!({"id":"prefs","desktop":true,"inside":true}))?;
-    let mut repeat=test_event();
-    repeat["recurrence"]=json!({"frequency":"week","interval":2,"weekdays":[1,5]});
-    call(&mut source,json!({"op":"createCalendarEvent","event":repeat}))?;
+    source.save_record("diary_preferences", json!({"id":"prefs","memories":true}))?;
+    source.save_record(
+        "tracking_preferences",
+        json!({"id":"prefs","desktop":true,"inside":true}),
+    )?;
+    let mut repeat = test_event();
+    repeat["recurrence"] = json!({"frequency":"week","interval":2,"weekdays":[1,5]});
+    call(
+        &mut source,
+        json!({"op":"createCalendarEvent","event":repeat}),
+    )?;
     let (data, local) = source.export_profile(&id, 9)?;
     assert!(local.tracking);
     let json = serde_json::to_value(&data)?;

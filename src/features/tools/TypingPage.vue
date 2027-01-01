@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import {examples,recordKey,rank,mergeStats,practice,visibleKey,type Metrics} from './typingModel'
+import {
+  examples,
+  recordKey,
+  rank,
+  mergeStats,
+  practice,
+  visibleKey,
+  type Metrics,
+} from './typingModel'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
@@ -14,23 +22,31 @@ const text = {
   ru: 'Утром город просыпается медленно. Первые лучи солнца ложатся на крыши домов. На пустой площади открывается маленькая пекарня. С улицы доносится звон трамвая. По дороге к реке я замечаю старый мост и тень от дерева на воде.',
   en: 'The first light of dawn rests on the rooftops. A small bakery opens on the quiet square. Somewhere in the distance a tram rings its bell. On the way to the river I notice an old bridge and the shadow of a tree on the water.',
 }
-const exercise=ref<'Text'|'Code'|'Weak'>('Text')
-const language=ref<keyof typeof examples>('TypeScript')
-const sampleIndex=ref(0)
-const focusedText=ref('')
-const metrics=ref<Metrics>({})
-const heat=ref<'errors'|'ms'>('errors')
-let lastStroke=0
-const prior=ref<Result>()
+const exercise = ref<'Text' | 'Code' | 'Weak'>('Text')
+const language = ref<keyof typeof examples>('TypeScript')
+const sampleIndex = ref(0)
+const focusedText = ref('')
+const metrics = ref<Metrics>({})
+const heat = ref<'errors' | 'ms'>('errors')
+let lastStroke = 0
+const prior = ref<Result>()
 const layouts = {
   ru: ['1234567890-=', 'ёйцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю.', ' \t\n'],
-  en: ['1234567890-=', 'qwertyuiop[]\\', "asdfghjkl;'", 'zxcvbnm,./', '!@#$%^&*()_+', '{}|:"<>?~', ' \t\n'],
+  en: [
+    '1234567890-=',
+    'qwertyuiop[]\\',
+    "asdfghjkl;'",
+    'zxcvbnm,./',
+    '!@#$%^&*()_+',
+    '{}|:"<>?~',
+    ' \t\n',
+  ],
 }
 
 type Result = {
-  exercise?:string
-  language?:string
-  metrics?:Metrics
+  exercise?: string
+  language?: string
+  metrics?: Metrics
   id: string
   lang: string
   at: number
@@ -50,7 +66,13 @@ type Prefs = {
   textRu?: string
   textEn?: string
 }
-type Passage = { language?:string; id: string; lang: Prefs['lang']; name: string; body: string }
+type Passage = {
+  language?: string
+  id: string
+  lang: Prefs['lang']
+  name: string
+  body: string
+}
 const passages = useRecords<Passage>('typing_texts')
 const { confirmRemove } = useKit()
 const results = useRecords<Result>('typing_results')
@@ -68,21 +90,32 @@ const temporary = ref<Passage>()
 const ready = computed(() => prefs.ready.value && passages.ready.value)
 const textKey = computed(() => (config.value.lang === 'ru' ? 'textRu' : 'textEn'))
 const available = computed(() =>
-  passages.rows.value.filter((p) => p.lang===config.value.lang && (exercise.value==='Code'?p.language===language.value:!p.language)),
+  passages.rows.value.filter(
+    (p) =>
+      p.lang === config.value.lang &&
+      (exercise.value === 'Code' ? p.language === language.value : !p.language),
+  ),
 )
 const selected = computed(() =>
   available.value.find((p) => p.id === config.value[textKey.value]),
 )
-const codeLanguage=language
 const sample = computed(() => {
-  const language = config.value.lang
-  const oneTime = temporary.value?.lang === language ? temporary.value.body : undefined
+  const layout = config.value.lang
+  const oneTime = temporary.value?.lang === layout ? temporary.value.body : undefined
 
-  if(exercise.value==='Weak'){return focusedText.value||text[language]}
-  if(exercise.value==='Code'){
-    return (oneTime??selected.value?.body??examples[codeLanguage.value][sampleIndex.value]).replace(/\r\n?/g,'\n')
+  if (exercise.value === 'Weak') {
+    return focusedText.value || text[layout]
   }
-  return (oneTime ?? selected.value?.body ?? text[language]).trim().replace(/\s+/g, ' ')
+
+  if (exercise.value === 'Code') {
+    return (
+      oneTime ??
+      selected.value?.body ??
+      examples[language.value][sampleIndex.value]
+    ).replace(/\r\n?/g, '\n')
+  }
+
+  return (oneTime ?? selected.value?.body ?? text[layout]).trim().replace(/\s+/g, ' ')
 })
 
 function choose(id: string) {
@@ -93,15 +126,24 @@ function choose(id: string) {
 }
 
 function newText() {
-  draft.value = { id: crypto.randomUUID(), lang: config.value.lang, name: '', body: '',language:exercise.value==='Code'?language.value:undefined }
+  draft.value = {
+    id: crypto.randomUUID(),
+    lang: config.value.lang,
+    name: '',
+    body: '',
+    language: exercise.value === 'Code' ? language.value : undefined,
+  }
 }
 
-watch(
-  [()=>config.value.lang,language,exercise],
-  () => {
-    temporary.value = undefined
-  },
-)
+watch(exercise, (value) => {
+  if (value === 'Code') {
+    config.value.lang = 'en'
+  }
+})
+
+watch([() => config.value.lang, language, exercise], () => {
+  temporary.value = undefined
+})
 
 function saveText() {
   const current = draft.value
@@ -157,7 +199,12 @@ const score = computed(() =>
   ),
 )
 const history = computed(() =>
-  results.rows.value.filter((a)=>a.lang===config.value.lang&&(a.exercise??'Text')===exercise.value&&(exercise.value!=='Code'||a.language===language.value)),
+  results.rows.value.filter(
+    (a) =>
+      a.lang === config.value.lang &&
+      (a.exercise ?? 'Text') === exercise.value &&
+      (exercise.value !== 'Code' || a.language === language.value),
+  ),
 )
 const best = computed(() => history.value.reduce((n, r) => Math.max(n, r.speed), 0))
 const weak = computed(() => {
@@ -171,29 +218,43 @@ const weak = computed(() => {
 
   return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
 })
-const stats=computed(()=>mergeStats(history.value))
-const ranked=computed(()=>rank(stats.value))
-function keyStyle(key:string){
- const m=stats.value[key]
- if(!m||m.attempts<3){return {}}
- const v=heat.value==='errors'?m.errors/m.attempts:m.ms/Math.max(1,m.timed)/900
- return {backgroundColor:'hsl('+Math.max(0,148-v*180)+' 58% 47% / .35)'}
+const stats = computed(() => mergeStats(history.value))
+const ranked = computed(() => rank(stats.value))
+
+function keyStyle(key: string) {
+  const m = stats.value[key]
+
+  if (!m || (heat.value === 'ms' ? m.timed : m.attempts) < 3) {
+    return {}
+  }
+
+  const v =
+    heat.value === 'errors' ? m.errors / m.attempts : m.ms / Math.max(1, m.timed) / 900
+
+  return { backgroundColor: 'hsl(' + Math.max(0, 148 - v * 180) + ' 58% 47% / .35)' }
 }
-function drill(){
- focusedText.value=practice(stats.value,text[config.value.lang])
- exercise.value='Weak'
- page.value='practice'
- reset()
+
+function drill() {
+  focusedText.value = practice(stats.value, text[config.value.lang])
+  exercise.value = 'Weak'
+  page.value = 'practice'
+  reset()
 }
-function tabKey(e:KeyboardEvent){
- if(exercise.value==='Text'||e.shiftKey){return}
- e.preventDefault()
- const field=e.target as HTMLTextAreaElement
- const expected=source.value.slice(typed.value.length)
- const indent=expected.match(/^ +/)?.[0]??'\t'
- field.value+=indent
- type(e)
+
+function tabKey(e: KeyboardEvent) {
+  if (exercise.value === 'Text' || e.shiftKey) {
+    return
+  }
+
+  e.preventDefault()
+  const field = e.target as HTMLTextAreaElement
+  const expected = source.value.slice(typed.value.length)
+  const indent = expected.match(/^ +/)?.[0] ?? '\t'
+
+  field.value += indent
+  type(e)
 }
+
 const offset = computed(() => Math.max(0, typed.value.length - 35))
 
 watch(prefs.ready, () => {
@@ -202,23 +263,26 @@ watch(prefs.ready, () => {
   }
 })
 
-function reset(repeat=false) {
- prior.value=repeat?result.value:undefined
- metrics.value={}
- lastStroke=0
+function reset(repeat = false) {
+  prior.value = repeat ? result.value : undefined
+  metrics.value = {}
+  lastStroke = 0
   const p = config.value
   const body = sample.value
   const pool = body.toLowerCase().replace(/[.,]/g, '').split(' ').filter(Boolean)
 
-  source.value =
-    repeat?source.value:exercise.value!=='Text'?body:p.mode === 'custom'
+  source.value = repeat
+    ? source.value
+    : exercise.value !== 'Text'
       ? body
-      : p.mode === 'duration'
-        ? (body + ' ').repeat(Math.max(1, Math.ceil(4200 / (body.length + 1))))
-        : Array.from(
-            { length: p.count },
-            () => pool[Math.floor(Math.random() * pool.length)] ?? body,
-          ).join(' ')
+      : p.mode === 'custom'
+        ? body
+        : p.mode === 'duration'
+          ? (body + ' ').repeat(Math.max(1, Math.ceil(4200 / (body.length + 1))))
+          : Array.from(
+              { length: p.count },
+              () => pool[Math.floor(Math.random() * pool.length)] ?? body,
+            ).join(' ')
   typed.value = ''
   result.value = undefined
   start.value = 0
@@ -228,7 +292,10 @@ function reset(repeat=false) {
   graph.value = []
 }
 
-watch([config, sample,exercise,language], ()=>reset(), { deep: true, immediate: true })
+watch([config, sample, exercise, language], () => reset(), {
+  deep: true,
+  immediate: true,
+})
 
 function tick() {
   if (!start.value) {
@@ -241,7 +308,11 @@ function tick() {
     graph.value.push(score.value.speed)
   }
 
-  if (exercise.value==='Text' && config.value.mode === 'duration' && seconds.value >= config.value.length) {
+  if (
+    exercise.value === 'Text' &&
+    config.value.mode === 'duration' &&
+    seconds.value >= config.value.length
+  ) {
     return finish()
   }
 }
@@ -259,7 +330,9 @@ function finish() {
     at: Date.now(),
     seconds: Math.max(1, Math.round(seconds.value)),
     lang: config.value.lang,
-    exercise:exercise.value,language:exercise.value==='Code'?language.value:undefined,metrics:metrics.value,
+    exercise: exercise.value,
+    language: exercise.value === 'Code' ? language.value : undefined,
+    metrics: metrics.value,
     errors: errors.value,
     graph: [...graph.value, score.value.speed],
   }
@@ -272,7 +345,7 @@ function finish() {
 
 function type(e: Event) {
   const field = e.target as HTMLTextAreaElement
-  const next = field.value
+  const next = field.value.slice(0, source.value.length)
 
   if (!next.startsWith(typed.value) && !typed.value.startsWith(next)) {
     field.value = typed.value
@@ -294,9 +367,10 @@ function type(e: Event) {
   for (let i = typed.value.length; i < next.length; i++) {
     attempts.value++
     const key = source.value[i]
-    const now=performance.now()
-    recordKey(metrics.value,source.value,i,next[i],lastStroke?now-lastStroke:0)
-    lastStroke=now
+    const now = performance.now()
+
+    recordKey(metrics.value, source.value, i, next[i], lastStroke ? now - lastStroke : 0)
+    lastStroke = now
 
     if (next[i] !== key) {
       errors.value[key] = (errors.value[key] ?? 0) + 1
@@ -322,9 +396,31 @@ function type(e: Event) {
       </button>
     </template>
     <div class="line">
-      <AppSelect :disabled="!!start||!!draft" :model-value="exercise" @change="$event==='Weak'?drill():exercise=$event" :options="['Text','Code','Weak'].map(k=>({value:k,label:$t('practice'+k)}))"/>
-      <AppSelect v-if="exercise==='Code'" v-model="language" :disabled="!!start||!!draft" :options="Object.keys(examples)"/>
-      <AppSelect v-if="exercise==='Code'&&!selected&&!temporary" v-model="sampleIndex" :disabled="!!start" :options="[0,1].map(value=>({value,label:$t('practiceSample')+' '+(value+1)}))"/>
+      <AppSelect
+        :disabled="!!start || !!draft"
+        :model-value="exercise"
+        @change="$event === 'Weak' ? drill() : (exercise = $event)"
+        :options="
+          ['Text', 'Code', 'Weak'].map((k) => ({ value: k, label: $t('practice' + k) }))
+        "
+      />
+      <AppSelect
+        v-if="exercise === 'Code'"
+        v-model="language"
+        :disabled="!!start || !!draft"
+        :options="Object.keys(examples)"
+      />
+      <AppSelect
+        v-if="exercise === 'Code' && !selected && !temporary"
+        v-model="sampleIndex"
+        :disabled="!!start"
+        :options="
+          [0, 1].map((value) => ({
+            value,
+            label: $t('practiceSample') + ' ' + (value + 1),
+          }))
+        "
+      />
       <AppSelect
         v-model="config.lang"
         :aria-label="w.language"
@@ -336,7 +432,8 @@ function type(e: Event) {
       />
       <template v-if="page === 'practice'">
         <AppSelect
-          v-if="exercise==='Text'" v-model="config.mode"
+          v-if="exercise === 'Text'"
+          v-model="config.mode"
           :disabled="!!start"
           :options="
             (['duration', 'words', 'custom'] as const).map((value) => ({
@@ -346,7 +443,7 @@ function type(e: Event) {
           "
         />
         <AppSelect
-          v-if="exercise==='Text'&&config.mode === 'duration'"
+          v-if="exercise === 'Text' && config.mode === 'duration'"
           v-model="config.length"
           :disabled="!!start"
           :options="
@@ -357,7 +454,7 @@ function type(e: Event) {
           "
         />
         <AppSelect
-          v-if="exercise==='Text'&&config.mode === 'words'"
+          v-if="exercise === 'Text' && config.mode === 'words'"
           v-model="config.count"
           :disabled="!!start"
           :options="[10, 25, 50, 100]"
@@ -370,7 +467,7 @@ function type(e: Event) {
       <strong class="ml-auto">{{ w.record }} · {{ best }} {{ w.speed }}</strong>
     </div>
     <template v-if="page === 'practice'">
-      <div v-if="!draft&&exercise!=='Weak'" class="line">
+      <div v-if="!draft && exercise !== 'Weak'" class="line">
         <label for="typing-text">{{ w.text }}</label>
         <AppSelect
           id="typing-text"
@@ -425,7 +522,7 @@ function type(e: Event) {
           <span>{{ w.errors }} · {{ mistakes }}</span>
           <strong class="ml-auto">
             {{
-              exercise==='Text' && config.mode === 'duration'
+              exercise === 'Text' && config.mode === 'duration'
                 ? Math.max(0, config.length - Math.floor(seconds))
                 : Math.floor(seconds)
             }}
@@ -447,10 +544,13 @@ function type(e: Event) {
                     : ''
               "
             >
-              {{ ch==='\n'?'↵\n':ch==='\t'?'⇥  ':ch }}
+              {{ ch === '\n' ? '↵\n' : ch === '\t' ? '⇥  ' : ch }}
             </span>
           </p>
-          <textarea :rows="exercise==='Code'?5:2" class="font-mono" @keydown.tab="tabKey"
+          <textarea
+            :rows="exercise === 'Code' ? 5 : 2"
+            class="font-mono"
+            @keydown.tab="tabKey"
             ref="input"
             :value="typed"
             :disabled="!source || !ready"
@@ -496,7 +596,10 @@ function type(e: Event) {
               "
             />
           </svg>
-          <p v-if="prior">{{$t('practicePrevious')}} · {{prior.speed}} {{w.speed}} · {{prior.accuracy}}%</p>
+          <p v-if="prior">
+            {{ $t('practicePrevious') }} · {{ prior.speed }} {{ w.speed }} ·
+            {{ prior.accuracy }}%
+          </p>
           <button class="primary" @click="reset(true)">{{ w.again }}</button>
         </template>
       </section>
@@ -510,24 +613,43 @@ function type(e: Event) {
       </div>
       <small v-if="!history.length">{{ w.empty }}</small>
       <div v-for="r in history" :key="r.id" class="line">
-        {{$t('practice'+(r.exercise??'Text'))}} {{r.language}} · {{ new Date(r.at).toLocaleString() }}
+        {{ $t('practice' + (r.exercise ?? 'Text')) }} {{ r.language }} ·
+        {{ new Date(r.at).toLocaleString() }}
         <strong>{{ r.speed }} {{ w.speed }}</strong>
         {{ r.accuracy }}% · {{ r.seconds }} {{ $t('kit.seconds') }}
       </div>
     </section>
-    <section v-if="page==='history'||result" class="panel">
-       <div class="line"><h2 class="grow">{{$t('practiceMap')}}</h2>
-       <button :aria-pressed="heat==='errors'" @click="heat='errors'">{{w.errors}}</button><button :aria-pressed="heat==='ms'" @click="heat='ms'">{{$t('practiceSpeed')}}</button>
-       <button class="primary" @click="drill">{{$t('practiceFocus')}}</button></div>
-       <div class="keys"><div v-for="line in layouts[config.lang]" :key="line"><kbd v-for="k in line.split('')" :key="k" :style="keyStyle(k)">
-        {{visibleKey(k)}}<small class="block text-xs">{{stats[k]?.attempts??0}}</small>
-       </kbd></div></div>
-       <small>{{$t('practiceFew')}}</small>
-       <h3>{{$t('practicePairs')}}</h3>
-       <div class="max-h-64 overflow-auto"><div v-for="[key,m] in ranked" :key="key" class="line row">
-       <kbd>{{visibleKey(key)}}</kbd><span class="grow">{{$t('practiceAttempts')}} · {{m.attempts}}</span><span>{{Math.round(100*(1-m.errors/m.attempts))}}%</span>
-       <span>{{$t('practiceSpeed')}} · {{m.timed?Math.round(m.ms/m.timed):'—'}}</span>
-       </div></div>
+    <section v-if="page === 'history' || result" class="panel">
+      <div class="line">
+        <h2 class="grow">{{ $t('practiceMap') }}</h2>
+        <button :aria-pressed="heat === 'errors'" @click="heat = 'errors'">
+          {{ w.errors }}
+        </button>
+        <button :aria-pressed="heat === 'ms'" @click="heat = 'ms'">
+          {{ $t('practiceSpeed') }}
+        </button>
+        <button class="primary" @click="drill">{{ $t('practiceFocus') }}</button>
+      </div>
+      <div class="keys">
+        <div v-for="line in layouts[config.lang]" :key="line">
+          <kbd v-for="k in line.split('')" :key="k" :style="keyStyle(k)">
+            {{ visibleKey(k) }}
+            <small class="block text-xs">{{ stats[k]?.attempts ?? 0 }}</small>
+          </kbd>
+        </div>
+      </div>
+      <small>{{ $t('practiceFew') }}</small>
+      <h3>{{ $t('practicePairs') }}</h3>
+      <div class="max-h-64 overflow-auto">
+        <div v-for="[key, m] in ranked" :key="key" class="line row">
+          <kbd>{{ visibleKey(key) }}</kbd>
+          <span class="grow">{{ $t('practiceAttempts') }} · {{ m.attempts }}</span>
+          <span>{{ Math.round(100 * (1 - m.errors / m.attempts)) }}%</span>
+          <span>
+            {{ $t('practiceSpeed') }} · {{ m.timed ? Math.round(m.ms / m.timed) : '—' }}
+          </span>
+        </div>
+      </div>
     </section>
   </ToolPage>
 </template>

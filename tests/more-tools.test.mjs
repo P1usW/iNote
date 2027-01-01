@@ -1,6 +1,9 @@
 import test from 'node:test'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse } from 'vue/compiler-sfc'
 import { createServer } from 'vite'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, URL } from 'node:url'
 import { mockIPC, clearMocks } from '@tauri-apps/api/mocks'
 import assert from 'node:assert/strict'
 import { compareText } from '../src/features/tools/diffModel.ts'
@@ -23,6 +26,21 @@ import {
   dueReminders,
   reminderTime,
 } from '../src/features/tools/calendar/reminderModel.ts'
+
+test('tool and settings templates have valid Vue expressions after formatting', () => {
+  for (const area of ['tools', 'settings']) {
+    const root = fileURLToPath(new URL('../src/features/' + area, import.meta.url))
+
+    for (const file of readdirSync(root, { recursive: true })) {
+      if (file.endsWith('.vue')) {
+        const filename = join(root, file)
+        const { errors } = parse(readFileSync(filename, 'utf8'), { filename })
+
+        assert.deepEqual(errors, [], filename + ' ' + errors.join(', '))
+      }
+    }
+  }
+})
 
 test('reminders are independent and sorted, relative rules move, fixed and snoozed times stay put', () => {
   const start = '2026-02-28T15:15'
@@ -248,8 +266,26 @@ test('desktop commands target only the active recorder revision and pause holds 
   assert.equal(check('pause'), false)
 })
 
+test('desktop activity commands respect pause, task availability and stale snapshots', () => {
+  const row = { mode: 'tracking', started: 100, elapsed: 0, done: false, duration: 0 }
+  const check = (action, revision = 2) =>
+    acceptsAction({ revision: 2, rows: [row] }, { mode: 'tracking', action, revision })
+
+  assert.equal(check('task'), false)
+  row.task = 'Review'
+  assert.equal(check('task'), true)
+  assert.equal(check('pause'), true)
+  assert.equal(check('stop', 1), false)
+  assert.equal(check('reset'), false)
+  row.started = null
+  row.elapsed = 5000
+  assert.equal(rowTime(row, 100000), 5000)
+  assert.equal(check('resume'), true)
+  assert.equal(check('pause'), false)
+  assert.equal(check('stop'), true)
+})
+
 async function testServer(ctx) {
-  const { URL } = globalThis
   const server = await createServer({
     configFile: false,
     resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
@@ -428,34 +464,52 @@ test('recorder uses one stream, waits for the last chunk and retains unsaved aud
 
 import { totals as reportTotals } from '../src/features/tools/lifeModel.ts'
 import { bankAmount, bankDate, nextPayment } from '../src/features/tools/financeModel.ts'
-test('transfers conserve cash and never consume budgets, import and schedules retain precision',()=>{
-const tx=[{date:'2026-03-05',cents:-1000000,account:'main',to:'bank'},{date:'2026-03-06',category:'food',cents:-700000},{date:'2026-03-12',category:'food',cents:-180000}]
-assert.equal(reportTotals(tx,'2026-03',2000000).balance,1120000)
-assert.equal(reportTotals(tx,'2026-03',0,'bank').balance,1000000)
-assert.equal(1200000-reportTotals(tx,'2026-03',0).groups.get('food'),320000)
-assert.equal(bankDate('29.02.2025','DD-MM-YYYY'),'')
-assert.equal(bankAmount('-1 234,52',','),-123452)
-assert.equal(bankAmount('1.2345',','),null)
-assert.equal(nextPayment(nextPayment({date:'2026-01-31',interval:'month'})).date,'2026-03-31')
+
+test('transfers conserve cash and never consume budgets, import and schedules retain precision', () => {
+  const tx = [
+    { date: '2026-03-05', cents: -1000000, account: 'main', to: 'bank' },
+    { date: '2026-03-06', category: 'food', cents: -700000 },
+    { date: '2026-03-12', category: 'food', cents: -180000 },
+  ]
+
+  assert.equal(reportTotals(tx, '2026-03', 2000000).balance, 1120000)
+  assert.equal(reportTotals(tx, '2026-03', 0, 'bank').balance, 1000000)
+  assert.equal(1200000 - reportTotals(tx, '2026-03', 0).groups.get('food'), 320000)
+  assert.equal(bankDate('29.02.2025', 'DD-MM-YYYY'), '')
+  assert.equal(bankAmount('-1 234,52', ','), -123452)
+  assert.equal(bankAmount('1.2345', ','), null)
+  assert.equal(
+    nextPayment(nextPayment({ date: '2026-01-31', interval: 'month' })).date,
+    '2026-03-31',
+  )
 })
 
-import { recordKey,mergeStats,practice } from '../src/features/tools/typingModel.ts'
-test('code drills keep pair timing and focus on missed characters',()=>{
-const metrics={}
-recordKey(metrics,'=>',0,'=',0)
-recordKey(metrics,'=>',1,'<',320)
-const stats=mergeStats([{metrics},{metrics}])
-assert.equal(stats['=>'].ms,640)
-assert.equal(stats['>'].errors,2)
-assert.ok(practice(stats,'fallback').includes('=>'))
+import { recordKey, mergeStats, practice } from '../src/features/tools/typingModel.ts'
+
+test('code drills keep pair timing and focus on missed characters', () => {
+  const metrics = {}
+
+  recordKey(metrics, '=>', 0, '=', 0)
+  recordKey(metrics, '=>', 1, '<', 320)
+  const stats = mergeStats([{ metrics }, { metrics }])
+
+  assert.equal(stats['=>'].ms, 640)
+  assert.equal(stats['>'].errors, 2)
+  assert.ok(practice(stats, 'fallback').includes('=>'))
 })
 
-import { makeBlocks,arrange,collide } from '../src/features/tools/dashboard.ts'
-test('dashboard keeps hidden blocks and restores wide geometry after responsive reflow',()=>{
- const blocks=makeBlocks({order:['diary','timer'],enabled:['diary'],allBoards:true},['one','two'],true)
- const before=JSON.stringify(blocks)
- const narrow=arrange(blocks,4).filter(b=>b.visible)
- assert.equal(narrow.length,4)
- assert.ok(narrow.every((a,i)=>narrow.every((b,j)=>i===j||!collide(a,b))))
- assert.equal(JSON.stringify(blocks),before)
+import { makeBlocks, arrange, collide } from '../src/features/tools/dashboard.ts'
+
+test('dashboard keeps hidden blocks and restores wide geometry after responsive reflow', () => {
+  const blocks = makeBlocks(
+    { order: ['diary', 'timer'], enabled: ['diary'], allBoards: true },
+    ['one', 'two'],
+    true,
+  )
+  const before = JSON.stringify(blocks)
+  const narrow = arrange(blocks, 4).filter((b) => b.visible)
+
+  assert.equal(narrow.length, 4)
+  assert.ok(narrow.every((a, i) => narrow.every((b, j) => i === j || !collide(a, b))))
+  assert.equal(JSON.stringify(blocks), before)
 })

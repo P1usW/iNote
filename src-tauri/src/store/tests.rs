@@ -568,6 +568,68 @@ fn reminders_follow_events_and_survive_reopening() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn legacy_series_keep_their_ids_and_spacing_on_scoped_edits() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("old-calendar"))?;
+    login(&mut store, "A");
+    let mut event = test_event();
+    event["occurrences"] = json!(3);
+    event["repeatDays"] = json!(7);
+    call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":event}),
+    )?;
+    let rows = store.event_rows("ORDER BY start", &[])?;
+    let mut next = rows[1].clone();
+    next["scope"] = json!("future");
+    next["start"] = json!("2024-03-08T10:00");
+    next["end"] = json!("2024-03-08T11:00");
+    call(
+        &mut store,
+        json!({"op":"updateCalendarEvent","id":rows[1]["id"],"event":next}),
+    )?;
+
+    let changed = store.event_rows("ORDER BY start", &[])?;
+    assert_eq!(changed[0], rows[0]);
+    assert_eq!(changed[2]["id"], rows[2]["id"]);
+    assert_eq!(changed[2]["start"], "2024-03-15T10:00");
+    call(
+        &mut store,
+        json!({"op":"changeOccurrence","scope":"future","id":rows[1]["id"]}),
+    )?;
+    assert_eq!(store.event_rows("", &[])?, json!([rows[0]]));
+    Ok(())
+}
+
+#[test]
+fn journal_photos_commit_with_the_entry_and_roll_back_on_conflict() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("journal"))?;
+    login(&mut store, "A");
+    let id = "2026-03-01";
+    let entry = json!({"id":id,"body":"day","mood":3,"tags":["trip"],"photos":[{"id":"photo","caption":"sea"}]});
+    let photo = json!({"id":"photo","parent":id,"data":"data:image/png;base64,iVBORw0KGgo=","thumb":"data:image/jpeg;base64,/9j/"});
+    let mut batch = json!({"op":"recordBatch","changes":[
+        {"kind":"diary_entries","id":id,"previous":null,"row":entry},
+        {"kind":"diary_photos","id":"photo","previous":null,"row":photo}
+    ]});
+    call(&mut store, batch.clone())?;
+    batch["changes"][0]["previous"] = entry.clone();
+    batch["changes"][0]["row"]["body"] = json!("new");
+    assert!(call(&mut store, batch).is_err());
+    assert_eq!(store.list_records("diary_entries")?, json!([entry]));
+    assert_eq!(store.list_records("diary_photos")?, json!([photo]));
+    let mut trimmed = entry.clone();
+    trimmed["photos"] = json!([]);
+    call(
+        &mut store,
+        json!({"op":"compareRecord","kind":"diary_entries","id":id,"previous":entry,"row":trimmed}),
+    )?;
+    assert_eq!(store.list_records("diary_photos")?, json!([]));
+    Ok(())
+}
+
 fn document_names(folder: &Value) -> Vec<&str> {
     folder["documents"]
         .as_array()
@@ -1518,6 +1580,44 @@ fn typing_texts_survive_restart_and_belong_to_one_profile() -> Result<()> {
 }
 
 #[test]
+fn paused_tracking_reopens_and_resumes_with_the_same_task() -> Result<()> {
+    let temp = tempdir()?;
+    let root = temp.path().join("time");
+    let mut store = Store::open(root.clone())?;
+    login(&mut store, "A");
+    store.save_record(
+        "time_projects",
+        json!({"id":"p","name":"Dev","archived":false,"color":"#884422"}),
+    )?;
+    let task = json!({"uid":"board-id","number":41});
+    let mut first = json!({"id":"one","parent":"p","start":100,"end":300,"notes":"Dev","task":task,"paused":true,"session":"one"});
+    store.save_record("time_entries", first.clone())?;
+    drop(store);
+
+    let mut store = Store::open(root)?;
+    login(&mut store, "A");
+    assert_eq!(store.list_records("active_time")?, json!([first]));
+    let next = json!({"id":"two","parent":"p","start":400,"end":null,"notes":"Dev","task":task,"session":"one"});
+    assert!(store.save_record("time_entries", next.clone()).is_err());
+    let paused = first.clone();
+    first["paused"] = json!(false);
+    call(
+        &mut store,
+        json!({"op":"recordBatch","changes":[
+            {"kind":"time_entries","id":"one","previous":paused,"row":first},
+            {"kind":"time_entries","id":"two","previous":null,"row":next}
+        ]}),
+    )?;
+    assert_eq!(store.list_records("active_time")?, json!([next]));
+    let totals = call(
+        &mut store,
+        json!({"op":"todaySummary","date":"2026-03-01","start":100,"end":500}),
+    )?;
+    assert_eq!(totals["times"][0]["ms"], 300);
+    Ok(())
+}
+
+#[test]
 fn today_summary_is_profile_scoped_and_clips_work_to_the_local_day() -> Result<()> {
     let temp = tempdir()?;
     let mut store = Store::open(temp.path().join("app"))?;
@@ -1556,6 +1656,14 @@ fn today_summary_is_profile_scoped_and_clips_work_to_the_local_day() -> Result<(
         (
             "finance_transactions",
             json!({"id":"t","date":"2026-12-03","category":"home","cents":-455}),
+        ),
+        (
+            "finance_accounts",
+            json!({"id":"bank","type":"card","name":"Bank","archived":false,"opening":0,"color":"#335599"}),
+        ),
+        (
+            "finance_transactions",
+            json!({"id":"move","account":"main","to":"bank","date":"2026-12-05","category":"other","cents":-10000}),
         ),
     ] {
         call(&mut store, json!({"op":"saveRecord","kind":kind,"row":row}))?;
@@ -1713,30 +1821,43 @@ fn layout_migrates_and_stays_with_its_profile() -> Result<()> {
 }
 
 #[test]
-fn recurring_calendar_exception_and_split()->Result<()>{
-    let dir=tempdir()?;
-    let mut ui=Store::open(dir.path().to_owned())?;
-    login(&mut ui,"Calendar");
-    let mut e=test_event();
-    e["start"]=json!("2026-01-30T09:00");e["end"]=json!("2026-01-30T10:00");
-    e["recurrence"]=json!({"frequency":"month","interval":1,"ordinal":-1});
-    call(&mut ui,json!({"op":"createCalendarEvent","event":e}))?;
-    let query=|ui:&Store|ui.list_events("2026-01-01T00:00","2026-05-01T00:00");
-    let items=query(&ui)?;
-    assert_eq!(items[1]["start"],"2026-02-27T09:00");
-    let id=items[1]["id"].as_str().unwrap();
+fn recurring_calendar_exception_and_split() -> Result<()> {
+    let dir = tempdir()?;
+    let mut ui = Store::open(dir.path().to_owned())?;
+    login(&mut ui, "Calendar");
+    let mut e = test_event();
+    e["start"] = json!("2026-01-30T09:00");
+    e["end"] = json!("2026-01-30T10:00");
+    e["recurrence"] = json!({"frequency":"month","interval":1,"ordinal":-1});
+    call(&mut ui, json!({"op":"createCalendarEvent","event":e}))?;
+    let query = |ui: &Store| ui.list_events("2026-01-01T00:00", "2026-05-01T00:00");
+    let items = query(&ui)?;
+    assert_eq!(items[1]["start"], "2026-02-27T09:00");
+    let id = items[1]["id"].as_str().unwrap();
     ui.delete_event(id)?;
-    assert_eq!(query(&ui)?.as_array().unwrap().len(),3);
-    ui.change_series(id,None,"restore")?;
-    let mut moved=items[1].clone();
-    moved["start"]=json!("2026-02-28T09:00");moved["end"]=json!("2026-02-28T10:00");
-    ui.change_series(id,Some(serde_json::from_value(moved)?),"one")?;
-    let mut later=items[2].clone();
-    later["start"]=json!("2026-03-27T11:00");later["end"]=json!("2026-03-27T12:00");
-    ui.change_series(items[2]["id"].as_str().unwrap(),Some(serde_json::from_value(later)?),"future")?;
-    let out=query(&ui)?;
-    assert_eq!(out[1]["start"],"2026-02-28T09:00");
-    assert_eq!(out[3]["start"],"2026-04-24T11:00");
-    assert_eq!(recurrence::preview("2024-02-29",serde_json::from_value(json!({"frequency":"year","interval":1,"count":2}))?)?,json!(["2024-02-29","2028-02-29"]));
+    assert_eq!(query(&ui)?.as_array().unwrap().len(), 3);
+    ui.change_series(id, None, "restore")?;
+    let mut moved = items[1].clone();
+    moved["start"] = json!("2026-02-28T09:00");
+    moved["end"] = json!("2026-02-28T10:00");
+    ui.change_series(id, Some(serde_json::from_value(moved)?), "one")?;
+    let mut later = items[2].clone();
+    later["start"] = json!("2026-03-27T11:00");
+    later["end"] = json!("2026-03-27T12:00");
+    ui.change_series(
+        items[2]["id"].as_str().unwrap(),
+        Some(serde_json::from_value(later)?),
+        "future",
+    )?;
+    let out = query(&ui)?;
+    assert_eq!(out[1]["start"], "2026-02-28T09:00");
+    assert_eq!(out[3]["start"], "2026-04-24T11:00");
+    assert_eq!(
+        recurrence::preview(
+            "2024-02-29",
+            serde_json::from_value(json!({"frequency":"year","interval":1,"count":2}))?
+        )?,
+        json!(["2024-02-29", "2028-02-29"])
+    );
     Ok(())
 }

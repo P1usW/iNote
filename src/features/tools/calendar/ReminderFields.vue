@@ -13,11 +13,8 @@ const props = defineProps<{
   start: string
   allDay: boolean
   series?: string | null
-  creating: boolean
 }>()
 const rules = defineModel<Reminder[]>({ required: true })
-const step = defineModel<number>('step', { required: true })
-const count = defineModel<number>('count', { required: true })
 const entire = defineModel<boolean>('entire', { required: true })
 const { t, locale } = useI18n()
 const expanded = ref(rules.value.length > 0)
@@ -78,26 +75,6 @@ function changed(rule: Reminder) {
 </script>
 
 <template>
-  <div v-if="creating" class="flex items-center gap-2">
-    <AppSelect
-      v-model="step"
-      :aria-label="t('kit.recurrence')"
-      :options="
-        [0, 1, 7, 14].map((value) => ({ value, label: t('kit.repeatDays' + value) }))
-      "
-    />
-    <label v-if="step" class="flex items-center gap-2">
-      {{ t('kit.occurrences') }}
-      <Input
-        v-model.number="count"
-        type="number"
-        min="2"
-        max="366"
-        required
-        class="w-20"
-      />
-    </label>
-  </div>
   <Button
     type="button"
     variant="outline"

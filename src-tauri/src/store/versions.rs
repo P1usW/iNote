@@ -76,10 +76,11 @@ impl Store {
                 | Request::MarkOpened { .. }
                 | Request::TodaySummary { .. }
                 | Request::ListRecords { .. }
-                | Request::DiaryPhoto{..}
+                | Request::DiaryPhoto { .. }
                 | Request::Recordings { .. }
                 | Request::ListCalendarEvents { .. }
-                | Request::CalendarExceptions | Request::PreviewRule{..}
+                | Request::CalendarExceptions
+                | Request::PreviewRule { .. }
                 | Request::ListReminders
                 | Request::List
                 | Request::Properties { .. }

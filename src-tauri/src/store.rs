@@ -1,8 +1,8 @@
 pub mod agents;
 pub(crate) mod catalog;
 mod personal;
-mod recurrence;
 mod records;
+mod recurrence;
 mod search;
 mod system;
 pub mod transfer;
@@ -55,7 +55,12 @@ impl Default for Settings {
 }
 
 #[derive(Deserialize)]
-pub struct RecordChange{kind:String,id:String,previous:Value,row:Value}
+pub struct RecordChange {
+    kind: String,
+    id: String,
+    previous: Value,
+    row: Value,
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
@@ -125,7 +130,9 @@ pub enum Request {
         revision: i64,
         request: Box<Request>,
     },
-    RecordBatch {changes: Vec<RecordChange>},
+    RecordBatch {
+        changes: Vec<RecordChange>,
+    },
     CompareRecord {
         kind: String,
         id: String,
@@ -141,7 +148,10 @@ pub enum Request {
         start: i64,
         end: i64,
     },
-    DiaryPhoto{id:String,thumb:bool},
+    DiaryPhoto {
+        id: String,
+        thumb: bool,
+    },
     Recordings {
         id: Option<String>,
     },
@@ -178,9 +188,15 @@ pub enum Request {
         tool_order: Vec<String>,
         favorite_tools: Vec<String>,
     },
-    PreviewRule {start:String,rule:recurrence::Rule},
+    PreviewRule {
+        start: String,
+        rule: recurrence::Rule,
+    },
     CalendarExceptions,
-    ChangeOccurrence {id:String,scope:String},
+    ChangeOccurrence {
+        id: String,
+        scope: String,
+    },
     ListReminders,
     ResolveReminder {
         id: String,
@@ -488,6 +504,35 @@ impl Store {
         Ok(result)
     }
 
+    fn compare_record(&self, change: RecordChange) -> Result<Value> {
+        let RecordChange {
+            kind,
+            id,
+            previous,
+            row,
+        } = change;
+        let table = records::table(&kind)?;
+        let current = self
+            .db
+            .query_row(
+                &format!("SELECT data FROM {table} WHERE profile=? AND id=?"),
+                params![self.active_profile()?, id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        let actual = current
+            .map(|v| serde_json::from_str::<Value>(&v))
+            .transpose()?
+            .unwrap_or(Value::Null);
+        ensure!(actual == previous, "externalConflict");
+
+        if row.is_null() {
+            return self.delete_record(&kind, &id);
+        }
+        ensure!(row["id"] == id, "invalidToolData");
+        self.save_record(&kind, row)
+    }
+
     fn execute(
         &mut self,
         expected: Option<&str>,
@@ -534,16 +579,10 @@ impl Store {
             Request::QuickContext => {
                 Ok(json!({"profile":self.active_profile()?,"settings":self.settings()?}))
             }
-            Request::RecordBatch{changes}=>{
-                let tx=self.db.unchecked_transaction()?;
-                for change in changes{
-                    let RecordChange{kind,id,previous,row}=change;
-                    let table=records::table(&kind)?;
-                    let current=self.db.query_row(&format!("SELECT data FROM {table} WHERE profile=? AND id=?"),params![self.active_profile()?,id],|r|r.get::<_,String>(0)).optional()?;
-                    let actual=current.map(|v|serde_json::from_str::<Value>(&v)).transpose()?.unwrap_or(Value::Null);
-                    ensure!(actual==previous,"externalConflict");
-                    if row.is_null(){self.delete_record(&kind,&id)?;}
-                    else{ensure!(row["id"]==id,"invalidToolData");self.save_record(&kind,row)?;}
+            Request::RecordBatch { changes } => {
+                let tx = self.db.unchecked_transaction()?;
+                for change in changes {
+                    self.compare_record(change)?;
                 }
                 tx.commit()?;
                 Ok(Value::Null)
@@ -553,27 +592,12 @@ impl Store {
                 id,
                 previous,
                 row,
-            } => {
-                let table = records::table(&kind)?;
-                let current = self
-                    .db
-                    .query_row(
-                        &format!("SELECT data FROM {table} WHERE profile=? AND id=?"),
-                        params![self.active_profile()?, id],
-                        |r| r.get::<_, String>(0),
-                    )
-                    .optional()?;
-                let data = match current {
-                    Some(raw) => serde_json::from_str::<Value>(&raw)?,
-                    None => Value::Null,
-                };
-                ensure!(data == previous, "externalConflict");
-                if row.is_null() {
-                    return self.delete_record(&kind, &id);
-                }
-                ensure!(row["id"] == id, "invalidToolData");
-                self.save_record(&kind, row)
-            }
+            } => self.compare_record(RecordChange {
+                kind,
+                id,
+                previous,
+                row,
+            }),
             Request::Revision => Ok(json!(self.external_revision()?)),
             Request::Agents { action } => self.manage_agents(action),
             Request::ReadDraft { folder, name } => self.read_draft(&folder, &name),
@@ -606,8 +630,16 @@ impl Store {
             } => self.create_with_content(&folder, &name, &content),
             Request::TodaySummary { date, start, end } => self.today_summary(&date, start, end),
             Request::ListRecords { kind } => self.list_records(&kind),
-            Request::DiaryPhoto{id,thumb}=>{
-                let data:String=self.db.query_row("SELECT json_extract(data,?3) FROM diary_photos WHERE profile=?1 AND id=?2",params![self.active_profile()?,id,if thumb{"$.thumb"}else{"$.data"}],|r|r.get(0))?;
+            Request::DiaryPhoto { id, thumb } => {
+                let data: String = self.db.query_row(
+                    "SELECT json_extract(data,?3) FROM diary_photos WHERE profile=?1 AND id=?2",
+                    params![
+                        self.active_profile()?,
+                        id,
+                        if thumb { "$.thumb" } else { "$.data" }
+                    ],
+                    |r| r.get(0),
+                )?;
                 Ok(json!(data))
             }
             Request::Recordings { id } => self.recordings(id),
@@ -684,9 +716,9 @@ impl Store {
                 tool_order,
                 favorite_tools,
             } => self.set_tool_layout(&tool_order, &favorite_tools),
-            Request::PreviewRule{start,rule}=>recurrence::preview(&start,rule),
-            Request::CalendarExceptions=>self.series_index(true),
-            Request::ChangeOccurrence{id,scope}=>self.change_series(&id,None,&scope),
+            Request::PreviewRule { start, rule } => recurrence::preview(&start, rule),
+            Request::CalendarExceptions => self.series_index(true),
+            Request::ChangeOccurrence { id, scope } => self.change_series(&id, None, &scope),
             Request::ListReminders => self.reminder_events(),
             Request::ResolveReminder { id, rule, until } => {
                 self.resolve_reminder(&id, &rule, until)

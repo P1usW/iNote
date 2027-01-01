@@ -32,13 +32,20 @@ export type ToolId =
   | 'timeTracking'
   | 'library'
   | 'typing'
-export interface RepeatRule {frequency:'day'|'week'|'month'|'year'; interval:number; weekdays:number[]; ordinal:number; count?:number|null; until?:string|null}
+export interface RepeatRule {
+  frequency: 'day' | 'week' | 'month' | 'year'
+  interval: number
+  weekdays: number[]
+  ordinal: number
+  count?: number | null
+  until?: string | null
+}
 export interface CalendarEvent {
   recurrence?: RepeatRule
   original?: string
   hasExceptions?: boolean
-  exception?:boolean
-  cancelled?:boolean
+  exception?: boolean
+  cancelled?: boolean
   reminders?: Reminder[]
   series?: string | null
   id: string
@@ -61,7 +68,7 @@ export type EventInput = Omit<CalendarEvent, 'id'> & {
   occurrences?: number
   repeatDays?: number
   applyToSeries?: boolean
-  scope?:string
+  scope?: string
 }
 export interface Settings {
   theme: 'light' | 'dark'
@@ -124,13 +131,13 @@ export const defaults: Settings = {
 }
 
 export interface AgentGrant {
-  expires?:number
+  expires?: number
   mode: 'none' | 'read' | 'add' | 'edit'
   delete: boolean
   formats: string[]
 }
 export interface AgentPolicy {
-  approvals?:string[]
+  approvals?: string[]
   sections: Record<string, AgentGrant>
   folders: Record<string, AgentGrant>
 }
@@ -145,11 +152,29 @@ export interface AgentConnection {
   managed: boolean
   lastUsed: number | null
 }
-export interface AgentActivity{id:string;agent:string;connection:string;session:string;at:number;operation:string;target:string;task:string;status:string}
-export interface AgentReview {before:unknown;after:unknown;changed:boolean;token?:string}
-export interface AgentUndo {token:string;changes:{target:string;before:unknown;after:unknown}[]}
+export interface AgentActivity {
+  id: string
+  agent: string
+  connection: string
+  session: string
+  at: number
+  operation: string
+  target: string
+  task: string
+  status: string
+}
+export interface AgentReview {
+  before: unknown
+  after: unknown
+  changed: boolean
+  token?: string
+}
+export interface AgentUndo {
+  token: string
+  changes: { target: string; before: unknown; after: unknown }[]
+}
 export interface AgentStatus {
-  actions:AgentActivity[]
+  actions: AgentActivity[]
   enabled: boolean
   available: boolean
   command: string
@@ -165,8 +190,8 @@ export interface AgentStatus {
   }[]
 }
 type AgentAction =
-  | {type:'decide';id:string;approve:boolean;token?:string}
-  | {type:'clearHistory'}
+  | { type: 'decide'; id: string; approve: boolean; token?: string }
+  | { type: 'clearHistory' }
   | { type: 'enable'; enabled: boolean }
   | {
       type: 'create'
@@ -180,10 +205,10 @@ type AgentAction =
   | { type: 'rotate'; id: string; automatic: boolean }
   | { type: 'revoke'; id: string; cleanup: boolean }
   | { type: 'prepareUpdate' | 'cancelUpdate' }
-type InspectAction={type:'review';id:string}
-type UndoAction={type:'undo';ids:string[];token?:string}
-export function agents(profile:string,action:InspectAction):Promise<AgentReview>
-export function agents(profile:string,action:UndoAction):Promise<AgentUndo>
+type InspectAction = { type: 'review'; id: string }
+type UndoAction = { type: 'undo'; ids: string[]; token?: string }
+export function agents(profile: string, action: InspectAction): Promise<AgentReview>
+export function agents(profile: string, action: UndoAction): Promise<AgentUndo>
 export function agents(
   profile: string | null,
   action: { type: 'status' },
@@ -332,16 +357,40 @@ export function compareRecord<T extends Item>(
   })
 }
 
-export interface RecordChange {kind:RecordKind;id:string;previous:unknown;row:unknown}
-export function batchRecords(profile:string,changes:RecordChange[]):Promise<void>{
- return invoke('workspace',{profile,request:{op:'guarded',revision:observedRevision.get(profile)??0,request:{op:'recordBatch',changes}}})
+export interface RecordChange {
+  kind: RecordKind
+  id: string
+  previous: unknown
+  row: unknown
+}
+export function batchRecords(profile: string, changes: RecordChange[]): Promise<void> {
+  return invoke('workspace', {
+    profile,
+    request: {
+      op: 'guarded',
+      revision: observedRevision.get(profile) ?? 0,
+      request: { op: 'recordBatch', changes },
+    },
+  })
 }
 
 export const observedRevision = new Map<string, number>()
-export function api(profile:string,request:{op:'diaryPhoto';id:string;thumb:boolean}):Promise<string>
-export function api(profile:string,request:{op:'previewRule'; start:string;rule:RepeatRule}):Promise<string[]>
-export function api(profile:string,request:{op:'calendarExceptions'}):Promise<CalendarEvent[]>
-export function api(profile:string,request:{op:'changeOccurrence';id:string;scope:string}):Promise<void>
+export function api(
+  profile: string,
+  request: { op: 'diaryPhoto'; id: string; thumb: boolean },
+): Promise<string>
+export function api(
+  profile: string,
+  request: { op: 'previewRule'; start: string; rule: RepeatRule },
+): Promise<string[]>
+export function api(
+  profile: string,
+  request: { op: 'calendarExceptions' },
+): Promise<CalendarEvent[]>
+export function api(
+  profile: string,
+  request: { op: 'changeOccurrence'; id: string; scope: string },
+): Promise<void>
 export function api(profile: string, request: { op: 'revision' }): Promise<number>
 export function api(
   profile: string,

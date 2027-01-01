@@ -118,9 +118,9 @@ impl Access {
                 _ => json!({"type":"string"}),
             }
         }
-        if t.act!=Read{
-          properties["draft"]=json!({"type":"boolean","description":"Save in your private proposal workspace. Requires user publication."});
-          properties["taskTitle"]=json!({"type":"string","description":"Optional short task label, never include secrets."});
+        if t.act != Read {
+            properties["draft"] = json!({"type":"boolean","description":"Save in your private proposal workspace. Requires user publication."});
+            properties["taskTitle"] = json!({"type":"string","description":"Optional short task label, never include secrets."});
         }
         json!({"name":t.name,"description":t.description,"inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})
     }
@@ -162,9 +162,13 @@ impl Session {
             .find(|t| t.name == name)
             .ok_or_else(|| anyhow::anyhow!("unknownOperation"))?;
         let result = self.dispatch(&a, t, &v);
-        if t.act==Read||result.is_err(){
-            let status=match &result{Ok(_)=>"read",Err(e) if e.to_string()=="accessDenied"=>"denied",Err(_)=>"error"};
-            self.log_attempt(&a,name,&v,status)?;
+        if t.act == Read || result.is_err() {
+            let status = match &result {
+                Ok(_) => "read",
+                Err(e) if e.to_string() == "accessDenied" => "denied",
+                Err(_) => "error",
+            };
+            self.log_attempt(&a, name, &v, status)?;
         }
         let profile = self.store.active_profile()?;
         let target = if result.is_err() {
@@ -198,7 +202,12 @@ impl Session {
             .as_object()
             .ok_or_else(|| anyhow::anyhow!("invalidArguments"))?;
         for key in fields.keys() {
-            if t.act!=Read && ((key=="draft"&&v[key].is_boolean())||(key=="taskTitle"&&v[key].as_str().is_some_and(|s|s.len()<=240))){continue;}
+            if t.act != Read
+                && ((key == "draft" && v[key].is_boolean())
+                    || (key == "taskTitle" && v[key].as_str().is_some_and(|s| s.len() <= 240)))
+            {
+                continue;
+            }
             ensure!(
                 t.fields
                     .split_whitespace()
@@ -229,11 +238,11 @@ impl Session {
             ensure!(v["version"] == a.revision, "externalConflict");
         }
 
-        if t.act!=Read{
-            return self.change(a,t.name,t.act,v,t.area==Files);
+        if t.act != Read {
+            return self.change(a, t.name, t.act, v, t.area == Files);
         }
         let mut result = match t.name {
-            "proposal_status"=>self.proposal_status(string(v,"id")?)?,
+            "proposal_status" => self.proposal_status(string(v, "id")?)?,
             "describe_access" => {
                 json!({"approvalRequired":a.policy.approvals,"sections":a.policy.sections,"folders":a.roots.iter().filter(|(_,g)|g.mode!=Mode::None).collect::<BTreeMap<_,_>>(),"formats":"Folder paths use /. Empty root means all folders. Add permits only new objects. Use describe_format for details."})
             }
@@ -245,7 +254,7 @@ impl Session {
                 hits.extend(self.search_data(a, &q)?);
                 page(v, hits)
             }
-            _ if t.area == Files => self.workspace(a, t.name, t.act, v,false)?,
+            _ if t.area == Files => self.workspace(a, t.name, t.act, v, false)?,
             _ => self.data(a, t.name, t.act, v)?,
         };
         if t.act == Read

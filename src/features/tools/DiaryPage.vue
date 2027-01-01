@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import {useI18n} from 'vue-i18n'
+import { useI18n } from 'vue-i18n'
 import AppSelect from '@/components/ui/select/AppSelect.vue'
-import {api,batchRecords,type RecordChange} from '@/api'
-import {active} from '../profiles/session'
-import {computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
+import { api, batchRecords, type RecordChange } from '@/api'
+import { active } from '../profiles/session'
+import { computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import { parseDate } from '@internationalized/date'
 import { useRoute } from 'vue-router'
 import MarkdownEditor from '@/features/editors/MarkdownEditor.vue'
@@ -15,23 +15,31 @@ import { useRecords } from './records'
 import { useKit } from './kit'
 import ToolPage from './ToolPage.vue'
 
-type Photo={id:string;caption:string}
-type Entry={id:string;title:string;mood:number;body:string;comment:string;tags:string[];photos:Photo[]}
-const {t}=useI18n()
-const profile=active.value!
-const preferences=useRecords<{id:string;memories:boolean}>('diary_preferences')
-const showMemories=computed(()=>preferences.rows.value[0]?.memories!==false)
-const tag=ref('')
-const filter=ref('')
-const mood=ref(-1)
-const from=ref('')
-const to=ref('')
-const photo=ref('')
-const viewer=ref<HTMLDialogElement>()
-const thumbnails=ref<Record<string,string>>({})
-const originals=new Map<string,string>()
-let uploading=Promise.resolve()
-let version=0
+type Photo = { id: string; caption: string }
+type Entry = {
+  id: string
+  title: string
+  mood: number
+  body: string
+  comment: string
+  tags: string[]
+  photos: Photo[]
+}
+const { t } = useI18n()
+const profile = active.value!
+const preferences = useRecords<{ id: string; memories: boolean }>('diary_preferences')
+const showMemories = computed(() => preferences.rows.value[0]?.memories !== false)
+const tag = ref('')
+const filter = ref('')
+const mood = ref(-1)
+const from = ref('')
+const to = ref('')
+const photo = ref('')
+const viewer = ref<HTMLDialogElement>()
+const thumbnails = ref<Record<string, string>>({})
+const originals = new Map<string, string>()
+let uploading = Promise.resolve()
+let version = 0
 const { l, locale } = useKit()
 const { rows, ready } = useRecords<Entry>('diary_entries')
 const search = ref('')
@@ -39,14 +47,49 @@ const selected = ref(localDate())
 const month = shallowRef(parseDate(selected.value))
 const dates = computed(() => period(month.value, 'month').dates)
 const entries = computed(() => new Map(rows.value.map((row) => [row.id, row])))
-const tags=computed(()=>Array.from(new Set(rows.value.flatMap(r=>r.tags??[]))).sort())
-const memories=computed(()=>rows.value.filter(r=>r.id<selected.value&&r.id.slice(5)===selected.value.slice(5)).sort((a,b)=>b.id.localeCompare(a.id)))
-const periodRows=computed(()=>rows.value.filter(e=>(!from.value||e.id>=from.value)&&(!to.value||e.id<=to.value)&&(!filter.value||e.tags?.includes(filter.value))&&[e.title,e.body,e.comment,...(e.tags??[]),...(e.photos??[]).map(p=>p.caption)].join(' ').toLowerCase().includes(search.value.toLowerCase())).sort((a,b)=>b.id.localeCompare(a.id)))
-const filtered=computed(()=>periodRows.value.filter(e=>mood.value===-1||e.mood===mood.value))
+const tags = computed(() =>
+  Array.from(new Set(rows.value.flatMap((r) => r.tags ?? []))).sort(),
+)
+const memories = computed(() =>
+  rows.value
+    .filter((r) => r.id < selected.value && r.id.slice(5) === selected.value.slice(5))
+    .sort((a, b) => b.id.localeCompare(a.id)),
+)
+const periodRows = computed(() =>
+  rows.value
+    .filter(
+      (e) =>
+        (!from.value || e.id >= from.value) &&
+        (!to.value || e.id <= to.value) &&
+        (!filter.value || e.tags?.includes(filter.value)) &&
+        [
+          e.title,
+          e.body,
+          e.comment,
+          ...(e.tags ?? []),
+          ...(e.photos ?? []).map((p) => p.caption),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.value.toLowerCase()),
+    )
+    .sort((a, b) => b.id.localeCompare(a.id)),
+)
+const filtered = computed(() =>
+  periodRows.value.filter((e) => mood.value === -1 || e.mood === mood.value),
+)
 const before = computed(() => filtered.value.find((e) => e.id < selected.value))
 const after = computed(() => filtered.value.filter((e) => e.id > selected.value).at(-1))
 const editor = ref<{ read(): string }>()
-const blank = (id: string) => ({ id, title: '', mood: 0, body: '',tags:[] as string[],comment:'',photos:[] as Photo[] })
+const blank = (id: string) => ({
+  id,
+  title: '',
+  mood: 0,
+  body: '',
+  tags: [] as string[],
+  comment: '',
+  photos: [] as Photo[],
+})
 const entry = ref<Entry>(blank(selected.value))
 const status = ref('saved')
 let pending = Promise.resolve()
@@ -60,10 +103,10 @@ const format = (date: string, options: Intl.DateTimeFormatOptions) =>
 function load(id: string) {
   selected.value = id
   month.value = parseDate(id)
-  entry.value = {...blank(id),...structuredClone(entries.value.get(id)??{})}
-  tag.value=''
+  entry.value = { ...blank(id), ...structuredClone(entries.value.get(id) ?? {}) }
+  tag.value = ''
   originals.clear()
-  thumbnails.value={}
+  thumbnails.value = {}
   status.value = 'saved'
 }
 
@@ -79,7 +122,13 @@ const requestedDate = computed<string | undefined>((previous) => {
 
 watch([ready, requestedDate], ([ok, date]) => {
   if (ok) {
-    if (typeof date==='string' && /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date))) {
+    if (
+      typeof date === 'string' &&
+      /^\d{4}-\d\d-\d\d$/.test(date) &&
+      Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0, 10) === date &&
+      !date.startsWith('0000')
+    ) {
       load(date)
     } else {
       load(selected.value)
@@ -87,78 +136,178 @@ watch([ready, requestedDate], ([ok, date]) => {
   }
 })
 
-function addTag(){
- const value=tag.value.trim().replace(/^#/,'')
- if(value&&!entry.value.tags.includes(value)){entry.value.tags.push(value);change()}
- tag.value=''
-}
-watch(()=>[...entry.value.photos,...(showMemories.value?memories.value.flatMap(e=>e.photos?.slice(0,1)??[]):[])],(list)=>{
- for(const p of list){
-  if(!thumbnails.value[p.id]){
-    api(profile,{op:'diaryPhoto',id:p.id,thumb:true}).then(url=>{thumbnails.value[p.id]=url}).catch(report)
+function addTag() {
+  const value = tag.value.trim().replace(/^#/, '')
+
+  if (value && !entry.value.tags.includes(value)) {
+    entry.value.tags.push(value)
+    change()
   }
- }
-})
-async function show(id:string){
- photo.value=originals.get(id)??await api(profile,{op:'diaryPhoto',id,thumb:false})
- viewer.value?.showModal()
+
+  tag.value = ''
 }
-function upload(event:Event){
- const field=event.target as HTMLInputElement
- const files=Array.from(field.files??[])
- field.value=''
- uploading=uploading.then(async()=>{
- for(const file of files){
- if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>11*1024*1024){report(t('journalBad'));continue}
- const url=await new Promise<string>((resolve,reject)=>{
-  const reader=new FileReader()
-  reader.onload=()=>resolve(String(reader.result))
-  reader.onerror=()=>reject(reader.error)
-  reader.readAsDataURL(file)
- })
- const img=new Image()
- img.src=url
- await img.decode()
- const canvas=document.createElement('canvas')
- const scale=Math.min(1,280/Math.max(img.width,img.height))
- canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale))
- canvas.getContext('2d')!.drawImage(img,0,0,canvas.width,canvas.height)
- const id=crypto.randomUUID()
- thumbnails.value[id]=canvas.toDataURL('image/jpeg',0.8)
- originals.set(id,url)
- entry.value.photos.push({id,caption:''})
- change()
- }
- }).catch(()=>report(t('journalBad')))
+
+watch(
+  () => [
+    ...entry.value.photos,
+    ...(showMemories.value
+      ? memories.value.flatMap((e) => e.photos?.slice(0, 1) ?? [])
+      : []),
+  ],
+  (list) => {
+    for (const p of list) {
+      if (!thumbnails.value[p.id]) {
+        api(profile, { op: 'diaryPhoto', id: p.id, thumb: true })
+          .then((url) => {
+            thumbnails.value[p.id] = url
+          })
+          .catch(report)
+      }
+    }
+  },
+)
+
+async function show(id: string) {
+  photo.value =
+    originals.get(id) ?? (await api(profile, { op: 'diaryPhoto', id, thumb: false }))
+  viewer.value?.showModal()
 }
-function movePhoto(i:number,step:number){
- const photos=entry.value.photos
- photos.splice(i+step,0,...photos.splice(i,1));change()
+
+function upload(event: Event) {
+  const field = event.target as HTMLInputElement
+  const files = Array.from(field.files ?? [])
+
+  field.value = ''
+  uploading = uploading
+    .then(async () => {
+      for (const file of files) {
+        if (
+          !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+          file.size > 11 * 1024 * 1024
+        ) {
+          report(t('journalBad'))
+          continue
+        }
+
+        const url = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+
+          reader.onload = () => resolve(String(reader.result))
+          reader.onerror = () => reject(reader.error)
+          reader.readAsDataURL(file)
+        })
+        const img = new Image()
+
+        img.src = url
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        const scale = Math.min(1, 280 / Math.max(img.width, img.height))
+
+        canvas.width = Math.max(1, Math.round(img.width * scale))
+        canvas.height = Math.max(1, Math.round(img.height * scale))
+        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+        const id = crypto.randomUUID()
+
+        thumbnails.value[id] = canvas.toDataURL('image/jpeg', 0.8)
+        originals.set(id, url)
+        entry.value.photos.push({ id, caption: '' })
+        change()
+      }
+    })
+    .catch(() => report(t('journalBad')))
 }
-async function flush(){
- await uploading
- clearTimeout(timer)
- if(!ready.value){return pending}
- const data:Entry=JSON.parse(JSON.stringify({...entry.value,body:editor.value?.read()??entry.value.body}))
- const current=version
- pending=pending.catch(()=>{}).then(async()=>{
- const previous=entries.value.get(data.id)
- const empty=!data.body.trim()&&!data.title.trim()&&!data.mood&&!data.comment.trim()&&!data.tags.length&&!data.photos.length
- if((empty&&!previous)||JSON.stringify({...blank(data.id),...previous})===JSON.stringify(data)){if(current===version){status.value='saved'}return}
- const changes:RecordChange[]=[{kind:'diary_entries',id:data.id,previous:previous??null,row:empty?null:data}]
- for(const p of data.photos){
- const url=originals.get(p.id)
- if(url){changes.push({kind:'diary_photos',id:p.id,previous:null,row:{id:p.id,parent:data.id,data:url,thumb:thumbnails.value[p.id]}})}
- }
- await batchRecords(profile,changes)
- for(const p of data.photos){originals.delete(p.id)}
- rows.value=[...(empty?[]:[data]),...rows.value.filter(r=>r.id!==data.id)]
- if(current===version){status.value='saved'}
- }).catch(e=>{status.value='retry';throw e})
- return pending
+
+function movePhoto(i: number, step: number) {
+  const photos = entry.value.photos
+
+  photos.splice(i + step, 0, ...photos.splice(i, 1))
+  change()
 }
+
+async function flush() {
+  await uploading
+  clearTimeout(timer)
+
+  if (!ready.value) {
+    return pending
+  }
+
+  const data: Entry = JSON.parse(
+    JSON.stringify({ ...entry.value, body: editor.value?.read() ?? entry.value.body }),
+  )
+  const current = version
+
+  pending = pending
+    .catch(() => {})
+    .then(async () => {
+      const previous = entries.value.get(data.id)
+      const empty =
+        !data.body.trim() &&
+        !data.title.trim() &&
+        !data.mood &&
+        !data.comment.trim() &&
+        !data.tags.length &&
+        !data.photos.length
+
+      if (
+        (empty && !previous) ||
+        JSON.stringify({ ...blank(data.id), ...previous }) === JSON.stringify(data)
+      ) {
+        if (current === version) {
+          status.value = 'saved'
+        }
+
+        return
+      }
+
+      const changes: RecordChange[] = [
+        {
+          kind: 'diary_entries',
+          id: data.id,
+          previous: previous ?? null,
+          row: empty ? null : data,
+        },
+      ]
+
+      for (const p of data.photos) {
+        const url = originals.get(p.id)
+
+        if (url) {
+          changes.push({
+            kind: 'diary_photos',
+            id: p.id,
+            previous: null,
+            row: { id: p.id, parent: data.id, data: url, thumb: thumbnails.value[p.id] },
+          })
+        }
+      }
+
+      await batchRecords(profile, changes)
+
+      for (const p of data.photos) {
+        originals.delete(p.id)
+      }
+
+      rows.value = [
+        ...(empty ? [] : [data]),
+        ...rows.value.filter((r) => r.id !== data.id),
+      ]
+
+      if (current === version) {
+        status.value = 'saved'
+      }
+    })
+    .catch((e) => {
+      status.value = 'retry'
+      throw e
+    })
+
+  return pending
+}
+
 function change(body?: string) {
- version++
+  version++
+
   if (body !== undefined) {
     entry.value.body = body
   }
@@ -185,7 +334,10 @@ registerDraft(flush, () => ({
   id: entry.value.id,
   text: [
     entry.value.title,
-    moods[entry.value.mood - 1] ?? '',entry.value.comment,entry.value.tags.map(k=>'#'+k).join(' '),...entry.value.photos.map(p=>p.caption),
+    moods[entry.value.mood - 1] ?? '',
+    entry.value.comment,
+    entry.value.tags.map((k) => '#' + k).join(' '),
+    ...entry.value.photos.map((p) => p.caption),
     editor.value?.read() ?? entry.value.body,
   ]
     .filter(Boolean)
@@ -203,7 +355,16 @@ function setMood(n: number) {
 <template>
   <ToolPage>
     <template #actions>
-      <label><input type="checkbox" :checked="showMemories" @change="preferences.save({id:'prefs',memories:!showMemories}).catch(report)"/> {{t('journalMemory')}}</label>
+      <label>
+        <input
+          type="checkbox"
+          :checked="showMemories"
+          @change="
+            preferences.save({ id: 'prefs', memories: !showMemories }).catch(report)
+          "
+        />
+        {{ t('journalMemory') }}
+      </label>
       <button @click="open(localDate())">{{ l('today') }}</button>
     </template>
     <div v-if="ready" class="columns diary-grid">
@@ -231,7 +392,7 @@ function setMood(n: number) {
               :key="d.toString()"
               :class="{
                 outside: d.month !== month.month,
-                marked: filtered.some(e=>e.id===d.toString()),
+                marked: filtered.some((e) => e.id === d.toString()),
                 picked: d.toString() === selected,
               }"
               @click="open(d.toString())"
@@ -241,15 +402,44 @@ function setMood(n: number) {
           </div>
         </div>
         <input type="search" v-model="search" :placeholder="l('search')" />
-        <details class="panel"><summary class="cursor-pointer">{{t('journalFilter')}}</summary>
-        <div class="stack">
-        <AppSelect v-model="filter" :options="[{value:'',label:t('journalTags')},...tags.map(value=>({value,label:value}))]"/>
-        <input type="date" v-model="from" :aria-label="t('kit.from')"/><input type="date" v-model="to" :aria-label="t('kit.to')"/>
-        <button @click="from=to=search=filter='';mood=-1">{{t('journalAll')}}</button>
-        <b>{{t('journalDays')}} · {{filtered.length}}</b>
-        <div class="line"><button v-for="(label,n) in [t('journalNoMood'),...moods]" :key="n" :aria-pressed="mood===n" @click="mood=mood===n?-1:n">{{label}} {{periodRows.filter(e=>e.mood===n).length}}</button></div>
-        </div></details>
-        <datalist id="diary-tags"><option v-for="k in tags" :key="k" :value="k"/></datalist>
+        <details class="panel">
+          <summary class="cursor-pointer">{{ t('journalFilter') }}</summary>
+          <div class="stack">
+            <AppSelect
+              v-model="filter"
+              :options="[
+                { value: '', label: t('journalTags') },
+                ...tags.map((value) => ({ value, label: value })),
+              ]"
+            />
+            <input type="date" v-model="from" :aria-label="t('sheet.from')" />
+            <input type="date" v-model="to" :aria-label="t('sheet.to')" />
+            <button
+              @click="
+                () => {
+                  from = to = search = filter = ''
+                  mood = -1
+                }
+              "
+            >
+              {{ t('journalAll') }}
+            </button>
+            <b>{{ t('journalDays') }} · {{ filtered.length }}</b>
+            <div class="line">
+              <button
+                v-for="(label, n) in [t('journalNoMood'), ...moods]"
+                :key="n"
+                :aria-pressed="mood === n"
+                @click="mood = mood === n ? -1 : n"
+              >
+                {{ label }} {{ periodRows.filter((e) => e.mood === n).length }}
+              </button>
+            </div>
+          </div>
+        </details>
+        <datalist id="diary-tags">
+          <option v-for="k in tags" :key="k" :value="k" />
+        </datalist>
         <div class="stack max-h-64 overflow-auto">
           <button v-for="row in filtered" :key="row.id" @click="open(row.id)">
             {{ row.id }} {{ moods[row.mood - 1] }} {{ row.title?.slice(0, 32) }}
@@ -281,10 +471,33 @@ function setMood(n: number) {
             {{ m }}
           </button>
         </div>
-        <div class="line"><input class="grow" v-model="entry.comment" :placeholder="t('journalNote')" @input="change()"/>
-        <input list="diary-tags" v-model="tag" :placeholder="t('journalTags')" @keydown.enter.prevent="addTag"/>
-        <button @click="addTag" :disabled="!tag.trim()">+</button>
-        <button v-for="(k,i) in entry.tags" :key="k" @click="entry.tags.splice(i,1);change()">#{{k}} ×</button></div>
+        <div class="line">
+          <input
+            class="grow"
+            v-model="entry.comment"
+            :placeholder="t('journalNote')"
+            @input="change()"
+          />
+          <input
+            list="diary-tags"
+            v-model="tag"
+            :placeholder="t('journalTags')"
+            @keydown.enter.prevent="addTag"
+          />
+          <button @click="addTag" :disabled="!tag.trim()">+</button>
+          <button
+            v-for="(k, i) in entry.tags"
+            :key="k"
+            @click="
+              () => {
+                entry.tags.splice(i, 1)
+                change()
+              }
+            "
+          >
+            #{{ k }} ×
+          </button>
+        </div>
         <input :placeholder="l('title')" v-model="entry.title" @input="change()" />
         <div
           data-quiet
@@ -300,16 +513,75 @@ function setMood(n: number) {
           />
         </div>
         <div class="panel">
-          <label>{{t('journalPicture')}} <input type="file" accept="image/png,image/jpeg,image/webp" multiple @change="upload"/></label><small>{{t('journalSize')}}</small>
-          <div class="fields"><div class="stack" v-for="(p,i) in entry.photos" :key="p.id">
-          <button class="bare" @click="show(p.id).catch(report)"><img class="h-36 w-full rounded-lg object-cover" :src="thumbnails[p.id]" :alt="p.caption"/></button>
-          <input v-model="p.caption" @input="change()" :placeholder="t('journalCaption')"/>
-          <div class="line"><button :disabled="!i" @click="movePhoto(i,-1)">←</button><button :disabled="i===entry.photos.length-1" @click="movePhoto(i,1)">→</button><button @click="entry.photos.splice(i,1);change()">{{l('remove')}}</button></div>
-          </div></div>
+          <label>
+            {{ t('journalPicture') }}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              @change="upload"
+            />
+          </label>
+          <small>{{ t('journalSize') }}</small>
+          <div class="fields">
+            <div class="stack" v-for="(p, i) in entry.photos" :key="p.id">
+              <button class="bare" @click="show(p.id).catch(report)">
+                <img
+                  class="h-36 w-full rounded-lg object-cover"
+                  :src="thumbnails[p.id]"
+                  :alt="p.caption"
+                />
+              </button>
+              <input
+                v-model="p.caption"
+                @input="change()"
+                :placeholder="t('journalCaption')"
+              />
+              <div class="line">
+                <button :disabled="!i" @click="movePhoto(i, -1)">←</button>
+                <button
+                  :disabled="i === entry.photos.length - 1"
+                  @click="movePhoto(i, 1)"
+                >
+                  →
+                </button>
+                <button
+                  @click="
+                    () => {
+                      entry.photos.splice(i, 1)
+                      change()
+                    }
+                  "
+                >
+                  {{ l('remove') }}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-        <section v-if="showMemories&&memories.length" class="panel"><h2>{{t('journalMemory')}}</h2>
-        <button class="line" v-for="r in memories" :key="r.id" @click="open(r.id)"><img v-if="r.photos?.length" :src="thumbnails[r.photos[0].id]" alt="" class="size-14 rounded object-cover"/>{{r.id}} · {{r.title}} {{r.body.slice(0,100)}}</button></section>
-        <dialog ref="viewer" class="m-auto max-h-[95vh] max-w-[95vw] rounded-xl bg-card text-foreground backdrop:bg-black/70" @click="viewer?.close()"><img :src="photo||undefined" alt="" class="max-h-[90vh] max-w-[93vw] object-contain"/></dialog>
+        <section v-if="showMemories && memories.length" class="panel">
+          <h2>{{ t('journalMemory') }}</h2>
+          <button class="line" v-for="r in memories" :key="r.id" @click="open(r.id)">
+            <img
+              v-if="r.photos?.length"
+              :src="thumbnails[r.photos[0].id]"
+              alt=""
+              class="size-14 rounded object-cover"
+            />
+            {{ r.id }} · {{ r.title }} {{ r.body.slice(0, 100) }}
+          </button>
+        </section>
+        <dialog
+          ref="viewer"
+          class="m-auto max-h-[95vh] max-w-[95vw] rounded-xl bg-card text-foreground backdrop:bg-black/70"
+          @click="viewer?.close()"
+        >
+          <img
+            :src="photo || undefined"
+            alt=""
+            class="max-h-[90vh] max-w-[93vw] object-contain"
+          />
+        </dialog>
       </div>
     </div>
   </ToolPage>

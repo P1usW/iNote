@@ -139,7 +139,9 @@ impl Store {
             // Recreate row order on import. Children follow their parents in TABLES.
             rows.reverse();
             for row in &mut rows {
-                if kind=="time_entries" && row["paused"]==true{row["paused"]=json!(false);}
+                if kind == "time_entries" && row["paused"] == true {
+                    row["paused"] = json!(false);
+                }
                 if kind == "time_entries" && row["end"].is_null() {
                     let start = row["start"]
                         .as_i64()
@@ -268,7 +270,21 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
-            if data.format < 3 && matches!(kind,"finance_accounts"|"finance_budgets"|"finance_schedules"|"diary_photos"|"diary_preferences"|"tracking_preferences"|"calendar_rules") && !data.records.contains_key(kind){continue;}
+            if data.format < 3
+                && matches!(
+                    kind,
+                    "finance_accounts"
+                        | "finance_budgets"
+                        | "finance_schedules"
+                        | "diary_photos"
+                        | "diary_preferences"
+                        | "tracking_preferences"
+                        | "calendar_rules"
+                )
+                && !data.records.contains_key(kind)
+            {
+                continue;
+            }
             if legacy
                 && matches!(kind, "world_clocks" | "recorder_preferences" | "recordings")
                 && !data.records.contains_key(kind)
@@ -311,7 +327,10 @@ impl Store {
                     .transpose()?
             ])?;
         }
-        self.db.execute("DELETE FROM mcp_actions WHERE profile=? AND status IN ('pending','draft')",[id])?;
+        self.db.execute(
+            "DELETE FROM mcp_actions WHERE profile=? AND status IN ('pending','draft')",
+            [id],
+        )?;
         // Never import grants or silently re-enable a grant whose folder reappeared.
         self.db
             .execute("UPDATE mcp_state SET enabled=0 WHERE profile=?", [id])?;

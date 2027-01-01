@@ -258,7 +258,7 @@ pub fn widget_action(
 
     if action == "hide" {
         refresh(&app);
-    } else if action == "open" || action=="task" {
+    } else if action == "open" || action == "task" {
         window_state::restore_main(&app);
     }
 

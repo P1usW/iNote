@@ -19,9 +19,9 @@ export function displayTime(ms: number, fine = false) {
 type Counter = ReturnType<typeof counter>
 type ClockMode = 'countdown' | 'watch'
 export type DesktopRow = Counter & {
-  mode:ClockMode|'recorder'|'tracking'
-  project?:string
-  task?:string
+  mode: ClockMode | 'recorder' | 'tracking'
+  project?: string
+  task?: string
   duration: number
   done: boolean
 }
@@ -32,10 +32,11 @@ export type ClockSnapshot = {
 }
 export type ClockAction = {
   revision: number
-  mode:ClockMode|'recorder'|'tracking'
-  project?:string
-  task?:string
-  action: 'task'|'open' | 'hide' | 'pause' | 'resume' | 'repeat' | 'reset' | 'expire' | 'stop'
+  mode: ClockMode | 'recorder' | 'tracking'
+  project?: string
+  task?: string
+  action:
+    'task' | 'open' | 'hide' | 'pause' | 'resume' | 'repeat' | 'reset' | 'expire' | 'stop'
 }
 
 export function desktopRows(
@@ -83,11 +84,12 @@ export function acceptsAction(snapshot: ClockSnapshot | null, command: ClockActi
     case 'open':
     case 'hide':
       return true
-    case 'task':return row.mode==='tracking'&&!!row.task
+    case 'task':
+      return row.mode === 'tracking' && !!row.task
     case 'stop':
-      return row.mode === 'recorder'||row.mode==='tracking'
+      return row.mode === 'recorder' || row.mode === 'tracking'
     case 'reset':
-      return row.mode !== 'recorder'&&row.mode!=='tracking'
+      return row.mode !== 'recorder' && row.mode !== 'tracking'
     case 'pause':
       return row.started !== null
     case 'resume':
