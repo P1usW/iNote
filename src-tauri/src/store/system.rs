@@ -15,6 +15,7 @@ pub(super) fn init(db: &Connection) -> Result<()> {
     CREATE TABLE IF NOT EXISTS file_operation(
         id INTEGER PRIMARY KEY CHECK(id=1), stage TEXT NOT NULL, moves TEXT NOT NULL, committed INTEGER NOT NULL);
     ")?;
+    media::init(db)?;
     search::init(db)
 }
 
@@ -93,7 +94,9 @@ impl Store {
         let dir = self.directory.join(&stage);
         let resolve = |relative: PathBuf| -> Result<PathBuf> {
             ensure!(
-                relative.starts_with("profiles") || relative.starts_with("trash"),
+                relative.starts_with("profiles")
+                    || relative.starts_with("trash")
+                    || relative.starts_with("media"),
                 "invalidPath"
             );
             let mut path = base.to_owned();
@@ -131,7 +134,7 @@ impl Store {
         Ok(())
     }
 
-    fn publish(
+    pub(super) fn publish(
         &self,
         stage: tempfile::TempDir,
         moves: Vec<(PathBuf, PathBuf)>,
@@ -171,7 +174,9 @@ impl Store {
             (root.clone(), stage.path().join("old")),
             (bin, stage.path().join("trash")),
         ];
-        if !profile {
+        if profile {
+            moves.push((self.media_parent(id)?, stage.path().join("media")));
+        } else {
             let empty = stage.path().join("empty");
             fs::create_dir(&empty)?;
             moves.push((empty, root));
@@ -211,7 +216,7 @@ impl Store {
     pub(super) fn save_local(&self, key: &str, data: Value) -> Result<Value> {
         let p = self.active_profile()?;
         ensure!(
-            matches!(key, "layout" | "preferences") && data.is_object(),
+            matches!(key, "layout" | "preferences" | "widgets") && data.is_object(),
             "invalidSettings"
         );
         if key == "preferences" {

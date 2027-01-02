@@ -4,6 +4,8 @@ import { active } from '@/features/profiles/session'
 import { report } from '@/ui/feedback'
 
 export type RecordKind =
+  | 'tournaments'
+  | 'widget_preferences'
   | 'finance_accounts'
   | 'finance_budgets'
   | 'finance_schedules'

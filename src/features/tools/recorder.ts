@@ -6,6 +6,7 @@ import { ask } from '@/ui/pageActions'
 import { i18n } from '@/i18n'
 import { base64 } from './devModel'
 import { counter, elapsed } from './clockModel'
+import { media } from './mediaApi'
 
 export type ClipInfo = {
   id: string
@@ -46,6 +47,15 @@ let recorder: MediaRecorder | undefined
 let stopped: Promise<void> | undefined
 let saving: Promise<void> | undefined
 let generation = 0
+
+export const studioTarget = ref<string>()
+type Destination = {
+  id: string
+  asset: string
+  append: (blob: Blob) => Promise<void>
+  complete: () => Promise<void>
+}
+let studioDraft: (Destination & { drain: () => Promise<void> }) | undefined
 
 function release() {
   generation++
@@ -90,6 +100,8 @@ export function useRecorder() {
         microphones.value = []
         recorder = undefined
         pendingClip.value = undefined
+        studioDraft = undefined
+        studioTarget.value = undefined
         Object.assign(voice, counter(), { recording: false, device: '', error: '' })
         Object.assign(recorderPrefs, defaults())
       }
@@ -147,7 +159,7 @@ function monitor(input: MediaStream) {
   }, 100)
 }
 
-export async function connectMicrophone(test = false) {
+export async function connectMicrophone(test = false, destination?: Destination) {
   if (voice.connecting || voice.recording || voice.saving || pendingClip.value) {
     return
   }
@@ -211,6 +223,24 @@ export async function connectMicrophone(test = false) {
         audioBitsPerSecond: 64000,
       })
       const chunks: Blob[] = []
+      let draining: Promise<void> | undefined
+
+      async function drain() {
+        if (!destination) {
+          return
+        }
+
+        draining ??= (async () => {
+          while (chunks.length) {
+            await destination.append(chunks[0])
+            chunks.shift()
+          }
+        })().finally(() => {
+          draining = undefined
+        })
+        await draining
+      }
+
       let bytes = 0
       const at = Date.now()
 
@@ -221,6 +251,20 @@ export async function connectMicrophone(test = false) {
 
         chunks.push(data)
         bytes += data.size
+
+        if (destination) {
+          if (!draining) {
+            drain().catch((e) => {
+              report(e)
+
+              if (current.state === 'recording') {
+                toggleRecording()
+              }
+            })
+          }
+
+          return
+        }
 
         // Leave room for Base64 and the last chunk in the 16 MiB record.
         if (bytes >= 11 * 1024 * 1024 && current.state !== 'inactive') {
@@ -255,10 +299,15 @@ export async function connectMicrophone(test = false) {
             if (bytes) {
               pendingClip.value = { info, audio: new Blob(chunks, { type: mime }) }
 
+              if (destination) {
+                studioDraft = { ...destination, drain }
+              }
+
               if (!saving) {
                 finishRecording().catch(report)
               }
             } else {
+              studioTarget.value = undefined
               voice.error = 'micInterrupted'
             }
           }
@@ -268,6 +317,7 @@ export async function connectMicrophone(test = false) {
       })
       current.start(1000)
       recorder = current
+      studioTarget.value = destination?.id
       Object.assign(voice, counter(), { started: at, recording: true })
     }
   } catch (error) {
@@ -324,6 +374,18 @@ async function persist() {
   }
 
   const { info, audio } = clip
+
+  if (studioDraft) {
+    await studioDraft.drain()
+    await studioDraft.complete()
+    studioDraft = undefined
+    studioTarget.value = undefined
+    pendingClip.value = undefined
+    voice.revision++
+
+    return
+  }
+
   let blob = audio
 
   if (info.mime === 'audio/webm') {
@@ -343,7 +405,44 @@ async function persist() {
   }
 }
 
+export async function recoverRecording(discard: boolean) {
+  const profile = active.value
+  const draft = studioDraft
+  const clip = pendingClip.value
+
+  if (!profile || !draft || !clip || voice.saving) {
+    return
+  }
+
+  const { id, asset } = draft
+
+  voice.saving = true
+
+  try {
+    if (discard) {
+      await media(profile, { op: 'discardRecording', id, asset })
+      studioDraft = undefined
+      pendingClip.value = undefined
+      studioTarget.value = undefined
+    } else {
+      await draft.drain()
+      await media(profile, {
+        op: 'saveRecording',
+        id,
+        asset,
+        ext: extension(clip.info.mime),
+      })
+    }
+  } finally {
+    voice.saving = false
+  }
+}
+
 export function finishRecording() {
+  if (voice.saving && !saving) {
+    return Promise.reject('busy')
+  }
+
   if (!saving) {
     voice.saving = true
     saving = persist().finally(() => {

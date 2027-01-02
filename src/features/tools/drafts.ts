@@ -17,6 +17,17 @@ export function registerDraft(
   })
 }
 
+const toolFlushes = new Set<() => Promise<void>>()
+
+export function registerToolFlush(flush: () => Promise<void>) {
+  toolFlushes.add(flush)
+  onBeforeUnmount(() => toolFlushes.delete(flush))
+}
+
 export async function flushDraft() {
+  for (const flush of toolFlushes) {
+    await flush()
+  }
+
   await save?.()
 }

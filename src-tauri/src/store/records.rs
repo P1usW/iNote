@@ -30,6 +30,8 @@ pub(super) const TABLES: &[(&str, Option<&str>)] = &[
     ("world_clocks", None),
     ("recorder_preferences", None),
     ("recordings", None),
+    ("tournaments", None),
+    ("widget_preferences", None),
     ("diary_photos", Some("diary_entries")),
     ("diary_preferences", None),
     ("tracking_preferences", None),
@@ -81,6 +83,72 @@ pub(super) fn validate(kind: &str, row: &Value) -> Result<()> {
 
     let valid = match kind {
         "calendar_rules" => return super::recurrence::validate(row),
+        "widget_preferences" => {
+            matches!(
+                text("id"),
+                "watch"
+                    | "countdown"
+                    | "tracking"
+                    | "recorder"
+                    | "worldClock"
+                    | "calendar"
+                    | "quick"
+            ) && ["inside", "desktop", "compact", "always", "locked", "top"]
+                .iter()
+                .all(|k| row[k].is_boolean())
+                && row["width"]
+                    .as_u64()
+                    .is_some_and(|n| (240..=600).contains(&n))
+                && row["opacity"]
+                    .as_u64()
+                    .is_some_and(|n| (25..=100).contains(&n))
+                && ["fg", "bg"].iter().all(|k| {
+                    row[k].as_str().is_some_and(|s| {
+                        s.is_empty()
+                            || (s.len() == 7
+                                && s.starts_with('#')
+                                && s[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+                    })
+                })
+                && row["zones"]
+                    .as_array()
+                    .is_some_and(|a| a.len() <= 100 && a.iter().all(Value::is_string))
+        }
+        "tournaments" => {
+            let mut ids = std::collections::HashSet::new();
+            // Vue number fields can be temporarily empty in an autosaved draft.
+            let numeric = |v: &Value| v.is_number() || v == "";
+            row["name"].is_string()
+                && matches!(text("format"), "cup" | "league" | "groups")
+                && ["groups", "qualify", "extra", "win", "draw", "loss"]
+                    .iter()
+                    .all(|k| numeric(&row[k]))
+                && row["teams"].as_array().is_some_and(|a| {
+                    a.len() <= 256
+                        && a.iter().all(|p| {
+                            p["id"].as_str().is_some_and(|id| {
+                                !id.is_empty() && !id.contains('_') && ids.insert(id)
+                            }) && p["name"].is_string()
+                                && p["members"].is_string()
+                                && numeric(&p["rating"])
+                        })
+                })
+                && row["scores"].as_object().is_some_and(|scores| {
+                    scores.values().all(|s| {
+                        s["a"].is_u64()
+                            && s["b"].is_u64()
+                            && s.get("winner").is_none_or(|winner| {
+                                winner.as_str().is_some_and(|id| ids.contains(id))
+                            })
+                    })
+                })
+                && row["ties"].as_array().is_some_and(|a| {
+                    a.len() == 4
+                        && ["seed", "direct", "scored", "difference"]
+                            .iter()
+                            .all(|k| a.iter().any(|v| v == k))
+                })
+        }
         "world_clocks" => {
             let mut zones = std::collections::HashSet::new();
             text("id") == "prefs"

@@ -165,8 +165,12 @@ pub fn track(path: PathBuf, autostart: bool) -> impl FnMut(&AppHandle, RunEvent)
             desktop_widget::shutdown(app);
             crate::system_windows::shutdown(app);
         }
-        RunEvent::WindowEvent { label, event, .. } if label == desktop_widget::LABEL => {
-            desktop_widget::handle_event(app, event);
+        RunEvent::WindowEvent { label, event, .. }
+            if label.starts_with(desktop_widget::LABEL)
+                || label == "audience"
+                || label.starts_with("pin-") =>
+        {
+            desktop_widget::handle_event(app, &label, event);
         }
         RunEvent::WindowEvent {
             label,

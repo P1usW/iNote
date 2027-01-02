@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
 mod autostart;
 mod desktop_widget;
 mod http;
+mod studio;
 mod sync;
 use inote_core::{files, store};
 mod system_windows;
@@ -78,8 +80,12 @@ async fn workspace(
         } else {
             profile
         };
+        let reset = matches!(request, Request::Logout | Request::DeleteProfile { .. });
         let result = locked.run(current.as_deref(), request, archive_path.as_deref())?;
         drop(locked);
+        if reset {
+            desktop_widget::clear(&app);
+        }
         if capture {
             use tauri::Emitter;
             let _ = app.emit_to("main", "inbox-changed", current);
@@ -133,6 +139,8 @@ async fn save_export(app: tauri::AppHandle, name: String, base64: String) -> Res
                 | "ogg"
                 | "m4a"
                 | "wav"
+                | "srt"
+                | "vtt"
         ) || !name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c))
@@ -260,6 +268,10 @@ fn main() -> anyhow::Result<()> {
             is_installed_macos_app,
             autostart::autostart,
             desktop_widget::sync_widget,
+            desktop_widget::auxiliary,
+            desktop_widget::aux_ready,
+            studio::studio,
+            studio::audio_chunk,
             desktop_widget::widget_ready,
             desktop_widget::widget_rendered,
             desktop_widget::widget_action,

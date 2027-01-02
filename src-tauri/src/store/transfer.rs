@@ -190,7 +190,7 @@ impl Store {
         items.sort_by(|a, b| a.path.cmp(&b.path));
         Ok((
             ProfileData {
-                format: 3,
+                format: 4,
                 inbox: Some(serde_json::from_value(self.inbox()?)?),
                 id: id.to_owned(),
                 login,
@@ -246,15 +246,24 @@ impl Store {
                 params![id, avatar],
             )?;
         }
-        // Snapshots from before the five new tools only carry the original layout.
-        let legacy = data.order.len() == 20
+        // Retain the user's ordering. write_layout also rejects duplicate IDs.
+        let legacy = data.format < 4
+            && data.order.len() == 20
             && data
                 .order
                 .iter()
                 .all(|id| personal::TOOLS[..20].contains(&id.as_str()));
-        if legacy {
+        if legacy
+            || (data.format < 4
+                && data.order.len() == 25
+                && data
+                    .order
+                    .iter()
+                    .all(|id| personal::TOOLS[..25].contains(&id.as_str())))
+        {
+            let count = data.order.len();
             data.order
-                .extend(personal::TOOLS[20..].iter().map(|s| s.to_string()));
+                .extend(personal::TOOLS[count..].iter().map(|s| s.to_string()));
         }
         self.write_layout(&data.order, &data.favorites)?;
         for event in data.events {
@@ -270,6 +279,12 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
+            if data.format < 4
+                && matches!(kind, "tournaments" | "widget_preferences")
+                && !data.records.contains_key(kind)
+            {
+                continue;
+            }
             if data.format < 3
                 && matches!(
                     kind,
@@ -348,7 +363,7 @@ impl Store {
     ) -> Result<()> {
         let _lock = self.lock()?;
         self.check_session(expected)?;
-        ensure!(matches!(data.format, 1..=3), "unsupportedFormat");
+        ensure!(matches!(data.format, 1..=4), "unsupportedFormat");
         let legacy = data.format == 1;
         let id = data.id.clone();
         let state = self.local_state(&id, repo)?;

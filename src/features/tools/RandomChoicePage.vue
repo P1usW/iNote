@@ -5,6 +5,21 @@ import { parseRows } from '@/features/editors/studio/tableModel'
 import { draw, participants, splitTeams } from './randomModel'
 import ToolPage from './ToolPage.vue'
 import { useKit } from './kit'
+import { incomingTeams } from './teamTransfer'
+import { active } from '../profiles/session'
+import { personalRoute } from '@/navigation'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+
+function transfer() {
+  incomingTeams.value = {
+    profile: active.value!,
+    groups: result.value.map((g) => [...g]),
+  }
+
+  return router.push({ ...personalRoute('tournaments'), query: { teams: '1' } })
+}
 
 const { l, copy } = useKit()
 const modes = ['wheel', 'drawList', 'integers', 'shuffleList', 'teams'] as const
@@ -288,6 +303,14 @@ function captain(i: number) {
         </div>
         <div class="line">
           <h2 class="grow">{{ l('result') }}</h2>
+          <button
+            v-if="mode === 'teams' && result.length"
+            :disabled="result.length > 256"
+            @click="transfer"
+          >
+            {{ l('tournaments') }}
+            <span v-if="result.length > 256">({{ result.length }} / 256)</span>
+          </button>
           <button :disabled="!output" @click="copy(output)">{{ l('copy') }}</button>
         </div>
         <div v-for="(group, i) in result" :key="i" aria-live="polite">

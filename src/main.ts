@@ -8,7 +8,17 @@ import './ui/motion.css'
 document.addEventListener('contextmenu', (event) => event.preventDefault(), true)
 
 async function start() {
-  if (isTauri() && getCurrentWindow().label === 'desktop-widget') {
+  const label = isTauri() ? getCurrentWindow().label : 'main'
+
+  if (label === 'audience' || label.startsWith('pin-')) {
+    const { default: Aux } = await import('./features/tools/AuxiliaryWindow.vue')
+
+    createApp(Aux).use(i18n).mount('#app')
+
+    return
+  }
+
+  if (label.startsWith('desktop-widget-')) {
     const { default: Widget } = await import('./features/tools/DesktopWidget.vue')
 
     createApp(Widget).use(i18n).mount('#app')

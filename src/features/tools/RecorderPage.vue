@@ -23,10 +23,13 @@ import {
   finishRecording,
   toggleRecording,
   pendingClip,
+  studioTarget,
   type Clip,
   type ClipInfo,
 } from './recorder'
 import ToolPage from './ToolPage.vue'
+import PendingStudioRecording from './PendingStudioRecording.vue'
+import { personalRoute } from '@/navigation'
 
 const { l, locale, download, confirmRemove } = useKit()
 const profile = active.value!
@@ -136,6 +139,7 @@ async function exportClip(clip: Clip) {
 
 <template>
   <ToolPage>
+    <PendingStudioRecording />
     <div class="panel">
       <div class="line">
         <AppSelect
@@ -185,6 +189,7 @@ async function exportClip(clip: Clip) {
             {{ l(voice.started === null ? 'resume' : 'pause') }}
           </button>
           <button
+            v-if="!studioTarget || !pendingClip"
             class="primary"
             :disabled="voice.saving"
             @click="finishRecording().catch(report)"
@@ -193,7 +198,7 @@ async function exportClip(clip: Clip) {
             {{ l(pendingClip ? 'save' : 'stopSave') }}
           </button>
           <button
-            v-if="pendingClip && !voice.saving"
+            v-if="pendingClip && !studioTarget && !voice.saving"
             @click="
               download('voice.' + extension(pendingClip.info.mime), pendingClip.audio)
             "
@@ -201,7 +206,7 @@ async function exportClip(clip: Clip) {
             {{ l('download') }}
           </button>
           <button
-            v-if="pendingClip && !voice.saving"
+            v-if="pendingClip && !studioTarget && !voice.saving"
             @click="
               confirmRemove(async () => {
                 pendingClip = undefined
@@ -213,7 +218,7 @@ async function exportClip(clip: Clip) {
         </template>
       </div>
       <p v-if="voice.error" role="alert" class="bad">{{ l(voice.error) }}</p>
-      <small>{{ l('micCap') }}</small>
+      <small>{{ studioTarget ? l('audioStudio') : l('micCap') }}</small>
       <div class="line">
         <label v-for="key in ['compact', 'desktop'] as const" :key="key">
           <input
@@ -249,6 +254,16 @@ async function exportClip(clip: Clip) {
         <audio class="w-full" :src="url" controls preload="metadata" />
         <div class="line">
           <button @click="rename(selected)">{{ l('rename') }}</button>
+          <button
+            @click="
+              $router.push({
+                ...personalRoute('audioStudio'),
+                query: { clip: selected.id },
+              })
+            "
+          >
+            {{ l('audioStudio') }}
+          </button>
           <button @click="exportClip(selected)">{{ l('download') }}</button>
           <button @click="remove(selected)">{{ l('remove') }}</button>
         </div>

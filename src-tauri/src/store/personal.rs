@@ -167,6 +167,10 @@ pub(super) const TOOLS: &[&str] = &[
     "recorder",
     "worldClock",
     "randomChoice",
+    "screenStudio",
+    "widgetCenter",
+    "audioStudio",
+    "tournaments",
 ];
 
 impl Store {

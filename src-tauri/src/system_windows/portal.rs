@@ -15,7 +15,7 @@ type Fields = HashMap<String, OwnedValue>;
 #[derive(Default)]
 pub(super) struct Portal(tokio::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>);
 
-pub(super) fn wayland() -> bool {
+pub(crate) fn wayland() -> bool {
     std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s == "wayland")
         || std::env::var_os("WAYLAND_DISPLAY").is_some()
 }
@@ -53,10 +53,31 @@ async fn response(
     Ok(result)
 }
 
-pub(super) async fn bind(app: AppHandle, key: String) -> Result<()> {
+pub(crate) async fn screenshot() -> Result<Vec<u8>> {
+    let bus = Connection::session().await?;
+    let proxy = Proxy::new(&bus, DESKTOP, PATH, "org.freedesktop.portal.Screenshot").await?;
+    let options = HashMap::from([
+        ("handle_token", Variant::from("capture")),
+        ("interactive", Variant::from(true)),
+    ]);
+    let mut result = response(&proxy, "Screenshot", "capture", &("", options)).await?;
+    let uri = String::try_from(
+        result
+            .remove("uri")
+            .ok_or_else(|| anyhow::anyhow!("captureDenied"))?,
+    )?;
+    let path = tauri::Url::parse(&uri)?
+        .to_file_path()
+        .map_err(|_| anyhow::anyhow!("invalidPath"))?;
+    let bytes = std::fs::read(path)?;
+    ensure!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    Ok(bytes)
+}
+
+pub(super) async fn bind(app: AppHandle, key: String, screen: String) -> Result<()> {
     let state = app.state::<Portal>();
     let mut task = state.0.lock().await;
-    if key.is_empty() {
+    if key.is_empty() && screen.is_empty() {
         if let Some(old) = task.take() {
             old.abort();
         }
@@ -75,21 +96,36 @@ pub(super) async fn bind(app: AppHandle, key: String) -> Result<()> {
             .remove("session_handle")
             .ok_or_else(|| anyhow::anyhow!("missing session"))?,
     )?)?;
-    let trigger = key
-        .replace("CommandOrControl", "CTRL")
-        .replace("Control", "CTRL")
-        .replace("Shift", "SHIFT")
-        .replace("Alt", "ALT")
-        .replace("Super", "LOGO")
-        .replace("Digit", "")
-        .replace("Key", "");
-    let shortcuts = vec![(
-        "quick",
-        HashMap::from([
-            ("description", Variant::from("iNote")),
-            ("preferred_trigger", Variant::from(trigger.as_str())),
-        ]),
-    )];
+    let trigger = |key: &str| {
+        key.replace("CommandOrControl", "CTRL")
+            .replace("Control", "CTRL")
+            .replace("Shift", "SHIFT")
+            .replace("Alt", "ALT")
+            .replace("Super", "LOGO")
+            .replace("Digit", "")
+            .replace("Key", "")
+    };
+    let keys = [("quick", trigger(&key)), ("screen", trigger(&screen))];
+    let shortcuts: Vec<_> = keys
+        .iter()
+        .filter(|(_, key)| !key.is_empty())
+        .map(|(name, trigger)| {
+            (
+                *name,
+                HashMap::from([
+                    (
+                        "description",
+                        Variant::from(if *name == "screen" {
+                            "iNote · Screenshot"
+                        } else {
+                            "iNote · Quick note"
+                        }),
+                    ),
+                    ("preferred_trigger", Variant::from(trigger.as_str())),
+                ]),
+            )
+        })
+        .collect();
     let options = HashMap::from([("handle_token", Variant::from("bind"))]);
     let result = response(
         &proxy,
@@ -119,6 +155,9 @@ pub(super) async fn bind(app: AppHandle, key: String) -> Result<()> {
             {
                 if id == session && name == "quick" {
                     let _ = app.emit_to("main", "quick-request", ());
+                }
+                if id == session && name == "screen" {
+                    let _ = app.emit_to("main", "screen-request", ());
                 }
             }
         }

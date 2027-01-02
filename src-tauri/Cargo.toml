@@ -16,6 +16,14 @@ resolver = "2"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+xcap = "0.11"
+arboard = "3"
+symphonia = { version = "0.6", features = ["all"] }
+symphonia-opus = "0.1.3"
+rusty_mp3 = "1"
+wsola = "0.2"
+hound = "3"
+uuid = {version = "1", features = ["v4"] }
 inote-core = { path = "core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-autostart = "2"

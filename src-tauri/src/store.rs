@@ -1,5 +1,6 @@
 pub mod agents;
 pub(crate) mod catalog;
+mod media;
 mod personal;
 mod records;
 mod recurrence;

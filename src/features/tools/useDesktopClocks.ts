@@ -1,10 +1,6 @@
-import {
-  activityName,
-  activeTask,
-  currentActivity,
-  trackPrefs,
-  controlActivity,
-} from './tracking'
+import { activeTask, controlActivity } from './tracking'
+import { eligible, row, enabled, dismissed } from './widgets'
+import { quickNote } from '../system/system'
 import { openTask } from './taskCatalog'
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -14,18 +10,13 @@ import { active, session } from '@/features/profiles/session'
 import { personalRoute } from '@/navigation'
 import { report } from '@/ui/feedback'
 import { playUiSound } from '@/ui/sounds'
-import { clocks, done, duration, prefs, reset, tick, toggle } from './clocks'
-import { voice, recorderPrefs, finishRecording, toggleRecording } from './recorder'
-import {
-  acceptsAction,
-  desktopRows,
-  type ClockAction,
-  type ClockSnapshot,
-} from './clockModel'
+import { reset, tick, toggle } from './clocks'
+import { finishRecording, toggleRecording } from './recorder'
+import { acceptsAction, type ClockAction, type ClockSnapshot } from './clockModel'
 
 export function useDesktopClocks() {
   if (!isTauri()) {
-    return
+    return async () => {}
   }
 
   const router = useRouter()
@@ -33,49 +24,28 @@ export function useDesktopClocks() {
   let unlisten: (() => void) | undefined
   // Only watch transitions. Both windows derive the display from the same timestamps.
   const snapshot = computed<ClockSnapshot | null>(() => {
-    const rows = active.value
-      ? desktopRows(clocks, prefs, duration.value, done.value)
-      : []
+    const rows = eligible.value.filter((m) => enabled(m, true)).map(row)
 
-    if (active.value && recorderPrefs.desktop && voice.recording && !voice.saving) {
-      rows.push({
-        mode: 'recorder',
-        started: voice.started,
-        elapsed: voice.elapsed,
-        duration: 0,
-        done: false,
-      })
-    }
-
-    const item = currentActivity.value
-
-    if (active.value && item && trackPrefs.value.desktop) {
-      rows.push({
-        mode: 'tracking',
-        started: item.end ? null : item.start,
-        elapsed: item.end ? item.end - item.start : 0,
-        duration: 0,
-        done: false,
-        project: activityName.value,
-        task: activeTask.value?.title,
-      })
-    }
-
-    if (!rows.length) {
+    if (!active.value || !rows.length) {
       return null
     }
 
     const { theme, language, uiAnimations } = session.value.settings
 
-    return { rows, revision: ++revision, appearance: { theme, language, uiAnimations } }
+    return {
+      profile: active.value,
+      rows,
+      revision: ++revision,
+      appearance: { theme, language, uiAnimations },
+    }
   })
 
   watch(snapshot, (value) => invoke('sync_widget', { snapshot: value }).catch(report), {
     immediate: true,
   })
 
-  async function handle(command: ClockAction) {
-    if (!acceptsAction(snapshot.value, command)) {
+  async function handle(command: ClockAction, inside = false) {
+    if (!inside && !acceptsAction(snapshot.value, command)) {
       return
     }
 
@@ -88,6 +58,28 @@ export function useDesktopClocks() {
     }
 
     playUiSound(action === 'hide' ? 'close' : 'button')
+
+    if (action === 'hide') {
+      dismissed.value.push(mode)
+
+      return
+    }
+
+    if (mode === 'quick') {
+      if (action === 'inbox') {
+        await router.push({ name: 'inbox', params: { profile: active.value! } })
+
+        return
+      }
+
+      return quickNote()
+    }
+
+    if (mode === 'worldClock' || mode === 'calendar') {
+      await router.push(personalRoute(mode))
+
+      return
+    }
 
     if (mode === 'tracking') {
       if (action === 'open') {
@@ -117,7 +109,7 @@ export function useDesktopClocks() {
       await router.push({ ...personalRoute('timer'), query: { mode } })
     } else if (action === 'reset') {
       reset(mode)
-    } else if (action !== 'hide') {
+    } else {
       await toggle(mode)
     }
   }
@@ -131,4 +123,7 @@ export function useDesktopClocks() {
     )
   })
   onUnmounted(() => unlisten?.())
+
+  return (mode: ClockAction['mode'], action: ClockAction['action']) =>
+    handle({ mode, action, revision }, true).catch(report)
 }

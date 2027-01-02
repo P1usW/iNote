@@ -17,7 +17,7 @@
     "test:landing": "node --test tests/landing.test.mjs",
     "test:folders": "node --test tests/folders.test.mjs tests/tabs.test.mjs",
     "test:calendar": "node --test tests/calendar.test.mjs",
-    "test:tools": "node --test tests/tools.test.mjs tests/studio.test.mjs tests/file-types.test.mjs tests/more-tools.test.mjs",
+    "test:tools": "node --test tests/tools.test.mjs tests/studio.test.mjs tests/file-types.test.mjs tests/more-tools.test.mjs tests/new-tools.test.mjs tests/new-tools-render.test.mjs",
     "test:sequence": "node --test tests/sequence.test.mjs",
     "test:markdown": "node --test tests/markdown.test.mjs",
     "release": "node scripts/release.mjs",

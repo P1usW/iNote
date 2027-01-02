@@ -6,6 +6,62 @@ fn copy(data: &Value) -> Result<ProfileData> {
 }
 
 #[test]
+fn v3_layout_and_local_studio_files_survive_import() -> Result<()> {
+    let dir = tempdir()?;
+    let mut store = Store::open(dir.path().to_owned())?;
+    let profile = login(&mut store, "A");
+    let id = Uuid::new_v4().to_string();
+    let row = json!({"id":id,"name":"private source"});
+    let (baseline, state) = store.export_profile(&profile, 1)?;
+    store.save_media(&profile, "screen", &row, true, Some(b"pixels"))?;
+    let path = store.media_root(&profile, &id, "screen")?;
+    assert_eq!(store.media_list(&profile, "screen")?, json!([row]));
+    assert!(store.media_root(&profile, "../bad", "screen").is_err());
+    assert!(store.media_list("other", "screen").is_err());
+    assert_eq!(
+        serde_json::to_value(store.export_profile(&profile, 1)?.0)?,
+        serde_json::to_value(&baseline)?
+    );
+    let mut old = serde_json::to_value(baseline)?;
+    old["format"] = json!(3);
+    let order = old["order"].as_array_mut().unwrap();
+    order.truncate(25);
+    order.reverse();
+    for key in ["tournaments", "widget_preferences"] {
+        old["records"].as_object_mut().unwrap().remove(key);
+    }
+    store.import_profile(
+        Some(&profile),
+        copy(&old)?,
+        None,
+        state.revision,
+        1,
+        "legacy",
+    )?;
+    let layout = store.tool_layout()?.0;
+    assert_eq!(json!(&layout[..25]), old["order"]);
+    assert_eq!(layout[25..], personal::TOOLS[25..]);
+    store.clear_files()?;
+    assert_eq!(fs::read(path.join("image.png"))?, b"pixels");
+    store.delete_media(&profile, &id, "screen")?;
+    assert!(!path.exists());
+    let asset = Uuid::new_v4().to_string();
+    let mut project = json!({"id":id,"assets":[{"asset":asset}],"clips":[]});
+    store.save_media(&profile, "audio", &project, true, None)?;
+    let raw = path.join(format!("{asset}.source"));
+    fs::write(&raw, b"recording")?;
+    assert!(store.discard_recording(&profile, &id, &asset).is_err());
+    assert!(raw.exists());
+    project["assets"] = json!([]);
+    store.save_media(&profile, "audio", &project, false, None)?;
+    store.discard_recording(&profile, &id, &asset)?;
+    assert!(!raw.exists());
+    store.remove_tree(&profile, true)?;
+    assert!(!path.exists());
+    Ok(())
+}
+
+#[test]
 fn v2_snapshot_keeps_original_balance_and_dated_transactions() -> Result<()> {
     let temp = tempdir()?;
     let mut source = Store::open(temp.path().join("source"))?;
@@ -210,6 +266,8 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
     source.save_record("finance_schedules",json!({"id":"salary","category":"other","date":"2026-03-01","account":"cash","cents":15000,"interval":"month","notes":"pay"}))?;
     source.save_record("diary_photos",json!({"id":"photo","parent":"2026-01-03","data":"data:image/png;base64,iVBORw0KGgo=","thumb":"data:image/jpeg;base64,/9j/"}))?;
     source.save_record("diary_preferences", json!({"id":"prefs","memories":true}))?;
+    source.save_record("tournaments",json!({"id":"test","name":"Cup","format":"cup","teams":[],"scores":{},"ties":["difference","scored","direct","seed"],"groups":2,"qualify":1,"extra":0,"win":3,"draw":1,"loss":0}))?;
+    source.save_record("widget_preferences",json!({"id":"quick","desktop":true,"inside":false,"top":true,"compact":false,"locked":false,"always":true,"opacity":90,"width":300,"fg":"","bg":"","zones":[]}))?;
     source.save_record(
         "tracking_preferences",
         json!({"id":"prefs","desktop":true,"inside":true}),
@@ -223,7 +281,7 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
     let (data, local) = source.export_profile(&id, 9)?;
     assert!(local.tracking);
     let json = serde_json::to_value(&data)?;
-    assert_eq!(json["format"], 3);
+    assert_eq!(json["format"], 4);
     assert_eq!(json["inbox"][0]["id"], note);
     assert_eq!(
         json["records"].as_object().unwrap().len(),
@@ -369,10 +427,17 @@ fn import_prior_tool_layout_and_events_without_reminders() -> Result<()> {
     )?;
     let (data, local) = store.export_profile(&id, 1)?;
     let mut snapshot = serde_json::to_value(data)?;
+    snapshot["format"] = json!(3);
     let order = snapshot["order"].as_array_mut().unwrap();
     order.truncate(20);
     order.reverse();
-    for name in ["world_clocks", "recordings", "recorder_preferences"] {
+    for name in [
+        "world_clocks",
+        "recordings",
+        "recorder_preferences",
+        "widget_preferences",
+        "tournaments",
+    ] {
         snapshot["records"].as_object_mut().unwrap().remove(name);
     }
     let event = snapshot["events"][0].as_object_mut().unwrap();

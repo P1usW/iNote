@@ -3,7 +3,7 @@ use tauri::{AppHandle, Emitter, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 use tauri_plugin_global_shortcut::{Shortcut, ShortcutState};
 
 #[cfg(target_os = "linux")]
-mod portal;
+pub(crate) mod portal;
 
 pub fn permitted(label: &str, request: &Request) -> bool {
     if label == "quick" {
@@ -27,7 +27,7 @@ pub fn permitted(label: &str, request: &Request) -> bool {
 }
 
 #[derive(Default)]
-struct Current(Mutex<Option<Shortcut>>);
+struct Current(Mutex<[Option<Shortcut>; 2]>);
 
 #[cfg(windows)]
 #[derive(Default)]
@@ -91,9 +91,13 @@ pub fn init(app: &tauri::App) {
         return;
     }
     let plugin = tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _, event| {
+        .with_handler(|app, key, event| {
             if event.state() == ShortcutState::Pressed {
-                let _ = app.emit_to("main", "quick-request", ());
+                if let Ok(keys) = app.state::<Current>().0.try_lock() {
+                    if let Some(i) = keys.iter().position(|k| k.as_ref() == Some(key)) {
+                        let _ = app.emit_to("main", ["quick-request", "screen-request"][i], ());
+                    }
+                }
             }
         })
         .build();
@@ -103,37 +107,64 @@ pub fn init(app: &tauri::App) {
 }
 
 #[tauri::command]
-pub async fn set_shortcut(app: AppHandle, key: String) -> Result<(), String> {
+pub async fn set_shortcut(
+    app: AppHandle,
+    key: String,
+    screen: Option<String>,
+) -> Result<(), String> {
+    let screen = screen.unwrap_or_default();
+    if !key.is_empty() && key == screen {
+        return Err("shortcutUnavailable".into());
+    }
     #[cfg(target_os = "linux")]
     if portal::wayland() {
-        return portal::bind(app, key)
+        return portal::bind(app, key, screen)
             .await
             .map_err(|_| "shortcutUnavailable".to_string());
     }
     tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<()> {
         let current = app.state::<Current>();
         let mut old = current.0.lock().map_err(|_| anyhow::anyhow!("storage"))?;
-        let next = if key.is_empty() {
-            None
-        } else {
-            Some(key.parse::<Shortcut>()?)
+        let parse = |s: String| {
+            if s.is_empty() {
+                Ok(None)
+            } else {
+                s.parse::<Shortcut>().map(Some)
+            }
         };
+        let next = [parse(key)?, parse(screen)?];
+        anyhow::ensure!(
+            next[0].is_none() || next[0] != next[1],
+            "shortcutUnavailable"
+        );
         if *old == next {
             return Ok(());
         }
         let manager = app
             .try_state::<tauri_plugin_global_shortcut::GlobalShortcut<tauri::Wry>>()
             .ok_or_else(|| anyhow::anyhow!("shortcutUnavailable"))?;
-        if let Some(new) = next {
-            manager.register(new)?;
-        }
-        if let Some(prev) = *old {
-            if let Err(err) = manager.unregister(prev) {
-                if let Some(new) = next {
-                    let _ = manager.unregister(new);
+        let mut added = Vec::new();
+        let mut removed = Vec::new();
+        for &new in next.iter().flatten().filter(|k| !old.contains(&Some(**k))) {
+            if let Err(e) = manager.register(new) {
+                for key in added {
+                    let _ = manager.unregister(key);
                 }
-                return Err(err.into());
+                return Err(e.into());
             }
+            added.push(new);
+        }
+        for &prev in old.iter().flatten().filter(|k| !next.contains(&Some(**k))) {
+            if let Err(e) = manager.unregister(prev) {
+                for key in removed {
+                    let _ = manager.register(key);
+                }
+                for key in added {
+                    let _ = manager.unregister(key);
+                }
+                return Err(e.into());
+            }
+            removed.push(prev);
         }
         *old = next;
         Ok(())

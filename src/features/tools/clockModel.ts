@@ -19,24 +19,37 @@ export function displayTime(ms: number, fine = false) {
 type Counter = ReturnType<typeof counter>
 type ClockMode = 'countdown' | 'watch'
 export type DesktopRow = Counter & {
-  mode: ClockMode | 'recorder' | 'tracking'
+  mode: import('./widgets').Mode
+  style?: import('./widgets').Style
+  lines?: string[]
+  pending?: boolean
   project?: string
   task?: string
   duration: number
   done: boolean
 }
 export type ClockSnapshot = {
+  profile: string
   revision: number
   rows: DesktopRow[]
   appearance: { theme: 'light' | 'dark'; language: 'ru' | 'en'; uiAnimations: boolean }
 }
 export type ClockAction = {
   revision: number
-  mode: ClockMode | 'recorder' | 'tracking'
+  mode: DesktopRow['mode']
   project?: string
   task?: string
   action:
-    'task' | 'open' | 'hide' | 'pause' | 'resume' | 'repeat' | 'reset' | 'expire' | 'stop'
+    | 'task'
+    | 'open'
+    | 'inbox'
+    | 'hide'
+    | 'pause'
+    | 'resume'
+    | 'repeat'
+    | 'reset'
+    | 'expire'
+    | 'stop'
 }
 
 export function desktopRows(
@@ -78,6 +91,14 @@ export function acceptsAction(snapshot: ClockSnapshot | null, command: ClockActi
 
   if (!row) {
     return false
+  }
+
+  if (['worldClock', 'calendar', 'quick'].includes(row.mode)) {
+    return (
+      command.action === 'open' ||
+      command.action === 'hide' ||
+      (row.mode === 'quick' && command.action === 'inbox')
+    )
   }
 
   switch (command.action) {

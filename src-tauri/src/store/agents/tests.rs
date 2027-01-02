@@ -83,6 +83,8 @@ fn all_personal_kinds_and_filtered_aggregates() -> Result<()> {
         if matches!(
             kind,
             "world_clocks"
+                | "tournaments"
+                | "widget_preferences"
                 | "recorder_preferences"
                 | "recordings"
                 | "finance_accounts"

@@ -25,6 +25,10 @@ import {
   Mic,
   Globe2,
   Dices,
+  ScanLine,
+  LayoutDashboard,
+  AudioLines,
+  Trophy,
 } from '@lucide/vue'
 import type { ToolId } from '@/api'
 import { session } from '@/features/profiles/session'
@@ -230,6 +234,38 @@ export const tools = [
     icon: Dices,
     keywords: 'случайный выбор random команды teams жеребьёвка колесо',
     page: () => import('./RandomChoicePage.vue'),
+  },
+  {
+    id: 'screenStudio' satisfies ToolId,
+    category: 'general',
+    label: 'kit.screenStudio',
+    icon: ScanLine,
+    keywords: 'скриншот захват screenshot capture',
+    page: () => import('./ScreenStudioPage.vue'),
+  },
+  {
+    id: 'widgetCenter' satisfies ToolId,
+    category: 'general',
+    label: 'kit.widgetCenter',
+    icon: LayoutDashboard,
+    keywords: 'виджеты панели desktop widgets',
+    page: () => import('./WidgetCenterPage.vue'),
+  },
+  {
+    id: 'audioStudio' satisfies ToolId,
+    category: 'general',
+    label: 'kit.audioStudio',
+    icon: AudioLines,
+    keywords: 'звук монтаж субтитры audio subtitles',
+    page: () => import('./AudioStudioPage.vue'),
+  },
+  {
+    id: 'tournaments' satisfies ToolId,
+    category: 'general',
+    label: 'kit.tournaments',
+    icon: Trophy,
+    keywords: 'турнир жеребьёвка сетка tournament bracket',
+    page: () => import('./TournamentsPage.vue'),
   },
 ] as const
 

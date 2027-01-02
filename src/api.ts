@@ -12,6 +12,10 @@ export type ToolId =
   | 'recorder'
   | 'worldClock'
   | 'randomChoice'
+  | 'screenStudio'
+  | 'widgetCenter'
+  | 'audioStudio'
+  | 'tournaments'
   | 'converter'
   | 'timer'
   | 'password'
@@ -261,8 +265,8 @@ export interface Preferences {
 }
 
 type SystemRequests = {
-  localState: [{ key: 'preferences' | 'layout' }, unknown]
-  saveLocal: [{ key: 'preferences' | 'layout'; data: unknown }, null]
+  localState: [{ key: 'preferences' | 'layout' | 'widgets' }, unknown]
+  saveLocal: [{ key: 'preferences' | 'layout' | 'widgets'; data: unknown }, null]
   inbox: [object, InboxNote[]]
   capture: [{ id: string; text: string }, null]
   quickContext: [object, { profile: string; settings: Settings }]
