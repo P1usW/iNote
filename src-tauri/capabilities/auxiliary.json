@@ -1,0 +1,11 @@
+{
+  "identifier": "auxiliary",
+  "description": "Read-only audience and pinned images",
+  "windows": ["audience", "pin-*"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-aux-ready",
+    "core:window:allow-close"
+  ]
+}

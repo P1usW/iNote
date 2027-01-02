@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useEventListener, useIntervalFn } from '@vueuse/core'
@@ -21,6 +21,8 @@ const changed = ref(false)
 const dirty = ref(false)
 const loading = ref(false)
 const compare = ref(false)
+const ConflictDiff = defineAsyncComponent(() => import('../tools/ConflictDiff.vue'))
+const localEntry = ref('')
 const savedEntry = ref('')
 const personal = computed(() =>
   [
@@ -145,14 +147,28 @@ async function inspect() {
   }
 
   try {
-    const entries = await api<{ id: string; body: string; title: string; mood: number }>(
-      active.value,
-      { op: 'listRecords', kind: 'diary_entries' },
-    )
+    const entries = await api<{
+      id: string
+      body: string
+      title: string
+      mood: number
+      comment?: string
+      tags?: string[]
+      photos?: { caption: string }[]
+    }>(active.value, { op: 'listRecords', kind: 'diary_entries' })
     const latest = entries.find((e) => e.id === draft.id)
 
+    localEntry.value = draft.text
+
     savedEntry.value = latest
-      ? [latest.title, ['', '😞', '🙁', '😐', '🙂', '😄'][latest.mood], latest.body]
+      ? [
+          latest.title,
+          ['', '😞', '🙁', '😐', '🙂', '😄'][latest.mood],
+          latest.comment,
+          latest.tags?.map((k) => '#' + k).join(' '),
+          ...(latest.photos ?? []).map((p) => p.caption),
+          latest.body,
+        ]
           .filter(Boolean)
           .join('\n\n')
       : t('errors.missingFile')
@@ -195,7 +211,13 @@ async function saveCopy() {
   >
     <span>{{ t('mcp.changes') }}</span>
     <template v-if="route.name === 'diary'">
-      <Button size="sm" variant="outline" @click="inspect">{{ t('mcp.compare') }}</Button>
+      <Button
+        size="sm"
+        variant="outline"
+        @click="compare ? (compare = false) : inspect()"
+      >
+        {{ t(compare ? 'kit.hide' : 'mcp.compare') }}
+      </Button>
       <Button size="sm" variant="outline" @click="saveCopy">
         {{
           folders.length
@@ -207,7 +229,7 @@ async function saveCopy() {
     <Button size="sm" variant="outline" :disabled="loading" @click="sync(true)">
       {{ t('mcp.reload') }}
     </Button>
-    <textarea v-if="compare" readonly :value="savedEntry" :aria-label="t('mcp.theirs')" />
+    <ConflictDiff v-if="compare" :mine="localEntry" :theirs="savedEntry" />
   </div>
 </template>
 
@@ -224,10 +246,5 @@ async function saveCopy() {
 .incoming span {
   flex: 1;
   min-width: 180px;
-}
-.incoming textarea {
-  width: 100%;
-  height: 100px;
-  user-select: text;
 }
 </style>

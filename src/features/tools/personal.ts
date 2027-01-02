@@ -16,6 +16,8 @@ export type Widget = (typeof widgets)[number]
 export const initialPrefs = () => ({
   id: 'prefs',
   auto: true,
+  blocks: undefined as import('./dashboard').Block[] | undefined,
+  allBoards: false,
   order: [...widgets],
   enabled: widgets.slice(0, 5),
 })

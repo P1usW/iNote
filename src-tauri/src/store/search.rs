@@ -268,7 +268,29 @@ impl Store {
                     uid.into()
                 };
                 path = date.clone();
-                rows.push((kind, field("title").into(), field("body").into(), None));
+                let mut body = field("body").to_owned();
+                if kind == "diary" {
+                    for v in std::iter::once(field("comment"))
+                        .chain(
+                            row["tags"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(Value::as_str),
+                        )
+                        .chain(
+                            row["photos"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|p| p["caption"].as_str()),
+                        )
+                    {
+                        body.push('\n');
+                        body.push_str(v);
+                    }
+                }
+                rows.push((kind, field("title").into(), body, None));
             }
         }
         for (src, title, body, card) in rows {
@@ -335,6 +357,23 @@ impl Store {
         let mut rows = stmt.query(if short { &args[..4] } else { args })?;
         let mut result = vec![];
         let needle = q.to_lowercase();
+        if (source.is_empty() || source == "calendar")
+            && folder.is_empty()
+            && extension.is_empty()
+            && self.local_state_value("preferences")?["calendar"] != false
+        {
+            for row in self.series_index(false)?.as_array().unwrap() {
+                if format!("{} {}", row["title"], row["description"])
+                    .to_lowercase()
+                    .contains(&needle)
+                {
+                    result.push(json!({"source":"calendar","uid":row["id"],"date":row["start"],"title":row["title"],"snippet":row["description"],"path":row["start"],"folder":"","extension":""}));
+                    if result.len() == 100 {
+                        return Ok(json!(result));
+                    }
+                }
+            }
+        }
         while let Some(r) = rows.next()? {
             let mut title = r.get::<_, String>(4)?;
             let mut path = r.get::<_, String>(5)?;

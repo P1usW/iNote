@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { reminderRevision } from './reminders'
 import { useRetained } from '@/ui/useRetained'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { personalRoute } from '@/navigation'
 import { birthdays, type Contact } from '../lifeModel'
@@ -23,6 +24,8 @@ import {
 import CalendarMonth from './CalendarMonth.vue'
 import CalendarWeek from './CalendarWeek.vue'
 import EventDialog from './EventDialog.vue'
+import { notificationsOff, notificationPermission } from './reminders'
+import { stamp } from '../activityModel'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -33,8 +36,10 @@ const anchor = shallowRef(localToday())
 const route = useRoute()
 const target = ref('')
 
+onMounted(() => notificationPermission())
+
 watch(
-  () => [route.query.date, route.query.event],
+  () => [route.query.date, route.query.event, route.query.reminder],
   ([date, id]) => {
     if (typeof date === 'string' && typeof id === 'string') {
       try {
@@ -53,7 +58,49 @@ const events = shallowRef<CalendarEvent[]>([])
 const draft = shallowRef<(EventInput & { id?: string }) | null>(null)
 const { shown: displayEvent, release } = useRetained(draft)
 
+watch(
+  () => route.query.createAt,
+  (at) => {
+    if (
+      typeof at === 'string' &&
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at) &&
+      Number.isFinite(Date.parse(at))
+    ) {
+      const date = at.slice(0, 10)
+
+      anchor.value = parseDate(date)
+      draft.value = {
+        ...newEvent(date),
+        start: at,
+        end: stamp(Date.parse(at) + 3600000).slice(0, 16),
+      }
+    }
+  },
+  { immediate: true },
+)
+
 const revision = ref(0)
+const exceptions = ref<CalendarEvent[]>()
+
+async function showExceptions() {
+  if (!active.value) {
+    return
+  }
+
+  exceptions.value = await api(active.value, { op: 'calendarExceptions' })
+}
+
+async function restore(id: string) {
+  if (!active.value) {
+    return
+  }
+
+  await api(active.value, { op: 'changeOccurrence', id, scope: 'restore' })
+  reminderRevision.value++
+  refresh()
+  await showExceptions()
+}
+
 const failed = ref(false)
 const loading = ref(false)
 const heading = computed(() => {
@@ -197,7 +244,39 @@ function refresh(start?: string) {
         <Plus />
         {{ t('calendar.event') }}
       </Button>
+      <Button
+        variant="outline"
+        @click="exceptions ? (exceptions = undefined) : showExceptions().catch(report)"
+      >
+        {{ t('recExceptions') }}
+      </Button>
     </header>
+    <div
+      v-if="exceptions"
+      class="mx-5 max-h-40 overflow-auto rounded-lg border p-3 text-sm"
+    >
+      <span v-if="!exceptions.length">—</span>
+      <div
+        v-for="e in exceptions"
+        :key="e.id"
+        class="flex items-center justify-between gap-3"
+      >
+        <span>
+          {{ e.original }} · {{ e.title }} →
+          {{ e.cancelled ? '×' : e.start.replace('T', ' ') }}
+        </span>
+        <Button size="sm" variant="ghost" @click="restore(e.id).catch(report)">
+          {{ t('recRestore') }}
+        </Button>
+      </div>
+    </div>
+    <button
+      v-if="notificationsOff"
+      class="mx-5 text-left text-sm text-muted-foreground"
+      @click="notificationPermission(true)"
+    >
+      {{ t('kit.noNotifications') }}
+    </button>
     <div class="calendar-toolbar">
       <div class="period">
         <Button
@@ -247,6 +326,7 @@ function refresh(start?: string) {
     <CalendarWeek v-else :days="days" @create="create" @edit="edit" />
     <EventDialog
       v-if="displayEvent && active"
+      :key="displayEvent.id"
       :open="!!draft"
       @closed="release"
       :event="displayEvent"

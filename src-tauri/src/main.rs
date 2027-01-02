@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
 mod autostart;
 mod desktop_widget;
 mod http;
+mod studio;
 mod sync;
 use inote_core::{files, store};
 mod system_windows;
@@ -15,6 +17,23 @@ use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 type Shared = Arc<Mutex<Store>>;
+
+// The notification plugin reports Granted unconditionally on desktop.
+#[tauri::command]
+fn notifications_enabled(_app: tauri::AppHandle) -> bool {
+    #[cfg(windows)]
+    {
+        use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager};
+        let id = windows::core::HSTRING::from(&_app.config().identifier);
+        ToastNotificationManager::CreateToastNotifierWithId(&id)
+            .and_then(|notifier| notifier.Setting())
+            .is_ok_and(|setting| setting == NotificationSetting::Enabled)
+    }
+    #[cfg(not(windows))]
+    {
+        true
+    }
+}
 
 #[tauri::command]
 async fn workspace(
@@ -61,8 +80,12 @@ async fn workspace(
         } else {
             profile
         };
+        let reset = matches!(request, Request::Logout | Request::DeleteProfile { .. });
         let result = locked.run(current.as_deref(), request, archive_path.as_deref())?;
         drop(locked);
+        if reset {
+            desktop_widget::clear(&app);
+        }
         if capture {
             use tauri::Emitter;
             let _ = app.emit_to("main", "inbox-changed", current);
@@ -100,10 +123,27 @@ async fn save_export(app: tauri::AppHandle, name: String, base64: String) -> Res
 
     tauri::async_runtime::spawn_blocking(move || {
         let (_, ext) = name.rsplit_once('.').ok_or("invalidPath")?;
-        if !matches!(ext, "png" | "svg" | "json" | "csv" | "pdf" | "md" | "sql")
-            || !name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c))
+        if !matches!(
+            ext,
+            "png"
+                | "svg"
+                | "json"
+                | "csv"
+                | "pdf"
+                | "md"
+                | "sql"
+                | "yaml"
+                | "xml"
+                | "toml"
+                | "webm"
+                | "ogg"
+                | "m4a"
+                | "wav"
+                | "srt"
+                | "vtt"
+        ) || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c))
         {
             return Err("invalidPath".to_string());
         }
@@ -206,6 +246,7 @@ fn main() -> anyhow::Result<()> {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init());
 
     let app = if !cfg!(target_os = "macos") || is_installed_macos_app() {
@@ -222,10 +263,15 @@ fn main() -> anyhow::Result<()> {
             system_windows::set_shortcut,
             sync::github_sync,
             save_export,
+            notifications_enabled,
             open_link,
             is_installed_macos_app,
             autostart::autostart,
             desktop_widget::sync_widget,
+            desktop_widget::auxiliary,
+            desktop_widget::aux_ready,
+            studio::studio,
+            studio::audio_chunk,
             desktop_widget::widget_ready,
             desktop_widget::widget_rendered,
             desktop_widget::widget_action,

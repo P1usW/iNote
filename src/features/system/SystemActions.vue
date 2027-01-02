@@ -3,6 +3,8 @@ import { onMounted, watch, onBeforeUnmount } from 'vue'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { isTauri } from '@tauri-apps/api/core'
 import { useRouter } from 'vue-router'
+import { personalRoute } from '@/navigation'
+import { nativeWindow } from '../workspace/tabs'
 import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { system, type Preferences } from '@/api'
 import { active, externalGeneration, session } from '../profiles/session'
@@ -22,6 +24,7 @@ import {
   quickNote,
   shortcut,
   registerKey,
+  shortcutError,
   index,
   preferences,
   initialPreferences,
@@ -56,7 +59,19 @@ onMounted(async () => {
       }
     }),
   )
+  stops.push(
+    await listen('screen-request', async () => {
+      if (active.value) {
+        await nativeWindow('main', 'focus')
+        await router.push(personalRoute('screenStudio'))
+      }
+    }),
+  )
   await registerKey(shortcut.value)
+
+  if (shortcutError.value) {
+    await registerKey(shortcut.value, '')
+  }
 })
 onBeforeUnmount(() => stops.forEach((stop) => stop()))
 

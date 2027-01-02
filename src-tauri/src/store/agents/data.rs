@@ -2,7 +2,7 @@ use super::tools::{page, string};
 use super::*;
 use Action::*;
 
-fn area(kind: &str) -> &'static str {
+pub(super) fn area(kind: &str) -> &'static str {
     match kind {
         "diary_entries" => "diary",
         "finance_transactions" | "finance_settings" | "finance_categories" => "finance",
@@ -31,7 +31,7 @@ fn template(kind: &str) -> Result<Value> {
         "contacts" => {
             json!({"name":"","surname":"","phone":"","email":"","company":"","job":"","birthday":"","address":"","notes":""})
         }
-        "diary_entries" => json!({"title":"","mood":0,"body":""}),
+        "diary_entries" => json!({"title":"","mood":0,"body":"","comment":"","tags":[]}),
         "time_projects" => json!({"name":"","color":"#3f756b","archived":false}),
         "time_entries" | "active_time" => json!({"parent":"","start":0,"end":null,"notes":""}),
         "library_items" => {
@@ -75,7 +75,8 @@ impl Access {
             .map(|(k, _)| *k)
             .chain(["active_time"])
             .filter(|k| {
-                self.section(area(k)).allows(act)
+                !area(k).is_empty()
+                    && self.section(area(k)).allows(act)
                     && (*k != "active_time" || act == Read)
                     && (act != Add || singleton(k).is_none())
             })
@@ -117,7 +118,26 @@ fn safe_records(kind: &str, mut rows: Value) -> Value {
     let Some(items) = rows.as_array_mut() else {
         return rows;
     };
-    if kind == "http_requests" {
+    if kind == "today_preferences" {
+        for row in items {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("blocks");
+                obj.remove("allBoards");
+            }
+        }
+    } else if matches!(kind, "time_entries" | "active_time") {
+        for row in items {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("task");
+            }
+        }
+    } else if kind == "diary_entries" {
+        for row in items {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("photos");
+            }
+        }
+    } else if kind == "http_requests" {
         items.retain(crate::http_template::valid_template);
     } else if kind == "http_variables" {
         for row in items {
@@ -130,6 +150,23 @@ fn safe_records(kind: &str, mut rows: Value) -> Value {
 }
 
 impl Session {
+    // Keep the single-event MCP contract independent of reminder delivery state.
+    fn calendar_rows(&self, start: &str, end: &str) -> Result<Vec<Value>> {
+        let Value::Array(mut rows) = self.store.list_events(start, end)? else {
+            bail!("invalidEvent");
+        };
+        for event in &mut rows {
+            if let Some(fields) = event.as_object_mut() {
+                fields.remove("reminders");
+                fields.remove("series");
+                for key in ["original", "exception", "recurrence", "hasExceptions"] {
+                    fields.remove(key);
+                }
+            }
+        }
+        Ok(rows)
+    }
+
     pub(super) fn search_data(&self, a: &Access, q: &str) -> Result<Vec<Value>> {
         let mut hits = vec![];
         for kind in a.kinds(Read).into_iter().filter(|k| *k != "active_time") {
@@ -143,12 +180,17 @@ impl Session {
             }
         }
         if a.section("calendar").allows(Read) {
-            for event in self
-                .store
-                .list_events("0001-01-01T00:00", "9999-12-31T23:59")?
-                .as_array()
+            let mut list = self.store.event_rows("", &[])?;
+            list.as_array_mut()
                 .unwrap()
-            {
+                .extend(self.store.series_index(false)?.as_array().unwrap().clone());
+            for mut event in list.as_array().unwrap().iter().cloned() {
+                event.as_object_mut().unwrap().retain(|k, _| {
+                    matches!(
+                        k.as_str(),
+                        "id" | "start" | "end" | "allDay" | "color" | "description" | "title"
+                    )
+                });
                 if event.to_string().to_lowercase().contains(q) {
                     hits.push(json!({"kind":"calendar","event":event}));
                 }
@@ -272,8 +314,7 @@ impl Session {
             "list_calendar_events" => {
                 let start = string(v, "start")?;
                 let end = string(v, "end")?;
-                let events = self.store.list_events(start, end)?;
-                let mut rows = events.as_array().unwrap().clone();
+                let mut rows = self.calendar_rows(start, end)?;
                 if a.section("contacts").allows(Read) {
                     let first: i32 = start[..4].parse()?;
                     let last: i32 = end[..4].parse()?;
@@ -309,6 +350,15 @@ impl Session {
                 Ok(page(v, rows))
             }
             "create_calendar_event" | "update_calendar_event" => {
+                ensure!(
+                    value.get("applyToSeries").is_none()
+                        && value.get("scope").is_none()
+                        && value.get("recurrence").is_none()
+                        && value.get("reminders").is_none()
+                        && value.get("occurrences").is_none()
+                        && value.get("series").is_none_or(Value::is_null),
+                    "invalidToolData"
+                );
                 let result = self.store.save_event(
                     (act == Edit).then(|| id.into()),
                     serde_json::from_value(value.clone())?,

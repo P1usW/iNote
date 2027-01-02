@@ -2,7 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { parseDate } from '@internationalized/date'
 import { useI18n } from 'vue-i18n'
-import { Bell, Check, Palette, Trash2 } from '@lucide/vue'
+import { Check, Palette, Trash2 } from '@lucide/vue'
+import RepeatFields from './RepeatFields.vue'
+import AppSelect from '@/components/ui/select/AppSelect.vue'
+import ReminderFields from './ReminderFields.vue'
+import { reminderRevision } from './reminders'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -21,6 +25,11 @@ const props = defineProps<{
 const emit = defineEmits<{ closed: []; close: []; saved: [start?: string] }>()
 const { t } = useI18n()
 const { event } = props
+const rules = ref((event.reminders ?? []).map((r) => ({ ...r })))
+const recurrence = ref(event.recurrence)
+const validRule = ref(true)
+const scope = ref('one')
+const entire = ref(false)
 const title = ref(event.title)
 const description = ref(event.description)
 const startDate = ref(event.start.slice(0, 10))
@@ -84,6 +93,10 @@ function save() {
     description: description.value,
     color: color.value,
     allDay: allDay.value,
+    reminders: rules.value,
+    applyToSeries: scope.value === 'one' && entire.value,
+    recurrence: recurrence.value,
+    scope: scope.value,
   }
 
   return run(async () => {
@@ -98,6 +111,7 @@ function save() {
       )
     }
 
+    reminderRevision.value++
     emit('saved', input.start)
   })
 }
@@ -107,7 +121,13 @@ function remove() {
 
   if (id) {
     return run(async () => {
-      await api(props.profile, { op: 'deleteCalendarEvent', id })
+      if (event.original || scope.value !== 'one') {
+        await api(props.profile, { op: 'changeOccurrence', id, scope: scope.value })
+      } else {
+        await api(props.profile, { op: 'deleteCalendarEvent', id })
+      }
+
+      reminderRevision.value++
       emit('saved')
     })
   }
@@ -200,16 +220,39 @@ function remove() {
               <input v-model="color" type="color" :aria-label="t('customColor')" />
             </label>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            class="justify-self-start"
-            disabled
-          >
-            <Bell />
-            {{ t('calendar.reminder') }}
-          </Button>
+          <template v-if="event.series">
+            <label>{{ t('recScope') }}</label>
+            <AppSelect
+              v-model="scope"
+              :options="
+                ['One', 'Future', 'All'].map((k) => ({
+                  value: k.toLowerCase(),
+                  label: t('rec' + k),
+                }))
+              "
+            />
+            <p
+              v-if="scope !== 'one' && event.hasExceptions"
+              class="text-sm text-destructive"
+            >
+              {{ t('recWarn') }}
+            </p>
+          </template>
+          <RepeatFields
+            v-if="!event.series || (event.original && scope !== 'one')"
+            :existing="!!event.original"
+            v-model="recurrence"
+            v-model:valid="validRule"
+            :profile="profile"
+            :start="range?.start ?? ''"
+          />
+          <ReminderFields
+            v-model="rules"
+            v-model:entire="entire"
+            :series="event.original || scope !== 'one' ? null : event.series"
+            :start="range?.start ?? ''"
+            :all-day="allDay"
+          />
         </template>
         <p v-if="error" role="alert" class="form-error">{{ errorText }}</p>
         <div class="actions border-t pt-4">
@@ -247,7 +290,12 @@ function remove() {
             v-else
             type="submit"
             data-sound="confirm"
-            :disabled="busy || !title.trim() || !range"
+            :disabled="
+              busy ||
+              !title.trim() ||
+              !range ||
+              (!validRule && (!event.original || scope !== 'one'))
+            "
           >
             {{ t('apply') }}
           </Button>

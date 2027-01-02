@@ -6,6 +6,94 @@ fn copy(data: &Value) -> Result<ProfileData> {
 }
 
 #[test]
+fn v3_layout_and_local_studio_files_survive_import() -> Result<()> {
+    let dir = tempdir()?;
+    let mut store = Store::open(dir.path().to_owned())?;
+    let profile = login(&mut store, "A");
+    let id = Uuid::new_v4().to_string();
+    let row = json!({"id":id,"name":"private source"});
+    let (baseline, state) = store.export_profile(&profile, 1)?;
+    store.save_media(&profile, "screen", &row, true, Some(b"pixels"))?;
+    let path = store.media_root(&profile, &id, "screen")?;
+    assert_eq!(store.media_list(&profile, "screen")?, json!([row]));
+    assert!(store.media_root(&profile, "../bad", "screen").is_err());
+    assert!(store.media_list("other", "screen").is_err());
+    assert_eq!(
+        serde_json::to_value(store.export_profile(&profile, 1)?.0)?,
+        serde_json::to_value(&baseline)?
+    );
+    let mut old = serde_json::to_value(baseline)?;
+    old["format"] = json!(3);
+    let order = old["order"].as_array_mut().unwrap();
+    order.truncate(25);
+    order.reverse();
+    for key in ["tournaments", "widget_preferences"] {
+        old["records"].as_object_mut().unwrap().remove(key);
+    }
+    store.import_profile(
+        Some(&profile),
+        copy(&old)?,
+        None,
+        state.revision,
+        1,
+        "legacy",
+    )?;
+    let layout = store.tool_layout()?.0;
+    assert_eq!(json!(&layout[..25]), old["order"]);
+    assert_eq!(layout[25..], personal::TOOLS[25..]);
+    store.clear_files()?;
+    assert_eq!(fs::read(path.join("image.png"))?, b"pixels");
+    store.delete_media(&profile, &id, "screen")?;
+    assert!(!path.exists());
+    let asset = Uuid::new_v4().to_string();
+    let mut project = json!({"id":id,"assets":[{"asset":asset}],"clips":[]});
+    store.save_media(&profile, "audio", &project, true, None)?;
+    let raw = path.join(format!("{asset}.source"));
+    fs::write(&raw, b"recording")?;
+    assert!(store.discard_recording(&profile, &id, &asset).is_err());
+    assert!(raw.exists());
+    project["assets"] = json!([]);
+    store.save_media(&profile, "audio", &project, false, None)?;
+    store.discard_recording(&profile, &id, &asset)?;
+    assert!(!raw.exists());
+    store.remove_tree(&profile, true)?;
+    assert!(!path.exists());
+    Ok(())
+}
+
+#[test]
+fn v2_snapshot_keeps_original_balance_and_dated_transactions() -> Result<()> {
+    let temp = tempdir()?;
+    let mut source = Store::open(temp.path().join("source"))?;
+    let id = login(&mut source, "A");
+    let settings = json!({"id":"settings","opening":3200,"currency":"EUR"});
+    let tx = json!({"id":"old","category":"food","cents":-800,"date":"2026-03-01"});
+    source.save_record("finance_settings", settings.clone())?;
+    source.save_record("finance_transactions", tx.clone())?;
+    let mut old = serde_json::to_value(source.export_profile(&id, 9)?.0)?;
+    old["format"] = json!(2);
+    for kind in [
+        "finance_accounts",
+        "finance_budgets",
+        "finance_schedules",
+        "diary_photos",
+        "diary_preferences",
+        "tracking_preferences",
+        "calendar_rules",
+    ] {
+        old["records"].as_object_mut().unwrap().remove(kind);
+    }
+
+    let mut target = Store::open(temp.path().join("target"))?;
+    target.import_profile(None, copy(&old)?, None, None, 9, "a1")?;
+    assert_eq!(login(&mut target, "A"), id);
+    assert_eq!(target.list_records("finance_settings")?, json!([settings]));
+    assert_eq!(target.list_records("finance_transactions")?, json!([tx]));
+    assert_eq!(target.list_records("finance_accounts")?, json!([]));
+    Ok(())
+}
+
+#[test]
 fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()> {
     let temp = tempdir()?;
     let mut source = Store::open(temp.path().join("a"))?;
@@ -62,9 +150,13 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         &mut source,
         json!({"op":"setAvatar","avatar":avatar_data()?}),
     )?;
+    let mut event = test_event();
+    event["reminders"] = json!([{"id":Uuid::new_v4().to_string(),"at":"2024-02-29T12:30","minutes":0,"until":12345}]);
+    event["occurrences"] = json!(2);
+    event["repeatDays"] = json!(7);
     call(
         &mut source,
-        json!({"op":"createCalendarEvent","event":test_event()}),
+        json!({"op":"createCalendarEvent","event":event}),
     )?;
     for (kind, row) in [
         (
@@ -133,6 +225,18 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         ),
         ("http_environments", json!({"id":"dev","name":"env"})),
         (
+            "world_clocks",
+            json!({"id":"prefs","base":"Asia/Tokyo","cities":[{"zone":"Asia/Tokyo","today":true,"from":540,"to":1080}]}),
+        ),
+        (
+            "recorder_preferences",
+            json!({"id":"prefs","compact":false,"desktop":true}),
+        ),
+        (
+            "recordings",
+            json!({"id":"voice","name":"Voice","at":1200,"duration":600,"mime":"audio/webm","data":"YQ=="}),
+        ),
+        (
             "http_variables",
             json!({"id":"token","parent":"dev","name":"token","secret":true,"value":""}),
         ),
@@ -154,10 +258,30 @@ fn round_trip_across_devices_preserves_identity_and_dependencies() -> Result<()>
         &mut source,
         json!({"op":"saveLocal","key":"preferences","data":{"days":7,"contacts":false,"diary":true,"calendar":true}}),
     )?;
+    source.save_record("finance_accounts",json!({"id":"cash","name":"Cash","type":"cash","opening":550,"archived":false,"color":"#334455"}))?;
+    source.save_record(
+        "finance_budgets",
+        json!({"id":"food-2026-03","category":"food","month":"2026-03","limit":200}),
+    )?;
+    source.save_record("finance_schedules",json!({"id":"salary","category":"other","date":"2026-03-01","account":"cash","cents":15000,"interval":"month","notes":"pay"}))?;
+    source.save_record("diary_photos",json!({"id":"photo","parent":"2026-01-03","data":"data:image/png;base64,iVBORw0KGgo=","thumb":"data:image/jpeg;base64,/9j/"}))?;
+    source.save_record("diary_preferences", json!({"id":"prefs","memories":true}))?;
+    source.save_record("tournaments",json!({"id":"test","name":"Cup","format":"cup","teams":[],"scores":{},"ties":["difference","scored","direct","seed"],"groups":2,"qualify":1,"extra":0,"win":3,"draw":1,"loss":0}))?;
+    source.save_record("widget_preferences",json!({"id":"quick","desktop":true,"inside":false,"top":true,"compact":false,"locked":false,"always":true,"opacity":90,"width":300,"fg":"","bg":"","zones":[]}))?;
+    source.save_record(
+        "tracking_preferences",
+        json!({"id":"prefs","desktop":true,"inside":true}),
+    )?;
+    let mut repeat = test_event();
+    repeat["recurrence"] = json!({"frequency":"week","interval":2,"weekdays":[1,5]});
+    call(
+        &mut source,
+        json!({"op":"createCalendarEvent","event":repeat}),
+    )?;
     let (data, local) = source.export_profile(&id, 9)?;
     assert!(local.tracking);
     let json = serde_json::to_value(&data)?;
-    assert_eq!(json["format"], 2);
+    assert_eq!(json["format"], 4);
     assert_eq!(json["inbox"][0]["id"], note);
     assert_eq!(
         json["records"].as_object().unwrap().len(),
@@ -252,6 +376,11 @@ fn malformed_or_stale_import_never_replaces_files_or_records() -> Result<()> {
         .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
         .is_err());
     invalid = baseline.clone();
+    invalid["records"]["world_clocks"] = json!([{"id":"prefs","base":"UTC","cities":[{"zone":"UTC","from":0,"to":1441,"today":false}]}]);
+    assert!(store
+        .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
+        .is_err());
+    invalid = baseline.clone();
     invalid["items"][0]["path"] = json!("../out");
     assert!(store
         .import_profile(Some(&id), copy(&invalid)?, None, local.revision, 1, "b")
@@ -284,6 +413,42 @@ fn malformed_or_stale_import_never_replaces_files_or_records() -> Result<()> {
         .is_err());
     new.import_profile(Some(&other), copy(&baseline)?, Some("copy"), None, 1, "x")?;
     assert_eq!(new.active_profile()?, other);
+    Ok(())
+}
+
+#[test]
+fn import_prior_tool_layout_and_events_without_reminders() -> Result<()> {
+    let temp = tempdir()?;
+    let mut store = Store::open(temp.path().join("old"))?;
+    let id = login(&mut store, "A");
+    call(
+        &mut store,
+        json!({"op":"createCalendarEvent","event":test_event()}),
+    )?;
+    let (data, local) = store.export_profile(&id, 1)?;
+    let mut snapshot = serde_json::to_value(data)?;
+    snapshot["format"] = json!(3);
+    let order = snapshot["order"].as_array_mut().unwrap();
+    order.truncate(20);
+    order.reverse();
+    for name in [
+        "world_clocks",
+        "recordings",
+        "recorder_preferences",
+        "widget_preferences",
+        "tournaments",
+    ] {
+        snapshot["records"].as_object_mut().unwrap().remove(name);
+    }
+    let event = snapshot["events"][0].as_object_mut().unwrap();
+    event.remove("reminders");
+    event.remove("series");
+    store.import_profile(Some(&id), copy(&snapshot)?, None, local.revision, 1, "b")?;
+    let layout = store.tool_layout()?.0;
+    assert_eq!(json!(&layout[..20]), snapshot["order"]);
+    assert_eq!(layout[20..], personal::TOOLS[20..]);
+    assert_eq!(store.reminder_events()?, json!([]));
+    assert_eq!(store.recordings(None)?, json!([]));
     Ok(())
 }
 

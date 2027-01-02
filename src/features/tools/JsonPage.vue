@@ -5,33 +5,39 @@ import { useKit } from './kit'
 import ToolPage from './ToolPage.vue'
 import { prettyJson, jsonData } from './jsonModel'
 import JsonTree from './JsonTree.vue'
+import { takeText, useSendText } from './toolText'
 
 const { l, copy } = useKit()
-const value = ref('')
+const value = ref(takeText('json')?.text ?? '')
+const send = useSendText()
 const { result, error, pending, start, clear } = useJob<ReturnType<typeof jsonData>>()
 const tree = computed<ReturnType<typeof jsonData>>(
   () => result.value ?? { error: error.value },
 )
 
-watch(value, (source, _, cleanup) => {
-  clear()
+watch(
+  value,
+  (source, _, cleanup) => {
+    clear()
 
-  if (source.length < 64000) {
-    result.value = jsonData(source)
+    if (source.length < 64000) {
+      result.value = jsonData(source)
 
-    return
-  }
+      return
+    }
 
-  if (source.length > 10 * 1024 * 1024) {
-    error.value = 'tooLarge'
+    if (source.length > 10 * 1024 * 1024) {
+      error.value = 'tooLarge'
 
-    return
-  }
+      return
+    }
 
-  const timer = setTimeout(() => start({ task: 'json', source }, 5000), 180)
+    const timer = setTimeout(() => start({ task: 'json', source }, 5000), 180)
 
-  cleanup(() => clearTimeout(timer))
-})
+    cleanup(() => clearTimeout(timer))
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -44,6 +50,7 @@ watch(value, (source, _, cleanup) => {
         {{ l('compact') }}
       </button>
       <button :disabled="!value" @click="copy(value)">{{ l('copy') }}</button>
+      <button :disabled="!value" @click="send('diff', value)">{{ l('diff') }}</button>
       <button @click="value = ''">{{ l('clear') }}</button>
     </div>
     <textarea

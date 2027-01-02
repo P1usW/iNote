@@ -16,7 +16,17 @@ Deleted files and folders stay in **Trash** for 30 days by default. Change the r
 
 ### Today and personal tools
 
-The **Today** page opens at sign-in, including automatic sign-in. Reopen it from your profile or add it to Favorites. Customize the visible widgets and their order. The sign-in checkbox applies to the current profile.
+Open **Today** settings to add a seven-day overview, world clocks and individual boards. Give each board its own title and due date filter. Drag the move and resize handles or focus a handle and use the arrow keys. Save the layout or cancel your changes. The layout and sign-in option belong to the current profile.
+
+In **Calendar**, set reminders and recurrence in the event form. Change a single meeting, this and future meetings or the entire series. Restore moved or cancelled occurrences from the exceptions list.
+
+In **Finance**, your original opening balance and transactions belong to the main account. Transfers between accounts are excluded from income and expenses. Set monthly budgets and confirm scheduled payments as they occur. To import a statement, select an account, map the CSV columns and review possible duplicates.
+
+In **Diary**, add a mood, comment, tags and photos. Filter by date range and tag, then select a mood in the statistics to narrow the results. You can hide memories from previous years.
+
+Link a **Time tracking** activity to a board task or use just the project. Open the task report to see the individual intervals. Enable the in-app and desktop widgets independently. Hiding a widget keeps the activity running.
+
+In **Typing practice**, choose a programming language and try a built-in snippet or your own code. Tab enters indentation. Review errors and keystroke times on the keyboard heatmap, then practice the characters and pairs you find difficult.
 
 **Time tracking** supports one running activity, manual intervals, project reports and CSV. Pausing closes the interval. Resuming starts another. After restarting, continue tracking or adjust the finish time. **My library** keeps a local catalog of books, games, movies and TV shows with covers, progress, ratings and reviews. **Typing practice** supports English and Russian, timed tests, word counts, custom text and personal statistics. Use **Add text** to practice once or save a passage for the selected language. You can select and delete saved passages. The built-in text stays available.
 
@@ -71,9 +81,21 @@ Turn off **Settings → General → Interface animations** to disable transition
 
 Interface sounds are on by default. You can turn them off in **Settings → General → Interface sounds**. All document editors are silent.
 
-### Desktop widget and startup
+### Studios and tournaments
 
-Start the timer or stopwatch and minimize iNote. A small floating panel shows both active clocks. Drag its header to move it. Pause, resume, reset or repeat a finished timer from the panel. Resetting the stopwatch clears its laps. Click the time to reopen the tool. Closing the panel keeps the clocks running and hides it until the next time you minimize iNote.
+Open **Screenshot studio** from your profile or press Ctrl+Alt+S (⌘+Option+S on Mac). Choose a source and delay. For region capture, drag over the frozen image. Annotate, cover private information with a solid fill and preview the combined frames. Paste the result into a canvas, diagram or presentation. By default, copying, exporting and pinning save finished images to history. Original capture storage is opt-in.
+
+In **Audio studio**, add files, record from a microphone or open a voice recording. Drag on the waveform to select an interval. Select a clip to reorder it or change tempo, gain and fades. Export the combined audio or a selection as WAV or MP3. Enter captions manually, review their timing and export SRT, WebVTT or Markdown.
+
+Screenshot history and audio projects including their sources stay on this device. ZIP archives and GitHub sync exclude them. Export anything you need before deleting the profile.
+
+In **Tournament builder**, paste entries or bring teams from Random choice. Choose the format and enter scores. Review changes to standings and dependent matches before correcting a result. Choose a monitor for the audience display. Tournaments and widget preferences use profile snapshot format 4. Update iNote on the receiving device before importing new snapshots.
+
+### Widget center and startup
+
+Configure the timer, stopwatch, time tracking, recorder, world clocks, calendar and quick notes independently. Show desktop panels continuously or when minimized. Drag a header or focus it and use the arrow keys. Home resets the position. Hide all preserves active sessions and the panel layout.
+
+Linux screen capture builds also need `libclang-dev libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev` on Ubuntu. Wayland sessions can use the XDG Desktop Portal chooser.
 
 Each clock has separate controls for the in-app mini widget and the desktop widget. Both clocks appear on the desktop by default when active. On Linux, placement and always-on-top behavior depend on the window manager. In a Wayland session iNote runs through XWayland, without which the widget does not appear on minimize.
 
@@ -87,6 +109,8 @@ Enable **Settings → General → Start iNote when I sign in** to start minimize
 4. To test, give the client **Add only** access to Markdown in an Inbox folder. Ask it to create a note, then verify that it cannot read the note through MCP.
 
 Change permissions in iNote without replacing the key. Pause a connection temporarily or revoke its key permanently. **Add only** creates new objects without listing or reading existing data. **Read and edit** allows changing content, including removing rows and cards. Deleting entire objects requires a separate permission.
+
+You can set access expiry times and choose which operations need approval. Review queued proposals and publish drafts from agent workspaces. Session history keeps local copies of changes for up to 30 days. Review the comparison before undoing a change.
 
 An agent can work while iNote is closed. Keep its credentials in private user settings. Your client may send data to a model provider. MCP permissions apply only to this server and cannot restrict independent filesystem access. [MCP guide in Russian](docs/MCP.md).
 

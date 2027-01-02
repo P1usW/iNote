@@ -23,6 +23,7 @@ import {
 import { loadFolders } from '@/features/workspace/folders'
 import { flushAll } from '../workspace/tabs'
 import { flushDraft } from '@/features/tools/drafts'
+import { voice, pendingClip } from '../tools/recorder'
 import { todayPrefs, initialPrefs } from '@/features/tools/personal'
 import { ask, prompt } from '@/ui/pageActions'
 import { notice, report } from '@/ui/feedback'
@@ -267,6 +268,10 @@ function restore(row: Published) {
     confirm: t(local ? 'sync.replace' : 'sync.import'),
     danger: !!local,
     async submit(rename) {
+      if (profile === row.id && (voice.recording || voice.saving || pendingClip.value)) {
+        throw t('kit.micBeforeImport')
+      }
+
       if (profile !== active.value || !!local !== (row.local.revision !== null)) {
         throw failure('sessionChanged')
       }

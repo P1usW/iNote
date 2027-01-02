@@ -13,6 +13,9 @@ export const shortcut = ref(
   localStorage.getItem('quick-key') ?? (isMac ? 'Super+Alt+N' : 'Control+Alt+N'),
 )
 export const shortcutError = ref(false)
+export const screenKey = ref(
+  localStorage.getItem('screen-key') ?? (isMac ? 'Super+Alt+S' : 'Control+Alt+S'),
+)
 export const initialPreferences = (): Preferences => ({
   days: 30,
   diary: true,
@@ -28,13 +31,15 @@ export function showSearch() {
   }
 }
 
-export async function registerKey(key: string) {
+export async function registerKey(key: string, screen = screenKey.value) {
   if (!isTauri()) {
     return
   }
 
   try {
-    await invoke('set_shortcut', { key })
+    await invoke('set_shortcut', { key, screen })
+    screenKey.value = screen
+    localStorage.setItem('screen-key', screen)
     shortcut.value = key
     shortcutError.value = false
     localStorage.setItem('quick-key', key)

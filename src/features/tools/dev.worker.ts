@@ -1,8 +1,21 @@
 import { generate, matchText } from './devModel'
 import { jsonData } from './jsonModel'
+import { compareText } from './diffModel'
 
 self.onmessage = ({ data: d }) => {
   try {
+    if (d.task === 'diff') {
+      const value = compareText(d.left, d.right, d.options)
+
+      if (value.rows.length > 15000) {
+        throw Error('tooLarge')
+      }
+
+      self.postMessage({ value })
+
+      return
+    }
+
     const value =
       d.task === 'json'
         ? jsonData(d.source)
@@ -13,7 +26,12 @@ self.onmessage = ({ data: d }) => {
     self.postMessage({ value })
   } catch (e) {
     self.postMessage({
-      error: e instanceof Error && e.message === 'tooLarge' ? 'tooLarge' : 'invalid',
+      error:
+        d.task === 'diff' && e instanceof SyntaxError
+          ? 'diffJsonError'
+          : e instanceof Error && e.message === 'tooLarge'
+            ? 'tooLarge'
+            : 'invalid',
     })
   }
 }

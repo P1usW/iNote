@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { words as w } from '@/i18n'
 import {
@@ -21,6 +21,7 @@ const props = defineProps<{
   tasks: Task[]
   links: Link[]
   board?: boolean
+  focusTask?: number
   allTasks?: Task[]
 }>()
 const emit = defineEmits<{ remove: [n: number]; open: [n: number] }>()
@@ -72,6 +73,24 @@ const list = computed(() => {
 })
 const width = computed(() => Math.max(800, x(range.value.to + 1)))
 const height = computed(() => Math.max(220, 48 + list.value.length * 44))
+
+watch(
+  () => props.focusTask,
+  async (number) => {
+    if (!number || !props.tasks.some((t) => t.number === number)) {
+      return
+    }
+
+    fold.value = []
+    selected.value = number
+    await nextTick()
+    chart.value?.querySelector(`[data-task="${number}"]`)?.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+    })
+  },
+  { immediate: true },
+)
 const ticks = computed(() => {
   const days =
     step.value >= 24 ? 1 : step.value >= 6 ? 7 : Math.max(30, Math.ceil(72 / step.value))
@@ -239,6 +258,7 @@ function save(format: string) {
           <g
             v-for="({ task: t, depth }, i) in list"
             :key="t.number"
+            :data-task="t.number"
             :transform="'translate(0 ' + (44 + i * 44) + ')'"
             cursor="pointer"
             @click="selected = t.number"

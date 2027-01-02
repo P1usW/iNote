@@ -23,6 +23,9 @@ import JsonTree from './JsonTree.vue'
 import HttpPairs from './HttpPairs.vue'
 import ToolPage from './ToolPage.vue'
 import { secrets } from './secrets'
+import { useSendText } from './toolText'
+
+const sendText = useSendText()
 
 interface ResponseData {
   status: string
@@ -502,6 +505,7 @@ function duplicate() {
               {{ l('bytes') }}
             </small>
             <button @click="copy(text)">{{ l('copy') }}</button>
+            <button @click="sendText('diff', text)">{{ l('diff') }}</button>
           </div>
           <div class="line">
             <button

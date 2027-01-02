@@ -1,88 +1,106 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useIntervalFn } from '@vueuse/core'
-import { Clock3 } from '@lucide/vue'
-import { api } from '@/api'
-import { active, externalGeneration } from '../profiles/session'
-import { report } from '@/ui/feedback'
-import { personalRoute } from '@/navigation'
-import { duration, type Interval } from './activityModel'
-import { paused, recovered, running } from './personal'
-import { words as w } from '@/i18n'
+import { computed, ref } from 'vue'
+import { useWindowSize, useEventListener } from '@vueuse/core'
+import { useRoute } from 'vue-router'
+import { useTracking } from './tracking'
+import { useRecorder } from './recorder'
+import { useClocks } from './clocks'
+import { useDesktopClocks } from './useDesktopClocks'
+import {
+  eligible,
+  positions,
+  configureWidgets,
+  row,
+  enabled,
+  appearances,
+  type Mode,
+} from './widgets'
+import WidgetCard from './WidgetCard.vue'
 
+useRecorder()
+useTracking()
+useClocks()
+configureWidgets()
+const handle = useDesktopClocks()
 const route = useRoute()
-const router = useRouter()
-const now = ref(Date.now())
-
-useIntervalFn(() => {
-  now.value = Date.now()
-}, 1000)
-watch(
-  [active, externalGeneration],
-  async ([id], _, cleanup) => {
-    let stale = false
-
-    cleanup(() => {
-      stale = true
-    })
-    running.value = undefined
-    paused.value = undefined
-    recovered.value = false
-
-    if (!id) {
-      return
-    }
-
-    try {
-      const session = await api<Interval>(id, { op: 'listRecords', kind: 'active_time' })
-
-      if (!stale) {
-        running.value = session[0]
-        recovered.value = !!running.value
-      }
-    } catch (error) {
-      if (!stale) {
-        report(error)
-      }
-    }
-  },
-  { immediate: true, flush: 'sync' },
+const { width, height } = useWindowSize()
+const rows = computed(() =>
+  eligible.value
+    .filter(
+      (m) =>
+        enabled(m) &&
+        !(
+          route.name === 'timer' &&
+          (route.query.mode === 'watch' ? 'watch' : 'countdown') === m
+        ) &&
+        route.name !== (m === 'tracking' ? 'timeTracking' : m),
+    )
+    .map(row),
 )
+const drag = ref<{ m: Mode; x: number; y: number }>()
+
+function place(m: Mode, x: number, y: number) {
+  const box = document.getElementById('float-' + m)
+  const maxX = Math.max(0, width.value - appearances[m].width)
+  const maxY = Math.max(0, height.value - (box?.offsetHeight ?? 94))
+
+  function snap(v: number, max: number) {
+    return v < 12 ? 0 : v > max - 12 ? max : v
+  }
+
+  return { x: snap(x, maxX), y: snap(y, maxY) }
+}
+
+function coords(m: Mode, i: number) {
+  const p = positions.value[m]
+  const { x, y } = place(
+    m,
+    p?.x ?? width.value - appearances[m].width - 20,
+    p?.y ?? height.value - 114 - i * 100,
+  )
+
+  return { left: x + 'px', top: y + 'px' }
+}
+
+function start(m: Mode, e: PointerEvent) {
+  const rect = document.getElementById('float-' + m)!.getBoundingClientRect()
+
+  drag.value = { m, x: e.clientX - rect.x, y: e.clientY - rect.y }
+}
+
+function move(m: Mode, x: number, y: number) {
+  const rect = document.getElementById('float-' + m)!.getBoundingClientRect()
+
+  positions.value[m] = place(m, rect.x + x, rect.y + y)
+}
+
+useEventListener('pointermove', (e) => {
+  if (drag.value) {
+    const { m, x, y } = drag.value
+
+    positions.value[m] = place(m, e.clientX - x, e.clientY - y)
+  }
+})
+useEventListener('pointerup', () => {
+  drag.value = undefined
+})
 </script>
 
 <template>
-  <Transition name="float">
-    <button
-      v-if="running && route.name !== 'timeTracking'"
-      class="active-tracker"
-      data-ui-sounds
-      @click="router.push(personalRoute('timeTracking'))"
-    >
-      <Clock3 :size="16" />
-      {{ recovered ? w.unfinished.split('.')[0] : running.notes }}
-      {{ duration(now - running.start) }}
-    </button>
-  </Transition>
+  <div
+    v-for="(r, i) in rows"
+    :key="r.mode"
+    :id="'float-' + r.mode"
+    class="fixed z-30"
+    :style="coords(r.mode, i)"
+    data-quiet
+  >
+    <WidgetCard
+      :row="r"
+      @move="start(r.mode, $event)"
+      @nudge="(x, y) => move(r.mode, x, y)"
+      @reset="delete positions[r.mode]"
+      @action="handle(r.mode, $event)"
+    />
+  </div>
 </template>
-
-<style scoped>
-.active-tracker {
-  position: fixed;
-  right: 20px;
-  bottom: 140px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 15px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 32;
-  max-width: 320px;
-  overflow: hidden;
-  white-space: nowrap;
-  box-shadow: 0 4px 14px #0002;
-  font-variant-numeric: tabular-nums;
-}
-</style>

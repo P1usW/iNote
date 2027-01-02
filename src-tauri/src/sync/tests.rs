@@ -241,6 +241,32 @@ fn encrypted_exchange_versions_and_conflicts() -> Result<()> {
         )
     };
     change(1)?;
+    let recording = json!({"id":"clip", "at":1234, "name":"private words audio",
+        "duration":1200,"mime":"audio/webm","data":"YWJj"});
+    let clocks = json!({"id":"prefs","base":"Asia/Novosibirsk","cities":[
+        {"zone":"Asia/Novosibirsk","from":540,"to":1080,"today":true}
+    ]});
+    for (kind, row) in [
+        ("recordings", recording.clone()),
+        ("world_clocks", clocks.clone()),
+    ] {
+        lock(&a)?.run(
+            Some(&id),
+            Request::SaveRecord {
+                kind: kind.into(),
+                row,
+            },
+            None,
+        )?;
+    }
+    let event = serde_json::from_value(json!({
+        "title":"Train","description":"","start":"2026-03-22T11:00","end":"2026-03-22T12:00",
+        "allDay":false,"color":"#b6e4d3","reminders":[
+            {"id":"35d6fbcd-cff8-4f4b-85a8-807693a21e5d","minutes":120,"until":1774152900000_u64}
+        ]
+    }))?;
+    lock(&a)?.run(Some(&id), Request::CreateCalendarEvent { event }, None)?;
+
     lock(&a)?.run(
         Some(&id),
         Request::Capture {
@@ -292,6 +318,30 @@ fn encrypted_exchange_versions_and_conflicts() -> Result<()> {
     assert_eq!(
         lock(&b)?.run(Some(&id), Request::Inbox, None)?[0]["text"],
         "private words inbox"
+    );
+    assert_eq!(
+        lock(&b)?.run(
+            Some(&id),
+            Request::Recordings {
+                id: Some("clip".into())
+            },
+            None
+        )?,
+        recording
+    );
+    assert_eq!(
+        lock(&b)?.run(
+            Some(&id),
+            Request::ListRecords {
+                kind: "world_clocks".into()
+            },
+            None
+        )?[0],
+        clocks
+    );
+    assert_eq!(
+        lock(&b)?.run(Some(&id), Request::ListReminders, None)?[0]["reminders"][0]["until"],
+        1774152900000_u64
     );
     lock(&b)?.run(Some(&id), Request::Logout, None)?;
     assert_eq!(receive(Action::Check)?["profiles"][0]["behind"], 0);

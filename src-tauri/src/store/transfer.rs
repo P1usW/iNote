@@ -69,7 +69,7 @@ impl Store {
         identity(id)?;
         Ok(self.db.query_row(
             "SELECT COALESCE(s.revision,0),v.snapshot,v.revision,
-             EXISTS(SELECT 1 FROM time_entries WHERE profile=p.id AND json_extract(data,'$.end') IS NULL)
+             EXISTS(SELECT 1 FROM time_entries WHERE profile=p.id AND (json_extract(data,'$.end') IS NULL OR json_extract(data,'$.paused')=1))
              FROM profiles p LEFT JOIN mcp_state s ON s.profile=p.id
              LEFT JOIN sync_versions v ON v.profile=p.id AND v.repository=? WHERE p.id=?",
             params![repo,id],
@@ -127,12 +127,9 @@ impl Store {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let (order, favorites) = self.tool_layout()?;
-        let mut stmt=self.db.prepare("SELECT id,title,description,start,end,all_day,color FROM calendar_events WHERE profile=? ORDER BY id")?;
-        let events=stmt.query_map([id], |r|Ok(json!({
-            "id":r.get::<_,String>(0)?, "title":r.get::<_,String>(1)?,
-            "description":r.get::<_,String>(2)?, "start":r.get::<_,String>(3)?,
-            "end":r.get::<_,String>(4)?, "allDay":r.get::<_,bool>(5)?, "color":r.get::<_,String>(6)?
-        })))?.collect::<rusqlite::Result<_>>()?;
+        let Value::Array(events) = self.event_rows("ORDER BY id", &[])? else {
+            bail!("invalidEvent");
+        };
 
         let mut records = BTreeMap::new();
         for &(kind, _) in records::TABLES {
@@ -142,6 +139,9 @@ impl Store {
             // Recreate row order on import. Children follow their parents in TABLES.
             rows.reverse();
             for row in &mut rows {
+                if kind == "time_entries" && row["paused"] == true {
+                    row["paused"] = json!(false);
+                }
                 if kind == "time_entries" && row["end"].is_null() {
                     let start = row["start"]
                         .as_i64()
@@ -190,7 +190,7 @@ impl Store {
         items.sort_by(|a, b| a.path.cmp(&b.path));
         Ok((
             ProfileData {
-                format: 2,
+                format: 4,
                 inbox: Some(serde_json::from_value(self.inbox()?)?),
                 id: id.to_owned(),
                 login,
@@ -222,7 +222,7 @@ impl Store {
         ensure!(!taken, "loginTaken");
         self.db.execute("INSERT INTO profiles(id,login,normalized) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login,normalized=excluded.normalized",params![id,login,login.to_lowercase()])?;
 
-        if data.format == 2 {
+        if data.format >= 2 {
             let notes = data
                 .inbox
                 .take()
@@ -246,6 +246,25 @@ impl Store {
                 params![id, avatar],
             )?;
         }
+        // Retain the user's ordering. write_layout also rejects duplicate IDs.
+        let legacy = data.format < 4
+            && data.order.len() == 20
+            && data
+                .order
+                .iter()
+                .all(|id| personal::TOOLS[..20].contains(&id.as_str()));
+        if legacy
+            || (data.format < 4
+                && data.order.len() == 25
+                && data
+                    .order
+                    .iter()
+                    .all(|id| personal::TOOLS[..25].contains(&id.as_str())))
+        {
+            let count = data.order.len();
+            data.order
+                .extend(personal::TOOLS[count..].iter().map(|s| s.to_string()));
+        }
         self.write_layout(&data.order, &data.favorites)?;
         for event in data.events {
             let key = event["id"]
@@ -260,6 +279,33 @@ impl Store {
                 .execute(&format!("DELETE FROM {kind} WHERE profile=?"), [id])?;
         }
         for &(kind, _) in records::TABLES {
+            if data.format < 4
+                && matches!(kind, "tournaments" | "widget_preferences")
+                && !data.records.contains_key(kind)
+            {
+                continue;
+            }
+            if data.format < 3
+                && matches!(
+                    kind,
+                    "finance_accounts"
+                        | "finance_budgets"
+                        | "finance_schedules"
+                        | "diary_photos"
+                        | "diary_preferences"
+                        | "tracking_preferences"
+                        | "calendar_rules"
+                )
+                && !data.records.contains_key(kind)
+            {
+                continue;
+            }
+            if legacy
+                && matches!(kind, "world_clocks" | "recorder_preferences" | "recordings")
+                && !data.records.contains_key(kind)
+            {
+                continue;
+            }
             for row in data
                 .records
                 .remove(kind)
@@ -296,6 +342,10 @@ impl Store {
                     .transpose()?
             ])?;
         }
+        self.db.execute(
+            "DELETE FROM mcp_actions WHERE profile=? AND status IN ('pending','draft')",
+            [id],
+        )?;
         // Never import grants or silently re-enable a grant whose folder reappeared.
         self.db
             .execute("UPDATE mcp_state SET enabled=0 WHERE profile=?", [id])?;
@@ -313,7 +363,7 @@ impl Store {
     ) -> Result<()> {
         let _lock = self.lock()?;
         self.check_session(expected)?;
-        ensure!(matches!(data.format, 1 | 2), "unsupportedFormat");
+        ensure!(matches!(data.format, 1..=4), "unsupportedFormat");
         let legacy = data.format == 1;
         let id = data.id.clone();
         let state = self.local_state(&id, repo)?;

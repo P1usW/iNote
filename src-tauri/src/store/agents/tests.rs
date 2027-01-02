@@ -80,6 +80,24 @@ fn all_personal_kinds_and_filtered_aggregates() -> Result<()> {
     let (ui, mut s) = setup(dir.path(), "edit")?;
     let mut ids: BTreeMap<&str, Value> = BTreeMap::new();
     for &(kind, parent) in records::TABLES {
+        if matches!(
+            kind,
+            "world_clocks"
+                | "tournaments"
+                | "widget_preferences"
+                | "recorder_preferences"
+                | "recordings"
+                | "finance_accounts"
+                | "finance_budgets"
+                | "finance_schedules"
+                | "diary_photos"
+                | "diary_preferences"
+                | "tracking_preferences"
+                | "calendar_rules"
+        ) {
+            assert!(s.call("describe_format", json!({"kind":kind})).is_err());
+            continue;
+        }
         let mut value = s.call("describe_format", json!({"kind":kind}))?["defaults"].clone();
         for field in ["name", "front", "back", "from", "to", "body"] {
             if value.get(field).is_some() {
@@ -489,5 +507,154 @@ fn configuration_preserves_other_servers_and_rejects_replacement() -> Result<()>
         let after = fs::read_to_string(file)?;
         assert!(after.contains("else") && !after.contains("secret"));
     }
+    Ok(())
+}
+
+#[test]
+fn private_drafts_only_expose_status_to_the_originating_connection() -> Result<()> {
+    let dir = tempdir()?;
+    let (ui, mut s) = setup(dir.path(), "add")?;
+    let request = s.call(
+        "create_record",
+        json!({
+            "kind":"diary_entries","value":{"id":"2027-01-01","body":"private"},
+            "taskTitle":"Draft","draft":true
+        }),
+    )?;
+    let id = &request["proposalId"];
+    assert_eq!(request["success"], false);
+    assert_eq!(
+        s.call("proposal_status", json!({"id":id}))?,
+        json!({"status":"draft"})
+    );
+    assert!(s
+        .call("list_records", json!({"kind":"diary_entries"}))
+        .is_err());
+    assert_eq!(ui.list_records("diary_entries")?, json!([]));
+
+    let (_, mut other) = setup(dir.path(), "edit")?;
+    assert!(other.call("proposal_status", json!({"id":id})).is_err());
+    let preview = ui.inspect_action(id.as_str().unwrap())?;
+    assert_eq!(preview["after"]["body"], "private");
+    ui.manage_agents(json!({"type":"decide","id":id,"approve":true,"token":preview["token"]}))?;
+    assert_eq!(
+        s.call("proposal_status", json!({"id":id}))?,
+        json!({"status":"approved"})
+    );
+    assert!(s
+        .call("list_records", json!({"kind":"diary_entries"}))
+        .is_err());
+    assert_eq!(ui.list_records("diary_entries")?[0]["body"], "private");
+    Ok(())
+}
+
+#[test]
+fn session_undo_only_removes_folders_emptied_by_selected_changes() -> Result<()> {
+    let dir = tempdir()?;
+    let (ui, mut s) = setup(dir.path(), "edit")?;
+    s.call("create_folder", json!({"name":"A"}))?;
+    s.call(
+        "create_document",
+        json!({"folder":"A","name":"memo.md","value":"one"}),
+    )?;
+    let version = s.access()?.revision;
+    s.call(
+        "update_document",
+        json!({"folder":"A","name":"memo.md","value":"two","version":version}),
+    )?;
+    let actions = ui.action_list()?;
+    let ids = actions
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].clone())
+        .collect::<Vec<_>>();
+    let path = ui.directory.join(ui.active_profile()?).join("A");
+    let preview = ui.manage_agents(json!({"type":"undo","ids":ids}))?;
+    let request = json!({"type":"undo","ids":ids,"token":preview["token"]});
+    fs::write(path.join("manual.md"), "keep")?;
+    assert!(ui.manage_agents(request.clone()).is_err());
+    assert_eq!(fs::read_to_string(path.join("memo.md"))?, "two");
+    fs::remove_file(path.join("manual.md"))?;
+    ui.manage_agents(request)?;
+    assert!(!path.exists());
+    Ok(())
+}
+
+#[test]
+fn undo_follows_publication_order_and_rechecks_later_edits() -> Result<()> {
+    let dir = tempdir()?;
+    let (ui, mut s) = setup(dir.path(), "edit")?;
+    s.call("create_folder", json!({"name":"A"}))?;
+    let raw = r#"{"data":"plain Markdown"}"#;
+    s.call(
+        "create_document",
+        json!({"folder":"A","name":"memo.md","value":raw}),
+    )?;
+    let version = s.access()?.revision;
+    let mut ids = Vec::new();
+    for value in ["first", "second"] {
+        let draft = s.call(
+            "update_document",
+            json!({"folder":"A","name":"memo.md","draft":true,"version":version,"value":value}),
+        )?;
+        ids.push(draft["proposalId"].clone());
+    }
+
+    for id in ids.iter().rev() {
+        let preview = ui.manage_agents(json!({"type":"review","id":id}))?;
+        ui.manage_agents(json!({"type":"decide","id":id,"approve":true,"token":preview["token"]}))?;
+    }
+    let undo = ui.manage_agents(json!({"type":"undo","ids":ids}))?;
+    assert_eq!(undo["changes"][0]["before"], "first");
+    assert_eq!(undo["changes"][1]["after"], raw);
+    let path = ui.directory.join(ui.active_profile()?).join("A/memo.md");
+    fs::write(&path, "manual")?;
+    assert!(ui
+        .manage_agents(json!({"type":"undo","ids":ids,"token":undo["token"]}))
+        .is_err());
+    assert_eq!(fs::read_to_string(&path)?, "manual");
+    fs::write(&path, "first")?;
+    ui.manage_agents(json!({"type":"undo","ids":ids,"token":undo["token"]}))?;
+    assert_eq!(fs::read_to_string(path)?, raw);
+    Ok(())
+}
+
+#[test]
+fn proposals_recheck_current_access_and_versions_before_publish_and_undo() -> Result<()> {
+    let dir = tempdir()?;
+    let (ui, mut s) = setup(dir.path(), "edit")?;
+    s.call("create_folder", json!({"name":"A"}))?;
+    let args = json!({"folder":"A","name":"memo.md"});
+    s.call(
+        "create_document",
+        json!({"folder":"A","name":"memo.md","value":"before"}),
+    )?;
+    ui.manage_agents(json!({"type":"change","id":s.id,"name":"Editor","policy":{"sections":{},"approvals":["update_document"],"folders":{"*":{"mode":"edit","delete":true,"formats":[".md"]}}}}))?;
+    let mut edit = json!({"folder":"A","name":"memo.md","value":"proposal","version":s.call("read_document",args.clone())?["version"]});
+    let request = s.call("update_document", edit.clone())?;
+    assert_eq!(request["status"], "pending");
+    let id = &request["proposalId"];
+    assert_eq!(s.call("read_document", args.clone())?["value"], "before");
+    let review = ui.manage_agents(json!({"type":"review","id":id}))?;
+    fs::write(
+        ui.directory.join(ui.active_profile()?).join("A/memo.md"),
+        "manual",
+    )?;
+    assert!(ui
+        .manage_agents(json!({"type":"decide","id":id,"approve":true,"token":review["token"]}))
+        .is_err());
+    let latest = ui.manage_agents(json!({"type":"review","id":id}))?;
+    assert_eq!(latest["changed"], true);
+    ui.manage_agents(json!({"type":"decide","id":id,"approve":true,"token":latest["token"]}))?;
+    assert_eq!(s.call("read_document", args.clone())?["value"], "proposal");
+    let undo = ui.manage_agents(json!({"type":"undo","ids":[id]}))?;
+    ui.manage_agents(json!({"type":"undo","ids":[id],"token":undo["token"]}))?;
+    assert_eq!(s.call("read_document", args.clone())?["value"], "manual");
+    edit["draft"] = json!(true);
+    edit["version"] = s.call("read_document", args.clone())?["version"].clone();
+    assert_eq!(s.call("update_document", edit)?["status"], "draft");
+    ui.manage_agents(json!({"type":"change","id":s.id,"name":"Editor","policy":{"sections":{},"folders":{"*":{"mode":"edit","expires":1,"formats":[".md"]}}}}))?;
+    assert!(s.call("read_document", args).is_err());
     Ok(())
 }
